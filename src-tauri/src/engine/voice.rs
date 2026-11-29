@@ -301,6 +301,13 @@ pub struct VoiceInner {
     /// Playback-rate control shared with the non-RT Fade owner.
     pub rate_fader: Arc<RateFader>,
     pub(super) rate_slew: UnsafeCell<RateSlew>,
+    /// Opt-in pitch-preserving rate changes (SOLA time-stretch instead of
+    /// plain resampling). Written once before the voice is submitted.
+    pub(crate) preserve_pitch: AtomicBool,
+    /// Per-channel SOLA state and per-block scratch. Mutated only inside the
+    /// RT callback (single-writer, like `rate_slew`).
+    pub(super) sola: UnsafeCell<Vec<super::pitch::SolaState>>,
+    pub(super) pitch_scratch: UnsafeCell<Vec<f32>>,
     pub(super) cue_trim: Option<CueTrim>,
     pub(super) output_trim: Option<ChannelTrims>,
     /// Processing history is exclusively owned by the mix callback after GO.
@@ -648,6 +655,9 @@ impl Voice {
                 live_rms: [const { AtomicU32::new(0) }; 2],
                 rate_fader: Arc::new(RateFader::default()),
                 rate_slew: UnsafeCell::new(RateSlew::default()),
+                preserve_pitch: AtomicBool::new(false),
+                sola: UnsafeCell::new((0..channels as usize).map(|_| super::pitch::SolaState::new(super::pitch::SOLA_GRAIN)).collect()),
+                pitch_scratch: UnsafeCell::new(Vec::new()),
                 cue_trim: None,
                 output_trim: None,
                 effects: UnsafeCell::new(None),
@@ -698,6 +708,9 @@ impl Voice {
                 live_rms: [const { AtomicU32::new(0) }; 2],
                 rate_fader: Arc::new(RateFader::default()),
                 rate_slew: UnsafeCell::new(RateSlew::default()),
+                preserve_pitch: AtomicBool::new(false),
+                sola: UnsafeCell::new((0..2).map(|_| super::pitch::SolaState::new(super::pitch::SOLA_GRAIN)).collect()),
+                pitch_scratch: UnsafeCell::new(Vec::new()),
                 cue_trim: None,
                 output_trim: None,
                 effects: UnsafeCell::new(None),

@@ -77,6 +77,9 @@ pub struct AudioCue {
     pub output_patch_id: Option<uuid::Uuid>,
     /// Playback rate multiplier (1.0 = normal speed).
     pub rate: f64,
+    /// Keep the original pitch when the rate differs from 1.0 (SOLA
+    /// time-stretch on the voice instead of plain resampling).
+    pub preserve_pitch: bool,
     effects: Vec<CueEffect>,
     /// QLab-style slices (markers + per-segment play counts).  Empty = plain
     /// playback.  When present, `loop_count` is ignored (the vamp segments
@@ -178,6 +181,7 @@ impl AudioCue {
             loop_count: 0,
             output_patch_id: None,
             rate: 1.0,
+            preserve_pitch: false,
             effects: Vec::new(),
             slices: crate::cue::types::SliceList::default(),
             level_matrix: None,
@@ -429,6 +433,7 @@ impl AudioCue {
 
         voice.inner.loops_remaining.store(self.loop_count, std::sync::atomic::Ordering::Relaxed);
         voice.inner.set_rate(self.rate as f32);
+        voice.inner.preserve_pitch.store(self.preserve_pitch, std::sync::atomic::Ordering::Relaxed);
         if let Some((duration, curve)) = self.natural_fade_out() {
             voice.inner.set_natural_fade_out(duration, curve);
         }
@@ -1201,6 +1206,7 @@ impl Cue for AudioCue {
             "loop_count": self.loop_count,
             "output_patch_id": self.output_patch_id,
             "rate": self.rate,
+            "preserve_pitch": self.preserve_pitch,
             "audio_effects": self.effects,
             "slices": self.slices,
             "level_matrix": self.level_matrix,
@@ -1299,6 +1305,9 @@ impl CueFactory for AudioCueFactory {
         }
         if let Some(rate) = value.get("rate").and_then(|v| v.as_f64()) {
             cue.rate = crate::engine::rate_fader::normalize_rate(rate);
+        }
+        if let Some(pp) = value.get("preserve_pitch").and_then(|v| v.as_bool()) {
+            cue.preserve_pitch = pp;
         }
         if let Some(effects) = value.get("audio_effects") {
             cue.effects = serde_json::from_value(effects.clone()).context("Invalid Audio cue effects")?;

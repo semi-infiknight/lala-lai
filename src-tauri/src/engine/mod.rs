@@ -36,6 +36,7 @@ pub mod net_interface;
 pub mod osc_feedback;
 pub mod osc_patch;
 pub mod osc_server;
+pub mod pitch;
 pub mod web_remote;
 pub mod osc_broadcast;
 pub mod osc_updates;

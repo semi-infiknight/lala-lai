@@ -427,6 +427,8 @@ export interface AudioCueData extends CueSummary {
   loop_count: number;
   output_patch_id: string | null;
   rate: number;
+  /** Keep original pitch when rate ≠ 1 (SOLA time-stretch). */
+  preserve_pitch?: boolean;
   slices: SliceList;
 }
 

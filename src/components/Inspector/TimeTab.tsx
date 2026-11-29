@@ -227,6 +227,14 @@ export function TimeTab({
             </Grid2>
           )}
 
+          {isAudio && (
+            <ToggleRow
+              label="Preserve pitch on rate changes"
+              checked={cue.preserve_pitch === true}
+              onToggle={(v) => onSave({ preserve_pitch: v } as never)}
+            />
+          )}
+
           {isVideo && (
             <ToggleRow
               label="Hold last frame at end (no cut to black)"

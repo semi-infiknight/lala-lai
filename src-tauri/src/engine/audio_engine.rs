@@ -2393,6 +2393,26 @@ fn fill_buffer(
         });
         let mut frame_pos_f = voice.current_frame() as f64 + slew.source_fraction;
 
+        // Pitch-preserving rate change: time-stretch this block with SOLA so
+        // the per-frame reads below stay verbatim input windows (pitch intact).
+        // `frame_pos_f` still advances at `rate` for boundary/seek logic.
+        let pitching = voice.inner.preserve_pitch.load(std::sync::atomic::Ordering::Relaxed) && rate != 1.0;
+        if pitching {
+            let scratch = unsafe { &mut *voice.inner.pitch_scratch.get() };
+            if scratch.len() < frames * source_inputs {
+                scratch.resize(frames * source_inputs, 0.0);
+            }
+            let solas = unsafe { &mut *voice.inner.sola.get() };
+            let ratio = rate * sample_rate_ratio;
+            for ch in 0..source_inputs {
+                let out = &mut scratch[ch * frames..(ch + 1) * frames];
+                solas[ch].render_block_strided(
+                    &voice.samples, out, frame_pos_f, ratio,
+                    super::pitch::SOLA_GRAIN, super::pitch::SOLA_HOP, voice_channels, ch,
+                );
+            }
+        }
+
         // SAFETY: `fade` is only mutated from this callback; VoiceInner docs
         // establish the single-writer invariant.
         let fade_ptr = voice.inner.fade.get();
@@ -2536,9 +2556,16 @@ fn fill_buffer(
             let next = (int_pos + 1).min(segment_end.saturating_sub(1)) as usize * voice_channels;
 
             let samples = &mut input_frame[..source_inputs];
-            for (channel, dest) in samples.iter_mut().enumerate() {
-                let current = voice.samples[base + channel];
-                *dest = current + (voice.samples[next + channel] - current) * frac;
+            if pitching {
+                let scratch = unsafe { &*voice.inner.pitch_scratch.get() };
+                for (channel, dest) in samples.iter_mut().enumerate() {
+                    *dest = scratch[channel * frames + frame];
+                }
+            } else {
+                for (channel, dest) in samples.iter_mut().enumerate() {
+                    let current = voice.samples[base + channel];
+                    *dest = current + (voice.samples[next + channel] - current) * frac;
+                }
             }
             if let Some(effects) = effects {
                 effects.process(samples);
@@ -2811,7 +2838,7 @@ fn apply_command(
                             curve: fade_curve,
                         });
                     }
-                    let _ = v.state.fetch_update(
+                    let _ = v.state.try_update(
                         std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Relaxed,
                         |state| (state != VoiceState::Stopped as u8).then_some(VoiceState::FadingOut as u8),
                     );
