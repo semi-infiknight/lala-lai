@@ -102,6 +102,8 @@ Cue review history displays up to 50 review edits from the workspace’s most re
 
 Enable **Preferences → Network → Web Remote** and note the port (default 8090). On any device that can reach the desk machine, open `http://<desk-ip>:8090/` (or `http://127.0.0.1:8090/` on the desk itself). The page shows the cue lists, standby highlight, running/paused states and a live per-cue meter, with GO, Stop, Panic, Hard Stop and Reset buttons; click a cue to move standby, double-click (or its GO button) to start it addressed, ♪ to audition it on the audition output.
 
+No desktop app needed to try it: `cargo run --example web_remote_demo` (from `src-tauri/`) starts the same server with a small in-memory demo show on port 8090.
+
 Access control matches OSC: loopback (same machine) is always allowed; a remote browser must come from an IP in the OSC **IP Allowlist** (exact IP, CIDR, or `*`) when the bind address is `0.0.0.0`. The default bind is `127.0.0.1` (this machine only). The web remote drives the same command path as the desk and OSC (`go`, addressed `go_cue`, per-cue stop/pause/resume, stop/hard-stop/panic/reset all, select, audition) and receives state pushes whenever the show changes plus levels at 4 Hz.
 
 ## Lock assistant transport during a performance

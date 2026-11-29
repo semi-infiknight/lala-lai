@@ -147,11 +147,6 @@ impl WebRemoteServer {
         self.spawn_listener();
     }
 
-    fn current_addr(&self) -> Option<std::net::SocketAddr> {
-        let config = self.config.lock().unwrap().clone();
-        (config.bind.as_str(), config.port).to_socket_addrs().ok()?.next()
-    }
-
     fn spawn_listener(&self) {
         let config = self.config.lock().unwrap().clone();
         if !config.enabled {
