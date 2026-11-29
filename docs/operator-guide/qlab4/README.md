@@ -46,7 +46,7 @@ Take a picture or diagram of the QLab operator’s grid and compare every occupi
 
 For announcement ducking, let one pre-show track finish while the music is down. Listen to the first bar of the next track before restoring the level. A fade that only reached the outgoing track can leave the next one unexpectedly loud. [QLab 4 pre-show ducking](https://qlab.app/docs/v4/tutorials/how-to-fade-preshow-music/)
 
-A QLab production that uses Audio Units, patch-level processing, rate/pitch changes or animated crosspoints deserves an A/B listen with its original rendered reference. Existing Audio Unit plug-ins need a replacement signal path on Linux. [Inkue audio programming](../audio/README.md) · [Media handoff and control workshops](../workshops/README.md)
+A QLab production that uses Audio Units, patch-level processing or animated crosspoints deserves an A/B listen with its original rendered reference. QLab 5 rate fades (`doRate`) import as an absolute Audio rate destination (the destination key is read from `rate`/`targetRate` and flagged for review until confirmed against the source file); pitch preservation imports with the audio cue's Preserve Pitch setting. Existing Audio Unit plug-ins need a replacement signal path on Linux. [Inkue audio programming](../audio/README.md) · [Media handoff and control workshops](../workshops/README.md)
 
 ## Restore a picture and a lighting look
 

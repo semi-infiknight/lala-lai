@@ -724,6 +724,20 @@ pub fn fade(cue: &Value) -> Value {
     out.insert("target_brightness_pct".into(), json!(opacity.unwrap_or(1.0) * 100.0));
     out.insert("fade_brightness".into(), json!(opacity.is_some()));
     out.insert("target_pan".into(), json!(target_pan));
+    // QLab rate fade (`doRate`): the destination rate rides the same `rate`
+    // field audio cues use (some builds write `targetRate`). The exact key is
+    // confirmed against one real QLab 5 file at qualification; until then a
+    // review note marks the mapping.
+    let fades_rate = cue.get("doRate").and_then(Value::as_bool) == Some(true);
+    let target_rate = fades_rate.then(|| {
+        cue.get("rate").and_then(Value::as_f64)
+            .or_else(|| cue.get("targetRate").and_then(Value::as_f64))
+            .map(crate::engine::rate_fader::normalize_rate)
+    }).flatten();
+    out.insert("target_rate".into(), json!(target_rate));
+    if fades_rate && target_rate.is_none() {
+        add_note(&mut out, "[Review: QLab rate fade found but its destination rate key was not recognised — recreate the rate destination manually]");
+    }
     out.insert("fade_volume".into(), json!(target_db.is_some()));
     out.insert("fade_duration_ms".into(), json!(ms_or_zero(cue, "duration")));
     // QLab's default shape. Reading upShape/downShape is still open.
@@ -863,6 +877,27 @@ mod tests {
         let imported = mic(&source);
         assert_eq!(imported["is_disabled"], true);
         assert!(imported["_conversion_note"].as_str().unwrap().contains("4 inputs at offset 4"));
+    }
+
+    #[test]
+    fn fade_import_maps_rate_destination_when_dorate_set() {
+        let mut source = json!({
+            "__class__": "FadeCue", "uniqueID": "fade-rate-1", "cueTargetUniqueID": "abc",
+            "duration": 2.0, "doRate": true, "rate": 0.5,
+            "fade": { "entries": [] },
+        });
+        let imported = fade(&source);
+        assert_eq!(imported["target_rate"], json!(0.5));
+        // Without doRate the field stays empty.
+        source["doRate"] = json!(false);
+        let imported = fade(&source);
+        assert!(imported["target_rate"].is_null());
+        // doRate without a recognisable key leaves a review note.
+        source["doRate"] = json!(true);
+        source.as_object_mut().unwrap().remove("rate");
+        let imported = fade(&source);
+        assert!(imported["target_rate"].is_null());
+        assert!(imported["_conversion_note"].as_str().unwrap().contains("rate fade"));
     }
 
     #[test]
