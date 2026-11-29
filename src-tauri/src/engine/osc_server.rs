@@ -853,18 +853,8 @@ fn parse_text_message(data: &[u8]) -> Option<rosc::OscMessage> {
             [] => Vec::new(),
             // One argument for QLab cue property writes (`/cue/5/preWait 3`,
             // `/cue/5/qName LX`); numeric when it parses, string otherwise.
-            [one] if address.starts_with("/cue/") || address.starts_with("/cue_id/")
-                || address == "/updates" || address.ends_with("/updates")
-                || address == "/alwaysReply" || address.ends_with("/alwaysReply")
-                || address == "/forgetMeNot" || address.ends_with("/forgetMeNot")
-                || address == "/udpKeepAlive" || address.ends_with("/udpKeepAlive")
-                || address == "/udpReplyPort" || address.ends_with("/udpReplyPort")
-                || address == "/overrideWindow" || address.ends_with("/overrideWindow")
-                || address == "/replyFormat" || address.ends_with("/replyFormat")
-                || address == "/eventFormat" || address.ends_with("/eventFormat")
-                || address == "/workingDirectory" || address == "/new" || address.ends_with("/new")
-                || address == "/alwaysAudition" || address.ends_with("/alwaysAudition")
-                || address == "/fullScreen" || address.ends_with("/fullScreen") => {
+            [one] if cue_write_verb(&address).is_some_and(is_cue_write_verb)
+                || is_arg_address(&address) => {
                 match one.parse::<f64>() {
                     Ok(value) if (value * 1000.0).is_finite() => vec![rosc::OscType::Double(value)],
                     _ => vec![rosc::OscType::String((*one).to_owned())],
@@ -1510,35 +1500,51 @@ fn increment_verb(verb: &str) -> Option<(&str, f64, Option<&str>)> {
     }
 }
 
+/// Cue-property write verbs that carry arguments (`/cue/{n}/preWait 3`, ...).
+/// Both the binary and the plain-text parsers consult this one list, so a new
+/// verb only has to be added here.
+const CUE_WRITE_VERBS: &[&str] = &[
+    "preWait", "postWait", "armed", "qName", "continueMode", "notes", "colorName",
+    "flagged", "load", "panic", "rate", "level", "opacity", "layer", "blendMode",
+    "saturation", "scale", "rotation", "translateX", "translateY", "infiniteLoop",
+    "sliceMarker", "duration", "tempCueTargetNumber", "tempCueTargetID", "move",
+    "cueTargetNumber", "cueTargetID", "qNumber",
+];
+
+/// Workspace-level addresses that accept an argument (`/updates true`,
+/// `/new audio`, ...). Matched exactly or as a path suffix, like the parsers
+/// historically did.
+const ARG_ADDRESSES: &[&str] = &[
+    "/updates", "/alwaysReply", "/forgetMeNot", "/udpKeepAlive", "/udpReplyPort",
+    "/overrideWindow", "/replyFormat", "/eventFormat", "/workingDirectory", "/new",
+    "/alwaysAudition", "/fullScreen",
+];
+
+/// Extract the verb of a `/cue/{id}/<verb>/...` or `/cue_id/{id}/<verb>/...`
+/// address, if any.
+fn cue_write_verb(addr: &str) -> Option<&str> {
+    addr.strip_prefix("/cue/")
+        .or_else(|| addr.strip_prefix("/cue_id/"))
+        .and_then(|rest| rest.split_once('/'))
+        .map(|(_, verb)| verb)
+}
+
+fn is_cue_write_verb(verb: &str) -> bool {
+    let core = verb.split('/').next().unwrap_or(verb);
+    CUE_WRITE_VERBS.contains(&core)
+}
+
+fn is_arg_address(addr: &str) -> bool {
+    ARG_ADDRESSES.iter().any(|a| addr.ends_with(a))
+}
+
 fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a> {
     if let Some(rest) = addr.strip_prefix("/overrides/") {
         return parse_override_address(rest, args);
     }
     // Property writes are the only cue commands that carry an argument.
-    let cue_write = addr
-        .strip_prefix("/cue/")
-        .or_else(|| addr.strip_prefix("/cue_id/"))
-        .and_then(|rest| rest.split_once('/'))
-        .is_some_and(|(_, verb)| {
-            let core = verb.split('/').next().unwrap_or(verb);
-            matches!(core, "preWait" | "postWait" | "armed" | "qName" | "continueMode"
-                | "notes" | "colorName" | "flagged" | "load" | "panic" | "rate" | "level"
-                | "opacity" | "layer" | "blendMode" | "saturation" | "scale" | "rotation"
-                | "translateX" | "translateY" | "infiniteLoop" | "sliceMarker" | "duration"
-                | "tempCueTargetNumber" | "tempCueTargetID" | "move"
-                | "cueTargetNumber" | "cueTargetID" | "qNumber")
-        });
-    let updates_arg = addr == "/updates" || addr.ends_with("/updates")
-        || addr == "/alwaysReply" || addr.ends_with("/alwaysReply")
-        || addr == "/forgetMeNot" || addr.ends_with("/forgetMeNot")
-        || addr == "/udpKeepAlive" || addr.ends_with("/udpKeepAlive")
-        || addr == "/udpReplyPort" || addr.ends_with("/udpReplyPort")
-        || addr == "/overrideWindow" || addr.ends_with("/overrideWindow")
-        || addr == "/replyFormat" || addr.ends_with("/replyFormat")
-        || addr == "/eventFormat" || addr.ends_with("/eventFormat")
-        || addr == "/workingDirectory" || addr == "/new" || addr.ends_with("/new")
-        || addr == "/alwaysAudition" || addr.ends_with("/alwaysAudition")
-        || addr == "/fullScreen" || addr.ends_with("/fullScreen");
+    let cue_write = cue_write_verb(addr).is_some_and(is_cue_write_verb);
+    let updates_arg = is_arg_address(addr);
     if !args.is_empty() && !cue_write && !updates_arg {
         return OscAction::Unmatched;
     }

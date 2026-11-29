@@ -570,7 +570,6 @@ mod tests {
         let b2 = backend.clone();
         std::thread::spawn(move || {
             if let Ok((stream, _)) = listener.accept() {
-                let mut stream = stream;
                 // Read the HTTP upgrade request, then accept the WS handshake.
                 let mut buf = [0u8; 8192];
                 let n = stream.peek(&mut buf).unwrap_or(0);
