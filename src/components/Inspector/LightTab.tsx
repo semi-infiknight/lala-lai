@@ -7,7 +7,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { LightCommandEditor } from "../Lighting/LightCommandEditor";
 import { useEffect, useState } from "react";
-import type { ColorLevels, FixtureColorModel, FixtureGroup, LightCueData, ParamTarget, PatchedFixture } from "../../lib/types";
+import type { ParamKind, ColorLevels, FixtureColorModel, FixtureGroup, LightCueData, ParamTarget, PatchedFixture } from "../../lib/types";
 import { captureLiveTargets, listFixtureGroups, listFixtures } from "../../lib/commands";
 import { fixtureColorBindings, groupColorBindings, hexToRgb, paramIndexOfKind, rgbChannelChanges, rgbToHex } from "../../lib/fixtureColor";
 import { FixtureColorControl } from "../Lighting/FixtureColorControl";
@@ -109,7 +109,7 @@ function GroupCard({
   group: FixtureGroup;
   kinds: Set<string>;
   valueOf: (kind: string) => number;
-  setValues: (changes: { param_kind: string; value: number }[]) => void;
+  setValues: (changes: { param_kind: ParamKind; value: number }[]) => void;
   colorMixes: ReturnType<typeof groupColorBindings>;
   colorTargets: GroupColorTarget[];
   setColor: (model: FixtureColorModel, levels: ColorLevels) => void;
@@ -205,13 +205,12 @@ export function LightTab({ cue, onSave }: Props) {
     saveTargets(next);
   };
 
-  const setGroupValues = (groupId: string, changes: { param_kind: string; value: number }[]) => {
+  const setGroupValues = (groupId: string, changes: { param_kind: ParamKind; value: number }[]) => {
     const next = [...targets];
     for (const c of changes) {
       const i = next.findIndex((t) => t.kind === "group" && t.group_id === groupId && t.param_kind === c.param_kind);
       if (i >= 0) next[i] = { ...next[i], value: c.value } as ParamTarget;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      else next.push({ kind: "group", group_id: groupId, param_kind: c.param_kind as any, value: c.value });
+      else next.push({ kind: "group", group_id: groupId, param_kind: c.param_kind, value: c.value });
     }
     saveTargets(next);
   };

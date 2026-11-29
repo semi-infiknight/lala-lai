@@ -47,9 +47,12 @@ function ArgRow({
         value={arg.type}
         onChange={(e) => {
           const type = e.target.value as OscArg["type"];
-          const value = type === "int" ? 0 : type === "float" ? 0.0 : type === "bool" ? false : "";
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          onChange({ type, value } as any);
+          onChange(
+            type === "int" ? { type, value: 0 }
+            : type === "float" ? { type, value: 0.0 }
+            : type === "bool" ? { type, value: false }
+            : { type, value: "" },
+          );
         }}
       >
         <option value="int">int</option>

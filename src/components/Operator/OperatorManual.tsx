@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { openExternalUrl } from "../../lib/commands";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+
+// The markdown renderer + GFM plugin live in a separate chunk, loaded only
+// when a manual chapter is actually open.
+const ManualChapter = lazy(() => import("./ManualChapter"));
 import { OperatorDialog } from "./OperatorDialog";
 import { manualHome as home } from "./manualTopic";
 import "./manual.css";
@@ -79,16 +80,13 @@ export default function OperatorManual({ onClose, initialChapter = home }: { onC
       <article key={selected} ref={article} tabIndex={0} aria-label={active?.title ?? "Chapter"}>
         {history.length > 1 && <button onClick={() => { setHistory(previous => previous.slice(0, -1)); setError(""); }}>← Back in manual</button>}
         {error && <p role="alert">{error}</p>}
-        <Markdown remarkPlugins={[remarkGfm]} components={{ a: ({ href, children }) => <a href={href}
-          onClick={event => {
-            event.preventDefault();
-            if (!href) return;
-            if (/^https?:\/\//i.test(href)) {
-              void openExternalUrl(href).catch(e => setError(String(e)));
-              return;
-            }
-            navigate(resolveLocation(href, selected));
-          }}>{children}</a> }}>{active?.content ?? "This chapter is unavailable."}</Markdown>
+        <Suspense fallback={<p>Loading chapter…</p>}>
+          <ManualChapter
+            content={active?.content ?? "This chapter is unavailable."}
+            onNavigate={(href) => navigate(resolveLocation(href, selected))}
+            onError={setError}
+          />
+        </Suspense>
       </article>
     </div>
   </OperatorDialog>;
