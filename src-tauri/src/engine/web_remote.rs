@@ -22,7 +22,7 @@
 
 use std::io::Write;
 use std::net::{IpAddr, TcpListener, TcpStream, ToSocketAddrs};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -112,7 +112,10 @@ type WsTx = crossbeam_channel::Sender<String>;
 
 pub struct WebRemoteServer {
     config: Mutex<WebRemoteConfig>,
-    shutdown: Arc<AtomicBool>,
+    /// Generation counter: each listener/broadcaster pair runs while its
+    /// captured generation equals the current one, so reconfigure can stop
+    /// the old pair without a shared on/off flag resurrecting it.
+    generation: Arc<AtomicU64>,
     handle: Mutex<Option<JoinHandle<()>>>,
     backend: Arc<dyn RemoteBackend>,
     allowed_ips: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
@@ -126,7 +129,7 @@ impl WebRemoteServer {
     ) -> Arc<Self> {
         let server = Arc::new(Self {
             config: Mutex::new(config),
-            shutdown: Arc::new(AtomicBool::new(false)),
+            generation: Arc::new(AtomicU64::new(0)),
             handle: Mutex::new(None),
             backend,
             allowed_ips,
@@ -138,13 +141,9 @@ impl WebRemoteServer {
     /// Apply a new config: stop the current listener (if any) and start again.
     pub fn reconfigure(&self, config: WebRemoteConfig) {
         *self.config.lock().unwrap() = config;
-        self.shutdown.store(true, Ordering::SeqCst);
-        // Wake the nonblocking accept loop so it notices the shutdown flag.
-        if let Some(addr) = self.current_addr() {
-            let _ = TcpStream::connect(addr);
-        }
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        self.shutdown.store(false, Ordering::SeqCst);
+        // Bump the generation so the old listener/broadcaster exit on their
+        // next loop check (the accept loop is nonblocking, 50 ms cadence).
+        self.generation.fetch_add(1, Ordering::SeqCst);
         self.spawn_listener();
     }
 
@@ -168,10 +167,11 @@ impl WebRemoteServer {
         };
         let backend = self.backend.clone();
         let allowed_ips = self.allowed_ips.clone();
-        let shutdown = self.shutdown.clone();
+        let generation = self.generation.clone();
+        let my_gen = self.generation.load(Ordering::SeqCst);
         let handle = std::thread::Builder::new()
             .name("inkue-web-remote".into())
-            .spawn(move || run_listener(addr, backend, allowed_ips, shutdown))
+            .spawn(move || run_listener(addr, backend, allowed_ips, generation, my_gen))
             .ok();
         *self.handle.lock().unwrap() = handle;
     }
@@ -179,16 +179,29 @@ impl WebRemoteServer {
     pub fn port(&self) -> u16 { self.config.lock().unwrap().port }
 }
 
+fn bind_with_retry(addr: std::net::SocketAddr) -> Option<TcpListener> {
+    for _ in 0..20 {
+        if let Ok(l) = TcpListener::bind(addr) {
+            return Some(l);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    None
+}
+
 fn run_listener(
     addr: std::net::SocketAddr,
     backend: Arc<dyn RemoteBackend>,
     allowed_ips: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
-    shutdown: Arc<AtomicBool>,
+    generation: Arc<AtomicU64>,
+    my_gen: u64,
 ) {
-    let listener = match TcpListener::bind(addr) {
-        Ok(l) => l,
-        Err(e) => {
-            log::error!("web-remote: cannot bind {addr}: {e}");
+    // Retry briefly: reconfigure() may rebind the same port while the old
+    // listener's socket is still closing.
+    let listener = match bind_with_retry(addr) {
+        Some(l) => l,
+        None => {
+            log::error!("web-remote: cannot bind {addr}");
             return;
         }
     };
@@ -200,10 +213,10 @@ fn run_listener(
     {
         let backend = backend.clone();
         let txs = txs.clone();
-        let shutdown = shutdown.clone();
+        let generation = generation.clone();
         std::thread::spawn(move || {
             let mut last_state = String::new();
-            while !shutdown.load(Ordering::SeqCst) {
+            while generation.load(Ordering::SeqCst) == my_gen {
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 let state_msg = json!({ "type": "state", "state": backend.snapshot() }).to_string();
                 let levels_msg = json!({ "type": "levels", "levels": backend.levels() }).to_string();
@@ -222,7 +235,7 @@ fn run_listener(
         });
     }
 
-    while !shutdown.load(Ordering::SeqCst) {
+    while generation.load(Ordering::SeqCst) == my_gen {
         match listener.accept() {
             Ok((stream, peer)) => {
                 let allowed = peer_allowed(peer.ip(), &allowed_ips());
@@ -504,6 +517,54 @@ mod tests {
         let state = handle_client_message(r#"{"type":"get_state"}"#, &backend);
         assert_eq!(state[0]["type"], "state");
         assert_eq!(backend.actions.lock().unwrap().len(), 1);
+    }
+
+    fn free_port() -> u16 {
+        TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port()
+    }
+
+    fn ws_connect(port: u16) -> Option<tungstenite::WebSocket<TcpStream>> {
+        // Retry briefly: the listener thread binds asynchronously after start.
+        for _ in 0..20 {
+            if let Ok(stream) = TcpStream::connect(("127.0.0.1", port)) {
+                if let Ok((ws, _)) = tungstenite::client(format!("ws://127.0.0.1:{port}/ws"), stream) {
+                    return Some(ws);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        None
+    }
+
+    #[test]
+    fn reconfigure_moves_and_stops_the_listener() {
+        let backend = Arc::new(MockBackend { actions: Mutex::new(Vec::new()) });
+        let allowed = Arc::new(|| vec!["*".to_string()]);
+        let port1 = free_port();
+        let server = WebRemoteServer::start(
+            WebRemoteConfig { enabled: true, port: port1, bind: "127.0.0.1".into() },
+            backend,
+            allowed,
+        );
+        // Initial listener answers with a welcome frame.
+        let mut ws = ws_connect(port1).expect("initial listener should accept");
+        assert!(ws.read().unwrap().to_text().unwrap().contains("\"welcome\""));
+        drop(ws);
+
+        // Reconfigure to another port: old port stops, new port answers.
+        let port2 = free_port();
+        server.reconfigure(WebRemoteConfig { enabled: true, port: port2, bind: "127.0.0.1".into() });
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let mut ws = ws_connect(port2).expect("reconfigured listener should accept");
+        assert!(ws.read().unwrap().to_text().unwrap().contains("\"welcome\""));
+        drop(ws);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(ws_connect(port1).is_none(), "old listener must be gone");
+
+        // Disable: nothing listens any more.
+        server.reconfigure(WebRemoteConfig { enabled: false, port: port2, bind: "127.0.0.1".into() });
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        assert!(ws_connect(port2).is_none(), "disabled server must not listen");
     }
 
     #[test]
