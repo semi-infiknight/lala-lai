@@ -132,6 +132,23 @@ pub fn send_osc_test(
     }
 }
 
+/// Return the current machine-level web remote configuration.
+#[tauri::command]
+pub fn get_web_remote_config() -> crate::engine::web_remote::WebRemoteConfig {
+    crate::machine_config::load_web_remote()
+}
+
+/// Save a new web remote configuration and hot-apply it to the running server.
+#[tauri::command]
+pub fn set_web_remote_config(
+    config: crate::engine::web_remote::WebRemoteConfig,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    crate::machine_config::save_web_remote(&config).map_err(|e| e.to_string())?;
+    state.web_remote.reconfigure(config);
+    Ok(())
+}
+
 /// Save a new OSC receive configuration and hot-apply it to the running server.
 #[tauri::command]
 pub fn set_osc_config(

@@ -96,6 +96,9 @@ tauri-plugin-process = "2.3.1"
 socket2 = "0.6.4"
 hound = "3.5.1"
 
+# Web remote (browser desk): WebSocket endpoint for the web client.
+tungstenite = "0.26"
+
 # glutin 0.32 — platform-specific features avoid unnecessary DLL dependencies.
 # On Windows we only enable WGL (opengl32 + gdi32, always present).
 # Enabling `egl` on Windows would link glutin_egl_sys against ANGLE's libEGL.dll

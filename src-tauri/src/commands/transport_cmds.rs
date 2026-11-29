@@ -1504,6 +1504,24 @@ pub fn reset_workspace_transport(
     reset_workspace_locked(&state, &app_handle, &mut show)
 }
 
+/// Panic from a remote surface (web remote): soft-stop everything and
+/// broadcast `panicAll`, like the OSC `/panic` path.
+pub(crate) fn panic_all_remote(app_handle: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    stop_locked(&state, &app_handle, &mut ws, false)?;
+    broadcast_bare_event(&ws, "panicAll");
+    broadcast_msc(&ws, crate::cue::msc::MscCommand::AllOff, "");
+    clear_all_panicking();
+    Ok(())
+}
+
+/// Reset from a remote surface (web remote): no main-window guard, since the
+/// remote peer is already allowlisted.
+pub(crate) fn reset_workspace_remote(app_handle: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut show = state.workspace.lock().map_err(|e| e.to_string())?;
+    reset_workspace_locked(&state, &app_handle, &mut show)
+}
+
 fn reset_workspace_locked(
     state: &AppState, app_handle: &tauri::AppHandle, show: &mut Workspace,
 ) -> Result<(), String> {

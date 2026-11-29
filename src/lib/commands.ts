@@ -61,6 +61,7 @@ import type {
   TcTrigger,
   OscListenerStatus,
   OscReceiveConfig,
+  WebRemoteConfig,
   OutputPatch,
   PointMix,
   OutputTransform,
@@ -628,6 +629,9 @@ export const removeOscPatch = (patchId: string) =>
 // ---------------------------------------------------------------------------
 
 export const getOscConfig = () => invoke<OscReceiveConfig>("get_osc_config");
+export const getWebRemoteConfig = () => invoke<WebRemoteConfig>("get_web_remote_config");
+export const setWebRemoteConfig = (config: WebRemoteConfig) =>
+  invoke<void>("set_web_remote_config", { config });
 export const getOscListenerStatus = (plainText = false) => invoke<OscListenerStatus>("get_osc_listener_status", { plainText });
 export const retryOscListener = (plainText = false) => invoke<void>("retry_osc_listener", { plainText });
 export const setOscConfig = (config: OscReceiveConfig) =>

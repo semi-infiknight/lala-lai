@@ -152,6 +152,33 @@ pub fn load_osc() -> OscReceiveConfig {
         .unwrap_or_default()
 }
 
+// ---------------------------------------------------------------------------
+// Web remote config
+// ---------------------------------------------------------------------------
+
+fn web_remote_config_path() -> PathBuf {
+    config_base_dir().join("Inkue").join("web-remote.json")
+}
+
+/// Load the web remote config from disk; defaults on first run or bad file.
+pub fn load_web_remote() -> crate::engine::web_remote::WebRemoteConfig {
+    let path = web_remote_config_path();
+    std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+/// Persist the web remote config to disk, creating the config dir if needed.
+pub fn save_web_remote(config: &crate::engine::web_remote::WebRemoteConfig) -> anyhow::Result<()> {
+    let path = web_remote_config_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(&path, serde_json::to_string_pretty(config)?)?;
+    Ok(())
+}
+
 /// Persist the OSC receive config to disk, creating `%APPDATA%\Inkue\` if needed.
 pub fn save_osc(config: &OscReceiveConfig) -> anyhow::Result<()> {
     let path = osc_config_path();

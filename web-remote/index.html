@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkue Web Remote</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <span class="brand">Inkue <b>web remote</b></span>
+  <span id="conn" class="conn down">connecting…</span>
+  <nav id="lists" aria-label="Cue lists"></nav>
+</header>
+
+<div id="transport" role="toolbar" aria-label="Transport">
+  <button data-action="go" class="go">GO</button>
+  <button data-action="stop_all">Stop</button>
+  <button data-action="panic_all" class="danger">Panic</button>
+  <button data-action="hard_stop_all" class="danger">Hard&nbsp;Stop</button>
+  <button data-action="reset" class="danger">Reset</button>
+</div>
+
+<main id="cues" aria-label="Cues"></main>
+
+<footer>
+  <span id="status"></span>
+  <span id="meters"></span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

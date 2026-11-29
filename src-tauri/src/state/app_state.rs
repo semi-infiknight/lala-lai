@@ -67,6 +67,8 @@ pub struct AppState {
     pub output_engine: Arc<OutputEngine>,
     /// OSC receive server (background UDP listener thread).
     pub osc_server: Arc<OscServer>,
+    /// Web remote server (HTTP + WebSocket browser desk), when enabled.
+    pub web_remote: Arc<crate::engine::web_remote::WebRemoteServer>,
     /// DMX-over-IP lighting engine (owns its own ~40Hz output thread).
     pub dmx_engine: Arc<DmxEngine>,
     /// The cue type registry used for workspace de/serialisation.
@@ -99,6 +101,7 @@ impl AppState {
         audio_engine: Arc<AudioEngine>,
         output_engine: Arc<OutputEngine>,
         osc_server: Arc<OscServer>,
+        web_remote: Arc<crate::engine::web_remote::WebRemoteServer>,
         dmx_engine: Arc<DmxEngine>,
         tc_receiver: Option<Arc<TimecodeReceiver>>,
     ) -> Self {
@@ -137,6 +140,7 @@ impl AppState {
             audio_engine,
             output_engine,
             osc_server,
+            web_remote,
             dmx_engine,
             registry: Arc::new(Mutex::new(registry)),
             media_presence: Default::default(),

@@ -87,7 +87,8 @@ use commands::{
     },
     network_cmds::{get_network_config, list_network_interfaces, set_network_config},
     osc_cmds::{
-        add_osc_patch, get_osc_config, get_osc_listener_status, list_osc_patches, remove_osc_patch,
+        add_osc_patch, get_osc_config, get_osc_listener_status, get_web_remote_config,
+        list_osc_patches, remove_osc_patch, set_web_remote_config,
         retry_osc_listener, send_osc_test, set_osc_config, update_osc_patch,
     },
     output_cmds::{
@@ -242,6 +243,14 @@ pub fn run() {
             let app_handle_osc = app.handle().clone();
             let osc_server = Arc::new(OscServer::start(osc_config, app_handle_osc));
 
+            // Web remote (browser desk): HTTP + WS on the configured port.
+            let web_remote_config = crate::machine_config::load_web_remote();
+            let web_backend = Arc::new(crate::engine::web_remote::TauriBackend::new(app.handle().clone()));
+            let web_allowed = Arc::new(|| crate::machine_config::load_osc().allowed_ips);
+            let web_remote = crate::engine::web_remote::WebRemoteServer::start(
+                web_remote_config, web_backend, web_allowed,
+            );
+
             // DMX lighting engine — owns its own ~40Hz output thread.
             let dmx_engine = Arc::new(DmxEngine::new());
 
@@ -260,6 +269,7 @@ pub fn run() {
                 audio_engine,
                 Arc::clone(&output_engine),
                 Arc::clone(&osc_server),
+                Arc::clone(&web_remote),
                 Arc::clone(&dmx_engine),
                 tc_receiver,
             );
@@ -776,6 +786,8 @@ pub fn run() {
             update_osc_patch,
             remove_osc_patch,
             get_osc_config,
+            get_web_remote_config,
+            set_web_remote_config,
             get_osc_listener_status,
             retry_osc_listener,
             set_osc_config,

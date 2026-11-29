@@ -391,7 +391,7 @@ pub struct CueLiveLevels {
     pub rms_db_r: f32,
 }
 
-fn level_db(level: f32) -> f32 {
+pub(crate) fn level_db(level: f32) -> f32 {
     if level > 0.0 { (20.0 * level.log10()).max(-120.0) } else { -120.0 }
 }
 
@@ -425,7 +425,7 @@ pub fn get_all_cues(state: State<'_, AppState>, app: tauri::AppHandle) -> Result
     ))
 }
 
-pub(super) fn list_summaries(
+pub(crate) fn list_summaries(
     ws: &crate::show::Workspace,
     cue_list: &crate::show::cue_list::CueList,
     loading: &LoadingCues,

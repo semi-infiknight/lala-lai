@@ -1,4 +1,5 @@
 import { MediaUsagePreferences } from "./MediaUsagePreferences";
+import { WebRemoteSection } from "./WebRemoteSection";
 // Preferences — draggable floating modal overlaid on the workspace.
 // Opened via File → Preferences or Ctrl+,
 
@@ -1538,6 +1539,7 @@ export function PreferencesModal({ onClose, standalone = false }: Props) {
                     <TcPreferences />
                     <MidiTriggerPreferences />
                     <MscBroadcastSection />
+                    <WebRemoteSection />
                   </>
                 )}
               </>

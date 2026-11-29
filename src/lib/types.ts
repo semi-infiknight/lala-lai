@@ -1011,6 +1011,12 @@ export interface OscCueData extends CueSummary {
   messages: OscMessage[];
 }
 
+export interface WebRemoteConfig {
+  enabled: boolean;
+  port: number;
+  bind: string;
+}
+
 export interface OscReceiveConfig {
   enabled: boolean;
   port: number;

@@ -98,6 +98,12 @@ Check the updated name and the **Cue renamed** row in **File → Cue review hist
 
 Cue review history displays up to 50 review edits from the workspace’s most recent 4,096 programming events. Each row records the edit time, the type of change, and the cue’s current label or marks the target as removed. The panel displays review activity while the regular desk controls remain available. [QLab collaboration and shared undo](https://qlab.app/docs/v5/networking/collaboration/#undo-and-redo)
 
+## Operate the desk from a browser (web remote)
+
+Enable **Preferences → Network → Web Remote** and note the port (default 8090). On any device that can reach the desk machine, open `http://<desk-ip>:8090/` (or `http://127.0.0.1:8090/` on the desk itself). The page shows the cue lists, standby highlight, running/paused states and a live per-cue meter, with GO, Stop, Panic, Hard Stop and Reset buttons; click a cue to move standby, double-click (or its GO button) to start it addressed, ♪ to audition it on the audition output.
+
+Access control matches OSC: loopback (same machine) is always allowed; a remote browser must come from an IP in the OSC **IP Allowlist** (exact IP, CIDR, or `*`) when the bind address is `0.0.0.0`. The default bind is `127.0.0.1` (this machine only). The web remote drives the same command path as the desk and OSC (`go`, addressed `go_cue`, per-cue stop/pause/resume, stop/hard-stop/panic/reset all, select, audition) and receives state pushes whenever the show changes plus levels at 4 Hz.
+
 ## Lock assistant transport during a performance
 
 Enter **Show Mode** with **F5**. Entries in **Agent access** remain available for inspection. Entering Show Mode clears the 60-second arm state and cancels any action awaiting approval. An assistant can still preview a proposed action. Every approval request stays blocked while Show Mode is in use. The main desk keeps its normal GO, Stop and Hard stop controls. When you return to programming, explicitly arm a new request if you need one.
