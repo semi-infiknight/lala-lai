@@ -141,7 +141,7 @@ pub fn run() {
     let cwd = std::env::current_dir().unwrap_or_default();
     let pending = document_argument(args.iter().map(String::as_str), &cwd);
     let builder = tauri::Builder::default().manage(LaunchDocument(std::sync::Mutex::new(pending)));
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
         use tauri::Emitter;
         if let Some(window) = app.get_webview_window("main") {
@@ -831,8 +831,25 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building Inkue")
-        .run(|_, event| {
+        .run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) { media_usage::shutdown(); }
+            #[cfg(not(target_os = "macos"))]
+            let _ = &app_handle;
+            // macOS delivers "open document" as an Apple event, never as argv:
+            // forward the file into the same LaunchDocument channel the argv and
+            // single-instance paths use, and ping the frontend to pick it up.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                use tauri::Emitter;
+                let cwd = std::env::current_dir().unwrap_or_default();
+                let args = urls.iter().map(|u| u.as_str());
+                if let Some(request) = document_argument(args, &cwd) {
+                    if let Ok(mut pending) = app_handle.state::<LaunchDocument>().0.lock() {
+                        *pending = Some(request);
+                    }
+                    let _ = app_handle.emit("document-open-requested", ());
+                }
+            }
         });
 }
 

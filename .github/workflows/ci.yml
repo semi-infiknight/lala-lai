@@ -41,6 +41,17 @@ jobs:
       - name: Create empty frontend dist for tauri::generate_context!
         run: New-Item -ItemType Directory -Force ..\dist | Out-Null
       - run: cargo check
+      # Release builds enable asio-support (vendored Steinberg SDK); check that
+      # cfg(windows) ASIO path here too so it can't rot between releases.
+      - name: Check the ASIO feature path (bindgen needs libclang)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Program Files\LLVM\bin\libclang.dll')) {
+            choco install llvm --no-progress -y
+          }
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+          cargo check --features asio-support
+      - run: cargo clippy --all-targets
       - run: cargo test
 
   check-macos:

@@ -1,0 +1,96 @@
+# Releasing Inkue (Windows / macOS / Linux)
+
+All release engineering lives in this repo and runs on GitHub-hosted runners —
+no local Windows or macOS machine is needed to produce installers. This page is
+the runbook; the authoritative details are in the workflow files themselves.
+
+Releases are cut from **`semi-infiknight/lucky-cyan`** (`main` is canonical).
+The in-app updater polls
+`https://github.com/semi-infiknight/lucky-cyan/releases/latest/download/latest.json`
+(`src-tauri/tauri.conf.json` → `plugins.updater.endpoints`), so publishing a
+release on this repo is what makes updates go live.
+
+## What CI already does
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | every push / PR | `frontend`: pnpm build + vitest. `check-linux`: cargo check/test (+ workspace crates). `check-windows` (windows-latest): cargo check, **`cargo check --features asio-support`** (the release configuration), clippy, cargo test. `check-macos` (macos-latest): clippy + test. |
+| `.github/workflows/release.yml` | tag `v[0-9]*` or manual dispatch | Builds all three platforms and creates a **draft** GitHub release with signed installers + `latest.json`. |
+| `.github/workflows/test-build.yml` | manual dispatch (`gh workflow run test-build.yml --ref <branch>`) | Tester builds **without** a release: Linux AppImage (ubuntu-22.04), Windows NSIS `.exe` (windows-latest, pinned libmpv, ASIO), macOS DMG (macos-latest, arm64). Artifacts are SHA-stamped and downloadable from the run page for 14 days. |
+| `.github/workflows/discord-release.yml` | release published | Posts the full release notes as a Discord embed (needs `DISCORD_RELEASE_WEBHOOK`). |
+
+Per-platform build notes (all in `release.yml`):
+
+- **Windows**: pinned shinchiro libmpv (`libmpv-2.dll`, SHA-256 verified) is
+  extracted into `src-tauri/vendor/mpv/`; build.rs copies it next to the binary.
+  ASIO is compiled in (`--features asio-support`, vendored Steinberg SDK at
+  `vendor/asiosdk`, libclang from the runner image). NSIS installer is per-user
+  (`bundle.windows.nsis.installMode = "currentUser"`) so operators don't need
+  admin rights.
+- **macOS**: `macos-15-intel` runner collects an x86_64 libmpv bundle, the
+  arm64 `macos-latest` runner builds and `scripts/merge_universal_macos_libs.sh`
+  fuses a universal bundle. `Info.plist` carries the LAN/camera/mic usage
+  strings; `Entitlements.plist` + `hardenedRuntime` are ready for the day a
+  Developer ID is configured (required for notarization).
+- **Linux**: AppImage on ubuntu-22.04 (keeps the glibc floor low);
+  `scripts/pipewire_headers.sh` supplies PipeWire 1.x headers against 22.04's
+  0.3.48 library. `.deb` declares `libmpv2 | libmpv1`, pipewire, xkbcommon.
+
+## Cutting a release
+
+1. Bump the version in all three places: `package.json`,
+   `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (keep them in sync —
+   the updater and the app title both read them). Commit on `main`.
+2. Tag and push: `git tag v1.4.2 && git push origin main v1.4.2`
+3. `release.yml` builds Windows (msi+nsis), macOS (universal dmg+app) and
+   Linux (AppImage+deb) and opens a **draft** release with `latest.json`
+   signed by the updater key.
+4. Smoke-check the draft artifacts (download links present, `latest.json`
+   lists all platforms, versions match the tag).
+5. Publish the release → installers become public, the updater starts serving
+   them, `discord-release.yml` posts the notes.
+
+## One-time secrets setup (Settings → Secrets → Actions)
+
+Required today:
+
+- `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — the
+  updater signing key. `bundle.createUpdaterArtifacts` is on, so builds **fail
+  without it**. The public half is `plugins.updater.pubkey` in
+  `tauri.conf.json`. Never commit the private key.
+
+Optional (enable OS code signing / notarization later):
+
+- `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`,
+  `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` — Developer ID Application
+  cert + app-specific password; restore the `APPLE_*` env vars in the
+  `Build and publish release` step of `release.yml` (they are omitted on
+  purpose so unsigned builds don't fail on `security import`).
+- Windows code signing: set `bundle.windows.certificateThumbprint` +
+  `timestampUrl` (or a `signCommand`) and a `WINDOWS_CERTIFICATE` secret —
+  currently unsigned, so SmartScreen shows a warning on first run.
+- `DISCORD_RELEASE_WEBHOOK` — for the release-notes Discord post.
+
+## Install-time behavior per platform
+
+- `.inkue` show files are associated with Inkue (`bundle.fileAssociations`):
+  double-click opens the show. macOS delivers this as an Apple event
+  (`RunEvent::Opened`, handled in `lib.rs`); Windows/Linux via argv, and a
+  second launch while Inkue is running is forwarded to the existing instance
+  (`tauri-plugin-single-instance` on both). Only `.inkue` is associated —
+  `.qlab4`/`.qlab5`/`.wincue` are deliberately left to QLab; import them from
+  inside Inkue instead.
+- macOS: not sandboxed; `NSLocalNetworkUsageDescription` etc. in
+  `src-tauri/Info.plist`. Until signing is configured, Gatekeeper will block
+  the download — right-click → Open, or `xattr -dr com.apple.quarantine`.
+- Windows: per-user NSIS install, WebView2 bootstrapper embedded (default
+  `webviewInstallMode`); nothing else to install — libmpv is bundled.
+
+## What CI cannot verify (needs real machines — do not claim from CI green)
+
+- Actually installing and launching on Windows 10/11 and macOS 12+ (Gatekeeper,
+  SmartScreen, per-user install paths, double-click `.inkue` open).
+- ASIO/WASAPI/CoreAudio device enumeration and a rehearsal on a real audio
+  interface; the Linux release gate (installed-binary endurance run) is the
+  production-approval bar — see `docs/operator-guide/qualification/README.md`.
+- Signed + notarized macOS build behavior (requires the Apple secrets above).

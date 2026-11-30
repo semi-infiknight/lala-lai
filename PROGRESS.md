@@ -11,6 +11,37 @@ macOS). The macOS job runs `cargo clippy` + `cargo test`; Windows/Linux run
 **removed 2026-07-11** — the GL Render API path is the only output path on all
 three OS.
 
+## Release readiness (cloud-verified 2026-11-30)
+
+- **Cross-target compile checks from Linux pass**: `cargo check --target
+  x86_64-pc-windows-msvc`, `--target aarch64-apple-darwin` and
+  `--target x86_64-apple-darwin` all exit 0, so every `cfg(windows)` /
+  `cfg(target_os = "macos")` path (incl. the new macOS `RunEvent::Opened`
+  document handler and the Windows single-instance forwarding) type-checks.
+  The `asio-support` feature needs a real MSVC environment (`vcvarsall.bat`),
+  so it is checked in CI instead — `ci.yml` `check-windows` now runs
+  `cargo check --features asio-support` + `cargo clippy --all-targets`.
+- `.inkue` file association registered per platform (`tauri.windows.conf.json`
+  / `tauri.macos.conf.json` `bundle.fileAssociations`; Linux already had its own
+  in `tauri.linux.conf.json`). Double-click opens the show: argv on
+  Windows/Linux, Apple event (`RunEvent::Opened`) on macOS; a second launch
+  while running is forwarded via `tauri-plugin-single-instance` (now enabled on
+  Windows too, was Linux-only).
+- Updater endpoint repointed to this repo
+  (`semi-infiknight/lucky-cyan/releases/.../latest.json`) — releases are cut
+  from here, so the app must poll here, not the upstream repo.
+- Installer polish: NSIS per-user install (`currentUser`), `icons/icon.ico` as
+  installer icon, enUS only; macOS `hardenedRuntime` + `Entitlements.plist`
+  (network client/server, camera, mic, audio-input) ready for notarization;
+  bundle metadata (category, shortDescription, homepage) set.
+- `test-build.yml` now has `windows-nsis` and `macos-dmg` jobs next to the
+  Linux AppImage job — tester installers for all three platforms without a tag.
+- Release runbook: `docs/RELEASING.md` (force-added past the `*.md` ignore —
+  releases are cut from this repo). All 4 workflows pass actionlint 1.7.12.
+- NOT cloud-verifiable (need real machines): installing/launching on
+  Windows 10/11 + macOS 12+, Gatekeeper/SmartScreen prompts, ASIO device
+  rehearsal, signed+notarized macOS build, the Linux release gate.
+
 ## cargo test result
 
 **`cargo test --lib` → 564 pass, 0 failures** (verified 2026-10-28 on Windows, clippy clean on

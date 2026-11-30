@@ -11,7 +11,7 @@ Runs on **Windows, macOS and Linux**.
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#download)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%20v2-24C8DB.svg)](https://tauri.app/)
-[![CI](https://github.com/FonograF/Inkue/actions/workflows/ci.yml/badge.svg)](https://github.com/FonograF/Inkue/actions/workflows/ci.yml)
+[![CI](https://github.com/semi-infiknight/lucky-cyan/actions/workflows/ci.yml/badge.svg)](https://github.com/semi-infiknight/lucky-cyan/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/3NVGVKfJ7U)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/FonograF)
 
@@ -29,7 +29,7 @@ This working branch includes a Linux rehearsal show, cue-level import review, an
 
 ## Upstream downloads
 
-Grab the latest installer for your platform from the **[Releases page](https://github.com/FonograF/Inkue/releases/latest)**:
+Grab the latest installer for your platform from the **[Releases page](https://github.com/semi-infiknight/lucky-cyan/releases/latest)**:
 
 | Platform | File | Notes |
 |---|---|---|
@@ -76,7 +76,7 @@ Later versions set this themselves; pass `WEBKIT_DISABLE_DMABUF_RENDERER=0` if
 you want the fast path back.
 
 > Inkue is young software. If something breaks during a show-critical moment,
-> please [open an issue](https://github.com/FonograF/Inkue/issues) with the log
+> please [open an issue](https://github.com/semi-infiknight/lucky-cyan/issues) with the log
 > (File → Logs… → Open folder).
 
 ---
@@ -87,7 +87,7 @@ Questions, help, showcases and release announcements live on Discord:
 
 **[👉 Join the Inkue Discord](https://discord.gg/3NVGVKfJ7U)**
 
-For confirmed bugs and feature requests, use the [issue tracker](https://github.com/FonograF/Inkue/issues).
+For confirmed bugs and feature requests, use the [issue tracker](https://github.com/semi-infiknight/lucky-cyan/issues).
 
 ---
 
@@ -189,6 +189,11 @@ pnpm tauri:build          # production, with ASIO support (Windows)
 ```
 
 Installers land in `src-tauri/target/release/bundle/`.
+
+Cutting a tagged release (Windows NSIS/MSI, macOS universal DMG, Linux
+AppImage/deb) is fully CI-driven — see [docs/RELEASING.md](docs/RELEASING.md)
+for the runbook, required secrets and per-platform notes. Tester builds
+without a release: `gh workflow run test-build.yml --ref main`.
 
 ### Tests
 

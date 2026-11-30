@@ -135,6 +135,9 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
+# Forward a second launch's arguments (e.g. double-clicked .inkue) to the
+# already-running instance instead of spawning a duplicate app.
+tauri-plugin-single-instance = "~2.4.5"
 # windows-sys — monitor enumeration, camera COM enumeration, font registration.
 windows-sys = { version = "0.52", features = [
     "Win32_Foundation",

@@ -2,7 +2,17 @@
   "bundle": {
     "resources": {
       "vendor/mpv/macos/**/*": "."
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "inkue"
+        ],
+        "name": "Inkue Show",
+        "description": "Inkue show file",
+        "role": "Editor",
+        "mimeType": "application/x-inkue-show"
+      }
+    ]
   }
 }
-

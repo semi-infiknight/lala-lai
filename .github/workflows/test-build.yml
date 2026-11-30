@@ -1,14 +1,16 @@
-name: Test build (Linux AppImage)
+name: Test build (AppImage / NSIS / DMG)
 
-# Manually-triggered build for handing a testable binary to a bug reporter.
-#
-# Deliberately NOT a release: no tag, no GitHub release, no `latest.json` — so
-# nothing reaches the auto-updater. The AppImage comes back as a workflow
-# artifact, downloadable from the run page, and is renamed with the short SHA so
-# nobody confuses it with a published build.
+# Manually-triggered builds for handing a testable binary to a bug reporter on
+# any platform. Deliberately NOT a release: no tag, no GitHub release, no
+# `latest.json` — so nothing reaches the auto-updater. Each artifact comes back
+# as a workflow artifact, renamed with the short SHA so nobody confuses it with
+# a published build.
 #
 #   gh workflow run test-build.yml --ref <branch>
 #   gh run watch <id> && gh run download <id>
+#
+# Jobs: appimage (Linux), windows-nsis (Windows x64), macos-dmg (macOS arm64;
+# the universal release build lives in release.yml).
 
 on:
   workflow_dispatch:
@@ -89,8 +91,8 @@ jobs:
           {
             echo "### Test AppImage"
             echo
-            echo "- **File:** \`${{ steps.stamp.outputs.name }}\`"
-            echo "- **Commit:** \`${{ github.sha }}\` on \`${{ github.ref_name }}\`"
+            echo "- **File:** `${{ steps.stamp.outputs.name }}`"
+            echo "- **Commit:** `${{ github.sha }}` on `${{ github.ref_name }}`"
             echo "- **Testing:** ${{ inputs.notes }}"
             echo
             echo "Download it from the Artifacts section of this run, unzip, then:"
@@ -100,4 +102,154 @@ jobs:
             echo '```'
             echo
             echo "Not a release: no tag, no updater entry."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  windows-nsis:
+    # Same runner and libmpv pin as release.yml so the test binary matches a
+    # real release build (x86_64 baseline, ASIO enabled).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: pnpm install
+
+      - name: Download pinned libmpv (Windows)
+        shell: pwsh
+        run: |
+          $LIBMPV_URL    = 'https://downloads.sourceforge.net/project/mpv-player-windows/libmpv/mpv-dev-x86_64-20260412-git-062f4bf.7z'
+          $LIBMPV_SHA256 = 'f66f04075da0cbccd106513eab67b78b72ac00780423a9fe3c6e34ae93317806'
+          New-Item -ItemType Directory -Force src-tauri/vendor/mpv | Out-Null
+          curl.exe -fSL -o mpv-dev.7z $LIBMPV_URL
+          $actual = (Get-FileHash mpv-dev.7z -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $LIBMPV_SHA256) { Write-Error "libmpv checksum mismatch"; exit 1 }
+          7z e -y mpv-dev.7z libmpv-2.dll "-osrc-tauri/vendor/mpv"
+          if (-not (Test-Path src-tauri/vendor/mpv/libmpv-2.dll)) { Write-Error "libmpv-2.dll missing"; exit 1 }
+
+      - name: libclang for ASIO bindgen
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Program Files\LLVM\bin\libclang.dll')) {
+            choco install llvm --no-progress -y
+          }
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
+      - name: Build the NSIS test installer
+        env:
+          # createUpdaterArtifacts is on, so the bundler needs the key even for
+          # a build that will never be published (same as the Linux job).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --features asio-support --bundles nsis
+
+      - name: Stamp the filename with the commit
+        id: stamp
+        shell: pwsh
+        run: |
+          $dir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          $src = Get-ChildItem "$dir" -Filter *.exe | Select-Object -First 1
+          $sha = git rev-parse --short HEAD
+          $dest = "$dir/$($src.BaseName)-test-$sha.exe"
+          Move-Item $src.FullName $dest
+          echo "path=$dest" >> $env:GITHUB_OUTPUT
+          echo "name=$(Split-Path $dest -Leaf)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.stamp.outputs.name }}
+          path: ${{ steps.stamp.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run summary
+        shell: pwsh
+        run: |
+          "### Test Windows installer" >> $env:GITHUB_STEP_SUMMARY
+          "- **File:** ``${{ steps.stamp.outputs.name }}``" >> $env:GITHUB_STEP_SUMMARY
+          "- **Commit:** ``${{ github.sha }}`` on ``${{ github.ref_name }}``" >> $env:GITHUB_STEP_SUMMARY
+          "- **Testing:** ${{ inputs.notes }}" >> $env:GITHUB_STEP_SUMMARY
+          "Not a release: no tag, no updater entry. Unsigned — Windows SmartScreen will warn." >> $env:GITHUB_STEP_SUMMARY
+
+  macos-dmg:
+    # Apple Silicon runner; arm64-only slice (the universal release build with
+    # the Intel half lives in release.yml).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: pnpm install
+
+      - name: Bundle libmpv + Homebrew deps (arm64)
+        run: |
+          brew install mpv
+          bash scripts/bundle_macos_libs.sh
+
+      - name: Build the DMG test bundle
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --target aarch64-apple-darwin --bundles dmg
+
+      - name: Stamp the filename with the commit
+        id: stamp
+        run: |
+          set -euo pipefail
+          dir=src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+          src=$(ls "$dir"/*.dmg)
+          sha=$(git rev-parse --short HEAD)
+          dest="${src%.dmg}-test-${sha}.dmg"
+          mv "$src" "$dest"
+          echo "path=$dest" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$dest")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.stamp.outputs.name }}
+          path: ${{ steps.stamp.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run summary
+        run: |
+          {
+            echo "### Test macOS bundle"
+            echo "- **File:** `${{ steps.stamp.outputs.name }}` (arm64)"
+            echo "- **Commit:** `${{ github.sha }}` on `${{ github.ref_name }}`"
+            echo "- **Testing:** ${{ inputs.notes }}"
+            echo "Not a release: no tag, no updater entry. Unsigned/notarized — Gatekeeper will warn; right-click → Open."
           } >> "$GITHUB_STEP_SUMMARY"
