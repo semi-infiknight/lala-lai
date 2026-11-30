@@ -324,7 +324,7 @@ fn apply_edit_body(
         .workspace
         .try_lock()
         .map_err(|_| (409, "Desk busy, retry the request".to_string()))?;
-    let mut desk = state
+    let desk = state
         .agent
         .try_lock()
         .map_err(|_| (409, "Desk busy, retry the request".to_string()))?;

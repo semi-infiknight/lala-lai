@@ -257,7 +257,7 @@ pub(crate) fn composite_pixel(
 /// GLSL function bodies shared by the composite shader (`#version 150 core`).
 ///
 /// `blend_rgb` and `blend_channel` mirror the Rust reference above.
-pub(crate) const GLSL_BLEND_FN: &str = r#"
+pub const GLSL_BLEND_FN: &str = r#"
 float hard_light(float b, float s) {
     if (s <= 0.5) return b * 2.0 * s;
     float s2 = 2.0 * s - 1.0;

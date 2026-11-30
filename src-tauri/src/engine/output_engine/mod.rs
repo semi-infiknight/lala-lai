@@ -16,7 +16,7 @@
 //! and the on-output timer is mpv's OSD (`osd-msg1`) on the output the show
 //! picks for it (the main one by default).
 
-mod blend;
+pub mod blend;
 pub(crate) mod confidence;
 mod crossfade;
 mod lifecycle;

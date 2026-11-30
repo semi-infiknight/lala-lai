@@ -79,7 +79,7 @@ Route file channels through the level matrix. Check source and destination level
 
 ## Video
 
-Rehearse a picture, its stage assignment and a fade. Native NDI and Syphon I/O, every blend/effect mode and projector-specific calibration remain open. [Inkue exercise](../video/README.md)
+Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are implemented in the layer compositor (Rust-mirrored math plus the GLSL blend function; the composed composite shader and warp shader are compile-checked offline by `cargo test --test shader_validation` when `glslangValidator` is installed — visual confirmation on a real projector stays a hardware rehearsal item). Native NDI and Syphon I/O, QLab video-effect chains and projector-specific calibration remain open. [Inkue exercise](../video/README.md)
 
 - [Introduction To Video In QLab](https://qlab.app/docs/v5/video/introduction-to-video/)
 - [Video Cues](https://qlab.app/docs/v5/video/video-cues/)
