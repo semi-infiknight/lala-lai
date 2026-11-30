@@ -55,6 +55,9 @@ impl Pending {
 pub struct AgentDesk {
     session: Option<Session>,
     review: Option<ReviewAccess>,
+    /// Additional reviewer sessions granted by the primary (multiuser
+    /// editing): each has its own listener, port and bearer token.
+    reviewers: Vec<ReviewAccess>,
     performance_locked: bool,
     armed_until: Option<Instant>,
     pending: Option<Pending>,
@@ -125,6 +128,10 @@ impl AgentDesk {
             review.open.store(false, Ordering::Release);
             let _ = fs::remove_file(review.file);
         }
+        for reviewer in self.reviewers.drain(..) {
+            reviewer.open.store(false, Ordering::Release);
+            let _ = fs::remove_file(reviewer.file);
+        }
     }
 
     fn revoke_review_if_current(&mut self, id: Uuid) -> bool {
@@ -135,10 +142,25 @@ impl AgentDesk {
         true
     }
 
+    fn revoke_reviewer_if_current(&mut self, id: Uuid) -> bool {
+        let before = self.reviewers.len();
+        self.reviewers.retain(|review| {
+            if review.id == id {
+                review.open.store(false, Ordering::Release);
+                let _ = fs::remove_file(&review.file);
+                false
+            } else {
+                true
+            }
+        });
+        self.reviewers.len() != before
+    }
+
     fn review_authorized(&self, session: Uuid, id: Uuid) -> bool {
         !self.performance_locked
             && self.is_current_session(session)
-            && self.review.as_ref().is_some_and(|review| review.id == id)
+            && (self.review.as_ref().is_some_and(|review| review.id == id)
+                || self.reviewers.iter().any(|review| review.id == id))
     }
 
     fn status(&self) -> Value {
@@ -146,6 +168,7 @@ impl AgentDesk {
             "monitor_file":self.session.as_ref().map(|s| &s.monitor_file),
             "review_file":self.review.as_ref().map(|review| &review.file),
             "review_allow_rename":self.review.as_ref().is_some_and(|review| review.allow_rename),
+            "reviewer_files":self.reviewers.iter().map(|r| &r.file).collect::<Vec<_>>(),
             "performance_locked":self.performance_locked, "pending":self.pending.as_ref().filter(|_| self.armed()), "last_result":self.last_result})
     }
 
@@ -223,8 +246,8 @@ pub fn agent_review_connect(
         .spawn(move || {
             let state = app_handle.state::<AppState>();
             let authorization = format!("Bearer {token}");
-            if let Err(error) = review_http::serve(listener, &open, &authorization, |body| {
-                apply_review_body(body, session_id, id, &state, &app_handle)
+            if let Err(error) = review_http::serve(listener, &open, &authorization, |method, path, body| {
+                route_v1(method, path, body, session_id, id, &state, &app_handle)
             }) {
                 if state
                     .agent
@@ -240,6 +263,185 @@ pub fn agent_review_connect(
         return Err(error.to_string());
     }
     Ok(desk.status())
+}
+
+/// Route one /v1/ request from a review/reviewer listener.
+fn route_v1(
+    method: &str,
+    path: &str,
+    body: &[u8],
+    session: Uuid,
+    access_id: Uuid,
+    state: &AppState,
+    app: &AppHandle,
+) -> Result<Value, (u16, String)> {
+    match (method, path) {
+        ("POST", "/v1/review") => apply_review_body(body, session, access_id, state, app),
+        ("POST", "/v1/edit") => apply_edit_body(body, session, access_id, state, app),
+        ("GET", "/v1/revision") => revision_snapshot(state),
+        _ => Err((404, "Unknown review operation".into())),
+    }
+}
+
+/// Current workspace revision — reviewers poll this to learn when their
+/// `base_revision` is stale.
+fn revision_snapshot(state: &AppState) -> Result<Value, (u16, String)> {
+    let workspace = state
+        .workspace
+        .try_lock()
+        .map_err(|_| (409, "Desk busy, retry the request".to_string()))?;
+    Ok(json!({
+        "workspace_id": workspace.instance_id().to_string(),
+        "revision": workspace.revision,
+    }))
+}
+
+/// A multiuser edit: apply a cue property patch if (and only if) the
+/// workspace is still at the revision the reviewer based the edit on.
+/// Stale edits get 409 + the current revision so the reviewer can rebase.
+fn apply_edit_body(
+    body: &[u8],
+    session: Uuid,
+    access_id: Uuid,
+    state: &AppState,
+    app: &AppHandle,
+) -> Result<Value, (u16, String)> {
+    #[derive(serde::Deserialize)]
+    struct EditRequest {
+        base_revision: u64,
+        cue_id: String,
+        properties: Value,
+    }
+    let request = serde_json::from_slice::<EditRequest>(body)
+        .map_err(|_| (400, "Invalid edit request".to_string()))?;
+    let cue_id: Uuid = request
+        .cue_id
+        .parse()
+        .map_err(|_| (400, "Invalid cue id".to_string()))?;
+
+    let registry = state.registry.lock().map_err(|_| (409, "Desk busy, retry the request".to_string()))?;
+    let mut workspace = state
+        .workspace
+        .try_lock()
+        .map_err(|_| (409, "Desk busy, retry the request".to_string()))?;
+    let mut desk = state
+        .agent
+        .try_lock()
+        .map_err(|_| (409, "Desk busy, retry the request".to_string()))?;
+    if !desk.review_authorized(session, access_id) {
+        return Err((410, "Session closed".to_string()));
+    }
+    if workspace.revision != request.base_revision {
+        return Err((
+            409,
+            json!({ "error": "revision_conflict", "current_revision": workspace.revision })
+                .to_string(),
+        ));
+    }
+    // Find the list owning the cue; apply_cue_properties works on the active
+    // list, so switch across under the workspace lock and restore after.
+    let owning = workspace
+        .cue_lists
+        .iter()
+        .find(|list| list.get_recursive(&cue_id).is_some())
+        .map(|list| list.id);
+    let Some(owning) = owning else {
+        return Err((404, "Cue not found".to_string()));
+    };
+    let previous_active = workspace.active_cue_list_id;
+    workspace.switch_active_list(owning);
+    let applied = crate::commands::cue_cmds::apply_cue_properties(
+        state.audio_engine.as_ref(),
+        state.output_engine.as_ref(),
+        &registry,
+        &mut workspace,
+        cue_id,
+        &request.properties,
+        crate::commands::cue_cmds::MergePolicy::AllKeys,
+    );
+    workspace.switch_active_list(previous_active);
+    drop(desk);
+    drop(registry);
+    let applied = applied.map_err(|e| (422, e))?;
+    if !applied {
+        return Err((422, "No matching cue properties".to_string()));
+    }
+    workspace.mark_modified();
+    let revision = workspace.revision;
+    let _ = app.emit("workspace-modified", ());
+    let _ = app.emit("cue-list-refresh", ());
+    Ok(json!({ "ok": true, "revision": revision, "cue_id": cue_id.to_string() }))
+}
+
+/// Grant an additional reviewer session for the current workspace: its own
+/// loopback listener, port and bearer token, supporting /v1/review, /v1/edit
+/// and /v1/revision. Requires Agent access and an existing review grant.
+#[tauri::command]
+pub fn agent_review_grant_reviewer(
+    workspace_id: Uuid,
+    state: State<'_, AppState>,
+    app_handle: AppHandle,
+) -> Result<Value, String> {
+    let workspace = state.workspace.try_lock().map_err(|_| "Desk busy, retry the request")?;
+    if workspace.instance_id() != workspace_id {
+        return Err("The workspace changed. Open Agent access again.".into());
+    }
+    let mut desk = state.agent.lock().map_err(|error| error.to_string())?;
+    if desk.performance_locked {
+        return Err("Show Mode locks cue review".into());
+    }
+    if desk.review.is_none() {
+        return Err("Grant the primary review first".into());
+    }
+    let session = desk.session.as_ref().ok_or("Start Agent access first")?;
+    let directory = session.file.parent().ok_or("The session directory is unavailable")?;
+    let session_id = session.id;
+    drop(workspace);
+
+    let listener = review_http::bind().map_err(|error| error.to_string())?;
+    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
+    let id = Uuid::new_v4();
+    let token = Uuid::new_v4().to_string();
+    let file = directory.join(format!("cue-reviewer-{id}.json"));
+    write_credentials(
+        &file,
+        Credentials {
+            port,
+            osc_port: None,
+            token: token.clone(),
+        },
+    )?;
+    let open = Arc::new(AtomicBool::new(true));
+    desk.reviewers.push(ReviewAccess {
+        id,
+        workspace_id,
+        file,
+        open: Arc::clone(&open),
+        allow_rename: false,
+    });
+    let result = json!({ "port": port, "file": desk.reviewers.last().map(|r| r.file.clone()) });
+    if let Err(error) = std::thread::Builder::new()
+        .name("inkue-reviewer-http".into())
+        .spawn(move || {
+            let state = app_handle.state::<AppState>();
+            let authorization = format!("Bearer {token}");
+            if let Err(error) = review_http::serve(listener, &open, &authorization, |method, path, body| {
+                route_v1(method, path, body, session_id, id, &state, &app_handle)
+            }) {
+                if state
+                    .agent
+                    .lock()
+                    .is_ok_and(|mut desk| desk.revoke_reviewer_if_current(id))
+                {
+                    log::warn!("Reviewer listener stopped: {error}");
+                }
+            }
+        })
+    {
+        desk.revoke_reviewer_if_current(id);
+        return Err(error.to_string());
+    }
+    Ok(result)
 }
 
 #[tauri::command]

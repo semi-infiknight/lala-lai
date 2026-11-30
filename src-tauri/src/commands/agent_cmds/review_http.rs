@@ -31,7 +31,7 @@ pub(super) fn serve(
     listener: TcpListener,
     open: &AtomicBool,
     authorization: &str,
-    mut dispatch: impl FnMut(&[u8]) -> ReviewResult,
+    mut dispatch: impl FnMut(&str, &str, &[u8]) -> ReviewResult,
 ) -> io::Result<()> {
     while open.load(Ordering::Acquire) {
         match listener.accept() {
@@ -39,7 +39,7 @@ pub(super) fn serve(
                 let deadline = Deadline::new(open, REQUEST_TIMEOUT);
                 if peer.ip().is_loopback() && stream.set_nonblocking(true).is_ok() {
                     let result = match read_request(&mut stream, &deadline, authorization) {
-                        Ok(body) if deadline.check().is_ok() => dispatch(&body),
+                        Ok((method, path, body)) if deadline.check().is_ok() => dispatch(method, &path, &body),
                         Ok(_) => Err((408, "Review request timed out".into())),
                         Err(RequestError::Rejected(status, message)) => {
                             Err((status, message.into()))
@@ -121,7 +121,7 @@ impl From<io::Error> for RequestError {
 const BAD_REQUEST: RequestError = RequestError::Rejected(400, "Invalid review request");
 const ACCESS_DENIED: RequestError = RequestError::Rejected(403, "Review access denied");
 
-fn framing(buf: &[u8], authorization: &str) -> Result<Option<(usize, usize)>, RequestError> {
+fn framing(buf: &[u8], authorization: &str) -> Result<Option<(&'static str, String, usize, usize)>, RequestError> {
     let mut fields = [httparse::EMPTY_HEADER; MAX_HEADER_COUNT];
     let mut request = httparse::Request::new(&mut fields);
     let end = match request.parse(buf) {
@@ -138,7 +138,21 @@ fn framing(buf: &[u8], authorization: &str) -> Result<Option<(usize, usize)>, Re
     if request.version != Some(1) {
         return Err(BAD_REQUEST);
     }
-    if request.method != Some("POST") || request.path != Some("/v1/review") {
+    let method = match request.method {
+        Some("POST") => "POST",
+        Some("GET") => "GET",
+        _ => return Err(RequestError::Rejected(404, "Unknown review operation")),
+    };
+    let path = request.path.unwrap_or("");
+    if !path.starts_with("/v1/") {
+        return Err(RequestError::Rejected(404, "Unknown review operation"));
+    }
+    let path = match path {
+        "/v1/review" | "/v1/edit" | "/v1/revision" => path.to_string(),
+        _ => return Err(RequestError::Rejected(404, "Unknown review operation")),
+    };
+    // GET carries no body.
+    if method == "GET" && path != "/v1/revision" {
         return Err(RequestError::Rejected(404, "Unknown review operation"));
     }
 
@@ -188,27 +202,31 @@ fn framing(buf: &[u8], authorization: &str) -> Result<Option<(usize, usize)>, Re
     if !host {
         return Err(BAD_REQUEST);
     }
-    let length = length.ok_or(RequestError::Rejected(
-        411,
-        "Send a fixed review request length",
-    ))?;
-    if !(1..=MAX_BODY_BYTES).contains(&length) {
+    let length = match length {
+        Some(length) => length,
+        None if method == "GET" => 0,
+        None => return Err(RequestError::Rejected(
+            411,
+            "Send a fixed review request length",
+        )),
+    };
+    if length != 0 && !(1..=MAX_BODY_BYTES).contains(&length) {
         return Err(RequestError::Rejected(
             413,
             "Review request size is outside the allowed range",
         ));
     }
-    Ok(Some((end, length)))
+    Ok(Some((method, path, end, length)))
 }
 
 fn read_request(
     stream: &mut TcpStream,
     deadline: &Deadline<'_>,
     authorization: &str,
-) -> Result<Vec<u8>, RequestError> {
+) -> Result<(&'static str, String, Vec<u8>), RequestError> {
     let mut header = [0; MAX_HEADER_BYTES];
     let mut received = 0;
-    let (end, length) = loop {
+    let (method, path, end, length) = loop {
         if let Some(frame) = framing(&header[..received], authorization)? {
             break frame;
         }
@@ -239,7 +257,7 @@ fn read_request(
         }
         received += bytes;
     }
-    Ok(body)
+    Ok((method, path, body))
 }
 
 fn reason(status: u16) -> &'static str {
@@ -322,7 +340,7 @@ mod tests {
     }
 
     impl TestServer {
-        fn start(dispatch: impl FnMut(&[u8]) -> ReviewResult + Send + 'static) -> Self {
+        fn start(dispatch: impl FnMut(&str, &str, &[u8]) -> ReviewResult + Send + 'static) -> Self {
             let listener = bind().unwrap();
             let address = listener.local_addr().unwrap();
             let open = Arc::new(AtomicBool::new(true));
@@ -400,10 +418,39 @@ mod tests {
     }
 
     #[test]
+    fn routes_v1_paths_and_rejects_unknown_ones() {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen2 = Arc::clone(&seen);
+        let server = TestServer::start(move |method, path, body| {
+            seen2.lock().unwrap().push((method.to_string(), path.to_string(), body.len()));
+            match path {
+                "/v1/revision" => Ok(json!({ "revision": 7 })),
+                "/v1/edit" => Ok(json!({ "ok": true })),
+                "/v1/review" => Ok(json!({ "ok": true })),
+                _ => Err((404, "no".into())),
+            }
+        });
+        let headers = "Content-Length: 2\r\n";
+        let r = exchange(&server, "POST /v1/edit", AUTH, headers, "{}");
+        assert!(r.starts_with("HTTP/1.1 200"), "{r}");
+        let r = exchange(&server, "GET /v1/revision", AUTH, "", "");
+        assert!(r.starts_with("HTTP/1.1 200") && r.contains("\"revision\":7"), "{r}");
+        let r = exchange(&server, "POST /v1/nope", AUTH, headers, "{}");
+        assert!(r.starts_with("HTTP/1.1 404"), "{r}");
+        let r = exchange(&server, "GET /v1/edit", AUTH, "", "");
+        assert!(r.starts_with("HTTP/1.1 404"), "{r}");
+        drop(server);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen[0], ("POST".to_string(), "/v1/edit".to_string(), 2));
+        assert_eq!(seen[1].0, "GET");
+        assert_eq!(seen[1].1, "/v1/revision");
+    }
+
+    #[test]
     fn only_authenticated_fixed_length_review_reaches_dispatch() {
         let count = Arc::new(AtomicUsize::new(0));
         let calls = Arc::clone(&count);
-        let server = TestServer::start(move |body| {
+        let server = TestServer::start(move |_, _, body| {
             assert_eq!(body, br#"{"command":"lists"}"#);
             calls.fetch_add(1, Ordering::Relaxed);
             Ok(json!({"workspace_id":"rehearsal", "lists":[]}))
@@ -459,7 +506,7 @@ mod tests {
 
     #[test]
     fn a_trickling_body_expires_while_the_command_listener_replies() {
-        let review = TestServer::start(|_| panic!("partial review upload reached dispatch"));
+        let review = TestServer::start(|_, _, _| panic!("partial review upload reached dispatch"));
         let mut upload = review.connect();
         upload
             .write_all(request("POST /v1/review", AUTH, "Content-Length: 128\r\n", "{").as_bytes())
@@ -512,7 +559,7 @@ mod tests {
 
     #[test]
     fn revocation_drains_a_partial_connection_and_refuses_new_clients() {
-        let mut review = TestServer::start(|_| panic!("revoked review request reached dispatch"));
+        let mut review = TestServer::start(|_, _, _| panic!("revoked review request reached dispatch"));
         let mut upload = review.connect();
         upload
             .write_all(request("POST /v1/review", AUTH, "Content-Length: 128\r\n", "{").as_bytes())
@@ -527,7 +574,7 @@ mod tests {
 
     #[test]
     fn oversized_replies_are_replaced_with_a_small_error() {
-        let server = TestServer::start(|_| Ok(json!({"note": "n".repeat(MAX_RESPONSE_BYTES)})));
+        let server = TestServer::start(|_, _, _| Ok(json!({"note": "n".repeat(MAX_RESPONSE_BYTES)})));
         let reply = exchange(
             &server,
             "POST /v1/review",

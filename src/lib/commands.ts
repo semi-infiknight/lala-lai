@@ -788,6 +788,7 @@ export interface AgentStatus {
   session_file: string | null;
   monitor_file: string | null;
   review_file: string | null;
+  reviewer_files?: string[];
   review_allow_rename: boolean;
   armed: boolean;
   performance_locked: boolean;
@@ -805,6 +806,8 @@ export const agentReviewConnect = (workspaceId: string, allowRename = false) =>
   invoke<AgentStatus>("agent_review_connect", { workspaceId, ...(allowRename ? { allowRename } : {}) });
 export const agentReviewDisconnect = (workspaceId: string) =>
   invoke<AgentStatus>("agent_review_disconnect", { workspaceId });
+export const agentReviewGrantReviewer = (workspaceId: string) =>
+  invoke<{ port: number; file?: string }>("agent_review_grant_reviewer", { workspaceId });
 export const getCueReviewHistory = (workspaceId: string) =>
   invoke<CueReviewHistory>("get_cue_review_history", { workspaceId });
 export const agentArm = (enabled: boolean) => invoke<AgentStatus>("agent_arm", { enabled });

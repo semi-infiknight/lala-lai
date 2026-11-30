@@ -66,6 +66,12 @@ Use `status` in place of `watch` for a single JSON snapshot. Repeated status che
 
 The two note files may each contain up to 2,000 UTF-8 bytes, including line breaks. A successful edit enters the desk's undo history. The review listener binds to localhost. Keep the credential private. A second computer requires an existing authenticated tunnel to the desk or a terminal session on it. [QLab Collaboration](https://qlab.app/docs/v5/networking/collaboration/)
 
+## Multiuser editing sessions (reviewer grants)
+
+With Agent access and cue review enabled, the primary can grant additional **reviewer sessions** (`agent_review_grant_reviewer` command, or the Agent access panel). Each grant gets its own loopback listener, port and bearer credential file (`cue-reviewer-*.json`) and can serve `/v1/review`, `/v1/edit` and `/v1/revision` concurrently with the primary reviewer.
+
+`POST /v1/edit` applies a cue property patch with optimistic concurrency: the request carries `base_revision`; if the workspace has moved on, the desk answers `409` with `current_revision` and the reviewer rebases. `GET /v1/revision` returns the current revision and workspace id. Edits land in the desk's undo history like local edits. All reviewer sessions are revoked by Show Mode, workspace change, or disconnecting the parent session.
+
 ### Flag a cue from the review terminal
 
 With cue review enabled in the same practice show, choose an unflagged cue. Read its flag and set it using the value you observed.
