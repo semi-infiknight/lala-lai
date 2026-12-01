@@ -86,6 +86,32 @@ Optional (enable OS code signing / notarization later):
 - Windows: per-user NSIS install, WebView2 bootstrapper embedded (default
   `webviewInstallMode`); nothing else to install — libmpv is bundled.
 
+## Windows tester smoke checklist (run on a real Windows 10/11 box)
+
+Use a `test-build.yml` `windows-nsis` artifact (unsigned — expect the
+SmartScreen "Windows protected your PC" prompt; More info → Run anyway):
+
+1. Install per-user (no admin prompt expected with `installMode: currentUser`),
+   Start-menu shortcut + desktop icon if offered, uninstall cleanly from
+   Settings → Apps.
+2. Launch from the shortcut; double-click a `.inkue` file in Explorer → the
+   show opens; with Inkue already running, double-clicking another `.inkue`
+   focuses the running instance and opens the show there (single-instance
+   forwarding) — no second Inkue process in Task Manager.
+3. `.qlab5`/`.qlab4` files must NOT open in Inkue by default (import from
+   inside the app instead).
+4. Preferences → Audio: WASAPI devices listed; with the release build (ASIO
+   enabled) ASIO drivers registered under `HKLM\SOFTWARE\ASIO` appear too —
+   pick one, run a GO with a sound cue, confirm audio on the interface.
+5. Video cue on the main output and on a second screen (monitor enumeration
+   via `EnumDisplayMonitors`); projector mask/blend modes render.
+6. Bundled 7-segment font renders in the float timer without installing
+   anything; survives a reboot (HKCU per-user font entry).
+7. OSC receive (allowlist) and the web remote (Preferences → Network) work
+   from another machine on the LAN.
+8. Updater: with a published release newer than the test build's version, the
+   app offers the update and installs it (`installMode: passive`).
+
 ## What CI cannot verify (needs real machines — do not claim from CI green)
 
 - Actually installing and launching on Windows 10/11 and macOS 12+ (Gatekeeper,

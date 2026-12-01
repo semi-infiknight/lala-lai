@@ -44,6 +44,12 @@ pub fn get_available_backends() -> Vec<String> {
     vec!["system_default".to_string()]
 }
 
+/// Registry path of the ASIO driver list. Single backslashes only: the registry
+/// API does not collapse `\\`, so a doubled separator silently fails to open
+/// the key. Kept un-gated so the unit test below runs on every OS.
+#[allow(dead_code)]
+const ASIO_REG_PATH: &str = r"SOFTWARE\ASIO";
+
 /// Returns `true` when at least one ASIO driver is registered under
 /// `HKEY_LOCAL_MACHINE\SOFTWARE\ASIO` (checked only when the
 /// `asio-support` feature is enabled).
@@ -51,7 +57,7 @@ pub fn get_available_backends() -> Vec<String> {
 fn asio_drivers_installed() -> bool {
     use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    hklm.open_subkey("SOFTWARE\\ASIO")
+    hklm.open_subkey(ASIO_REG_PATH)
         .map(|k| k.enum_keys().count() > 0)
         .unwrap_or(false)
 }
@@ -65,7 +71,7 @@ fn asio_drivers_installed() -> bool {
 pub(crate) fn list_asio_drivers_from_registry() -> Vec<crate::engine::device_manager::DeviceInfo> {
     use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let Ok(key) = hklm.open_subkey("SOFTWARE\\ASIO") else {
+    let Ok(key) = hklm.open_subkey(ASIO_REG_PATH) else {
         return vec![];
     };
     key.enum_keys()
@@ -680,6 +686,15 @@ pub fn open_preferences_window(app_handle: AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn asio_registry_path_uses_single_backslashes() {
+        // RegOpenKeyExW does not collapse doubled separators, so the path must
+        // contain exactly one backslash and no double.
+        assert_eq!(super::ASIO_REG_PATH, "SOFTWARE\\ASIO");
+        assert!(!super::ASIO_REG_PATH.contains("\\\\"));
+        assert_eq!(super::ASIO_REG_PATH.matches('\\').count(), 1);
+    }
+
     use super::parse_fc_list_families_styles;
 
     #[test]

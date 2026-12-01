@@ -38,7 +38,20 @@ mod tests {
         #[cfg(unix)]
         assert_eq!(document_argument(["file:///tmp/Evening%20show.inkue"], cwd).unwrap().unwrap(),
             "/tmp/Evening show.inkue");
+        // Windows: file:///C:/... URLs from the shell/Explorer must resolve to
+        // the drive path (runs on the windows-latest CI job).
+        #[cfg(windows)]
+        {
+            use std::path::Path;
+            let got = document_argument(["file:///C:/shows/Evening%20show.inkue"], Path::new("C:/work")).unwrap().unwrap();
+            assert!(Path::new(&got) == Path::new("C:/shows/Evening show.inkue"), "got {got}");
+        }
         assert!(document_argument(["a.inkue", "b.inkue"], cwd).unwrap().is_err());
         assert!(document_argument(["--help", "script.sh"], cwd).is_none());
+        // Only Inkue's own extensions open positionally — .qlab4/.qlab5 stay
+        // with QLab and are imported from inside Inkue instead.
+        assert!(document_argument(["show.qlab5"], cwd).is_none());
+        assert!(document_argument(["show.qlab4"], cwd).is_none());
+        assert!(document_argument(["notes.txt"], cwd).is_none());
     }
 }

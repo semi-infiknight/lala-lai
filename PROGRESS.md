@@ -14,10 +14,14 @@ three OS.
 ## Release readiness (cloud-verified 2026-11-30)
 
 - **Cross-target compile checks from Linux pass**: `cargo check --target
-  x86_64-pc-windows-msvc`, `--target aarch64-apple-darwin` and
-  `--target x86_64-apple-darwin` all exit 0, so every `cfg(windows)` /
+  x86_64-pc-windows-msvc --workspace --all-targets` (lib + tests + examples +
+  workspace crates), plus `--target aarch64-apple-darwin` /
+  `x86_64-apple-darwin`, all exit 0, so every `cfg(windows)` /
   `cfg(target_os = "macos")` path (incl. the new macOS `RunEvent::Opened`
-  document handler and the Windows single-instance forwarding) type-checks.
+  document handler and the Windows single-instance forwarding) type-checks,
+  tests included. Windows-only unit tests (file:///C:/ launch URL parsing)
+  run on the windows-latest CI job; new all-OS regression tests pin the ASIO
+  registry path to single backslashes.
   The `asio-support` feature needs a real MSVC environment (`vcvarsall.bat`),
   so it is checked in CI instead — `ci.yml` `check-windows` now runs
   `cargo check --features asio-support` + `cargo clippy --all-targets`.
@@ -38,9 +42,12 @@ three OS.
   Linux AppImage job — tester installers for all three platforms without a tag.
 - Release runbook: `docs/RELEASING.md` (force-added past the `*.md` ignore —
   releases are cut from this repo). All 4 workflows pass actionlint 1.7.12.
+- Windows font registration now stores the FULL font path in the HKCU
+  per-user Fonts entry (bare file names only resolve inside %windir%Fonts).
 - NOT cloud-verifiable (need real machines): installing/launching on
   Windows 10/11 + macOS 12+, Gatekeeper/SmartScreen prompts, ASIO device
-  rehearsal, signed+notarized macOS build, the Linux release gate.
+  rehearsal, signed+notarized macOS build, the Linux release gate —
+  docs/RELEASING.md has a Windows tester smoke checklist for the first run.
 
 ## cargo test result
 
