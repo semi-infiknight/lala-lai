@@ -44,6 +44,17 @@ three OS.
   releases are cut from this repo). All 4 workflows pass actionlint 1.7.12.
 - Windows font registration now stores the FULL font path in the HKCU
   per-user Fonts entry (bare file names only resolve inside %windir%Fonts).
+- macOS release specifics: `Info.plist` now also carries
+  `NSAppTransportSecurity/NSAllowsArbitraryLoads` so venue http:// camera and
+  stream URLs are not blocked by ATS (desk UI loads only bundled local
+  content); `Entitlements.plist` + `hardenedRuntime` (added with the
+  installer batch) cover network/camera/mic for future notarization;
+  `RunEvent::Opened` handler + `.inkue` fileAssociation in
+  `tauri.macos.conf.json` make Finder double-click open shows in the running
+  instance; universal DMG build is CI-only (intel runner builds the x86_64
+  libmpv bundle, arm64 runner merges with `lipo`). Both apple targets pass
+  `cargo check --target <t> --workspace --all-targets` from Linux.
+  docs/RELEASING.md gained a 9-step macOS tester smoke checklist.
 - NOT cloud-verifiable (need real machines): installing/launching on
   Windows 10/11 + macOS 12+, Gatekeeper/SmartScreen prompts, ASIO device
   rehearsal, signed+notarized macOS build, the Linux release gate —

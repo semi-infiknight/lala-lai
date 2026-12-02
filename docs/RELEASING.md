@@ -112,6 +112,35 @@ SmartScreen "Windows protected your PC" prompt; More info → Run anyway):
 8. Updater: with a published release newer than the test build's version, the
    app offers the update and installs it (`installMode: passive`).
 
+## macOS tester smoke checklist (run on a real Mac, macOS 12+)
+
+Use a `test-build.yml` `macos-dmg` artifact (arm64) or the universal DMG from
+a release draft. Unsigned/notarized builds are blocked by Gatekeeper:
+right-click → Open, or `xattr -dr com.apple.quarantine Inkue.app`.
+
+1. Mount the DMG, drag to Applications, launch. First run asks for Local
+   Network (OSC/Art-Net/sACN) — allow; Camera and Microphone prompts appear
+   only when those cue types are used.
+2. Double-click a `.inkue` file in Finder → the show opens in the running
+   instance (macOS Apple-event open; no second Inkue process in Activity
+   Monitor). `.qlab5`/`.qlab4` stay with QLab.
+3. Preferences → Audio: CoreAudio devices listed; GO a sound cue, confirm on
+   the interface; unplug/replug the interface and confirm recovery.
+4. Video cue on the built-in output and on an external projector (NSScreen
+   enumeration via the output window); the output window is a real NSWindow —
+   check Mission Control / Spaces behavior and fullscreen toggle.
+5. Camera cue with a USB camera (AVFoundation enumeration) and with an
+   `http://192.168.x.x` stream URL (ATS exception in Info.plist).
+6. Bundled 7-segment font renders in the float timer (~/Library/Fonts
+   per-user install); survives reboot.
+7. Web remote (Preferences → Network) reachable from a phone on the LAN;
+   OSC allowlist enforced for non-loopback peers.
+8. Universal build: `lipo -info` on `Contents/MacOS/Inkue` shows both
+   x86_64 and arm64; `Contents/Resources/libmpv.dylib` is universal and the
+   app plays video on both archs.
+9. Updater: with a newer published release, the app offers the update
+   (signed `latest.json` + `.app.zip`).
+
 ## What CI cannot verify (needs real machines — do not claim from CI green)
 
 - Actually installing and launching on Windows 10/11 and macOS 12+ (Gatekeeper,

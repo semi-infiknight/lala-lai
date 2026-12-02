@@ -11,5 +11,14 @@
 	<string>Inkue shows live camera feeds in Camera Cues.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Inkue plays live audio inputs in Mic Cues.</string>
+	<!-- Venue cameras and stream sources are frequently plain http:// on the
+	     LAN; ATS would block those loads in WebKit/AVFoundation. The desk UI
+	     itself only loads bundled local content, so allowing arbitrary loads
+	     does not expose it to remote pages. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
