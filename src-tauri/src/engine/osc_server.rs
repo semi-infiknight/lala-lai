@@ -1802,8 +1802,11 @@ fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a
             return OscAction::Unmatched;
         }
         match action {
-            "start" if args.is_empty() => (id, NetworkCueAction::Start),
-            "preview" if args.is_empty() => (id, NetworkCueAction::Preview),
+            "start" | "trigger" if args.is_empty() => (id, NetworkCueAction::Start),
+            "preview" | "audition" if args.is_empty() => (id, NetworkCueAction::Preview),
+            "arm" if args.is_empty() => (id, NetworkCueAction::SetArmed(true)),
+            "disarm" if args.is_empty() => (id, NetworkCueAction::SetArmed(false)),
+            "toggleArm" if args.is_empty() => (id, NetworkCueAction::ToggleArmed),
             "stop" if args.is_empty() => (id, NetworkCueAction::Stop),
             "reset" if args.is_empty() => (id, NetworkCueAction::Reset),
             "pause" if args.is_empty() => (id, NetworkCueAction::SetPause(NetworkPauseAction::Pause)),
@@ -1859,8 +1862,11 @@ fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a
             return OscAction::AddressedCuePattern { workspace, pattern: number, action };
         }
         match action {
-            "start" if args.is_empty() => (number, NetworkCueAction::Start),
-            "preview" if args.is_empty() => (number, NetworkCueAction::Preview),
+            "start" | "trigger" if args.is_empty() => (number, NetworkCueAction::Start),
+            "preview" | "audition" if args.is_empty() => (number, NetworkCueAction::Preview),
+            "arm" if args.is_empty() => (number, NetworkCueAction::SetArmed(true)),
+            "disarm" if args.is_empty() => (number, NetworkCueAction::SetArmed(false)),
+            "toggleArm" if args.is_empty() => (number, NetworkCueAction::ToggleArmed),
             "stop" if args.is_empty() => (number, NetworkCueAction::Stop),
             "reset" if args.is_empty() => (number, NetworkCueAction::Reset),
             "pause" if args.is_empty() => (number, NetworkCueAction::SetPause(NetworkPauseAction::Pause)),
@@ -2054,6 +2060,22 @@ enum CueQueryProperty {
     Armed,
     ContinueMode,
     PreWait,
+    /// QLab `/cue/{n}/postWait` (seconds).
+    PostWait,
+    /// QLab `/cue/{n}/displayName`: the cue's display label.
+    DisplayName,
+    /// QLab `/cue/{n}/opportunity`: whether the cue is currently able to fire
+    /// (armed; Lala Lai has no separate "broken" state, so this is the arm).
+    Opportunity,
+    /// QLab `/cue/{n}/hasFileTargets`: whether the cue targets a media file
+    /// (a file-backed Audio, Video or Image cue with no cue target).
+    HasFileTargets,
+    /// QLab `/cue/{n}/parent`: the parent group's unique ID, or null at the top level.
+    Parent,
+    /// QLab `/cue/{n}/runningChildren`: unique IDs of the group's running children.
+    RunningChildren,
+    /// QLab `/cue/{n}/pausedChildren`: unique IDs of the group's paused children.
+    PausedChildren,
     Duration,
     CueType,
     /// QLab `/cue/{n}/notes` (string).
@@ -2249,10 +2271,28 @@ enum CueQueryKind<'a> {
     /// QLab `/alwaysAudition` (workspace setting, optionally scoped): whether
     /// workspace GO previews on the audition output.
     AlwaysAudition,
+    /// QLab aggregate selection query `/cue/{running|paused|active|armed|
+    /// disarmed|flagged}`: unique IDs of every cue with that status.
+    Aggregate(CueAggregate),
+    /// QLab `/playhead`, `/playheadID`, `/selected`, `/selectedID`: the standby
+    /// cue's unique ID (Lala Lai keeps one selection, the playhead).
+    SelectionId,
     /// QLab app-level queries (never workspace-scoped, always accepted).
     App(AppQueryKind),
     /// QLab per-sender status reads: `/alwaysReply` and `/updates` without an argument.
     Sender(SenderQuery),
+}
+
+/// Status filters for the QLab aggregate cue-selection queries.
+#[derive(Clone, Copy, PartialEq)]
+enum CueAggregate {
+    Running,
+    Paused,
+    /// QLab `active`: running or paused.
+    Active,
+    Armed,
+    Disarmed,
+    Flagged,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -2343,6 +2383,34 @@ fn set_working_directory(path: &str) -> Result<PathBuf, String> {
     Ok(canonical)
 }
 
+/// QLab `/cue/{n}/parent`: the unique ID of the group containing this cue,
+/// or `None` for a top-level cue.
+fn find_parent_group(workspace: &Workspace, cue_id: Uuid) -> Option<Uuid> {
+    fn search(group: &dyn Cue, target: Uuid) -> Option<Uuid> {
+        let children = group.child_cues()?;
+        for child in children {
+            if child.id() == target {
+                return Some(group.id());
+            }
+            if let Some(found) = search(child.as_ref(), target) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    for list in &workspace.cue_lists {
+        for top in &list.cues {
+            if top.id() == cue_id {
+                return None;
+            }
+            if let Some(found) = search(top.as_ref(), cue_id) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
 impl<'a> CueQuery<'a> {
     fn parse(message: &'a rosc::OscMessage) -> Option<Self> {
         if !message.args.is_empty() {
@@ -2404,6 +2472,29 @@ impl<'a> CueQuery<'a> {
                 kind: CueQueryKind::CueListPlaybackPosition(hyphenated_query_id(id)?),
             });
         }
+        // QLab bare selection queries: `/playhead`, `/playheadID`, `/selected`,
+        // `/selectedID` — the standby cue's unique ID.
+        if matches!(path, "playhead" | "playheadID" | "selected" | "selectedID") {
+            return Some(Self { address: &message.addr, workspace, kind: CueQueryKind::SelectionId });
+        }
+        // QLab aggregate selection queries: `/cue/running`, `/cue/paused`,
+        // `/cue/active`, `/cue/armed`, `/cue/disarmed`, `/cue/flagged`.
+        if let Some(rest) = path.strip_prefix("cue/") {
+            if rest.split_once('/').is_none() {
+                let aggregate = match rest {
+                    "running" => Some(CueAggregate::Running),
+                    "paused" => Some(CueAggregate::Paused),
+                    "active" => Some(CueAggregate::Active),
+                    "armed" => Some(CueAggregate::Armed),
+                    "disarmed" => Some(CueAggregate::Disarmed),
+                    "flagged" => Some(CueAggregate::Flagged),
+                    _ => None,
+                };
+                if let Some(aggregate) = aggregate {
+                    return Some(Self { address: &message.addr, workspace, kind: CueQueryKind::Aggregate(aggregate) });
+                }
+            }
+        }
         let (kind, address) = path.split_once('/')?;
         let (key, property) = address.split_once('/')?;
         let property = match property {
@@ -2413,10 +2504,17 @@ impl<'a> CueQuery<'a> {
             "isPaused" => CueQueryProperty::Paused,
             "qName" => CueQueryProperty::QName,
             "armed" => CueQueryProperty::Armed,
+            "opportunity" => CueQueryProperty::Opportunity,
+            "displayName" => CueQueryProperty::DisplayName,
+            "hasFileTargets" => CueQueryProperty::HasFileTargets,
+            "parent" => CueQueryProperty::Parent,
+            "runningChildren" => CueQueryProperty::RunningChildren,
+            "pausedChildren" => CueQueryProperty::PausedChildren,
             "continueMode" => CueQueryProperty::ContinueMode,
             "preWait" => CueQueryProperty::PreWait,
+            "postWait" => CueQueryProperty::PostWait,
             "duration" => CueQueryProperty::Duration,
-            "qType" => CueQueryProperty::CueType,
+            "qType" | "type" => CueQueryProperty::CueType,
             "notes" => CueQueryProperty::Notes,
             "colorName" => CueQueryProperty::ColorName,
             "flagged" => CueQueryProperty::Flagged,
@@ -2604,6 +2702,42 @@ impl<'a> CueQuery<'a> {
                     None => serde_json::Value::Null,
                 })
             }
+            CueQueryKind::SelectionId => {
+                let list = workspace.active_cue_list().filter(|list| list.cues.len() <= MAX_SCOPED_ROWS)?;
+                let playhead = list.playhead_cue()?;
+                Some(serde_json::Value::String(playhead.id().to_string()))
+            }
+            CueQueryKind::Aggregate(aggregate) => {
+                // QLab shape: the unique IDs of every cue with the requested
+                // status, across all lists, groups included.
+                let mut ids: Vec<serde_json::Value> = Vec::new();
+                let matches_status = |cue: &dyn Cue, flagged: bool| -> bool {
+                    match aggregate {
+                        CueAggregate::Running => cue.is_running(),
+                        CueAggregate::Paused => cue.is_paused(),
+                        CueAggregate::Active => cue.is_running() || cue.is_paused(),
+                        CueAggregate::Armed => !cue.is_disabled(),
+                        CueAggregate::Disarmed => cue.is_disabled(),
+                        CueAggregate::Flagged => flagged,
+                    }
+                };
+                for list in &workspace.cue_lists {
+                    let mut stack: Vec<(&Box<dyn Cue>, bool)> =
+                        list.cues.iter().map(|cue| (cue, list.flagged_cues.contains(&cue.id()))).collect();
+                    while let Some((cue, flagged)) = stack.pop() {
+                        if matches_status(cue.as_ref(), flagged) {
+                            ids.push(serde_json::Value::String(cue.id().to_string()));
+                        }
+                        if let Some(children) = cue.child_cues() {
+                            stack.extend(children.iter().map(|child| {
+                                let flagged = list.flagged_cues.contains(&child.id());
+                                (child, flagged)
+                            }));
+                        }
+                    }
+                }
+                (ids.len() <= MAX_SCOPED_ROWS).then_some(serde_json::Value::Array(ids))
+            }
             CueQueryKind::Cue { target, property } => self.read_cue(workspace, *target, *property),
         }
     }
@@ -2651,6 +2785,38 @@ impl<'a> CueQuery<'a> {
             CueQueryProperty::Armed => Some(serde_json::Value::Bool(!cue.is_disabled())),
             CueQueryProperty::ContinueMode => serde_json::to_value(cue.continue_mode()).ok(),
             CueQueryProperty::PreWait => Some(serde_json::Value::from(cue.pre_wait().as_secs_f64())),
+            CueQueryProperty::PostWait => Some(serde_json::Value::from(cue.post_wait().as_secs_f64())),
+            CueQueryProperty::DisplayName => (cue.name().len() <= MAX_NOTES_QUERY_BYTES)
+                .then(|| serde_json::Value::String(cue.name().to_owned())),
+            CueQueryProperty::Opportunity => Some(serde_json::Value::Bool(!cue.is_disabled())),
+            CueQueryProperty::HasFileTargets => Some(serde_json::Value::Bool(
+                matches!(cue.cue_type(), crate::cue::types::CueType::Audio
+                    | crate::cue::types::CueType::Video
+                    | crate::cue::types::CueType::Image)
+                    && cue.target_cue_id().is_none(),
+            )),
+            CueQueryProperty::Parent => {
+                let parent = find_parent_group(workspace, cue.id());
+                Some(parent
+                    .map(|id| serde_json::Value::String(id.to_string()))
+                    .unwrap_or(serde_json::Value::Null))
+            }
+            CueQueryProperty::RunningChildren => {
+                let ids = cue.child_cues().map(|children| children.iter()
+                    .filter(|child| child.is_running())
+                    .map(|child| serde_json::Value::String(child.id().to_string()))
+                    .collect())
+                    .unwrap_or_default();
+                Some(serde_json::Value::Array(ids))
+            }
+            CueQueryProperty::PausedChildren => {
+                let ids = cue.child_cues().map(|children| children.iter()
+                    .filter(|child| child.is_paused())
+                    .map(|child| serde_json::Value::String(child.id().to_string()))
+                    .collect())
+                    .unwrap_or_default();
+                Some(serde_json::Value::Array(ids))
+            }
             CueQueryProperty::Duration => Some(match cue.duration() {
                 Some(duration) => serde_json::Value::from(duration.as_secs_f64()),
                 None => serde_json::Value::Null,
@@ -5900,5 +6066,192 @@ mod tests {
         assert!(!is_matched("/lalalai/cue/11/teleport", &[]));
         assert!(!is_matched("/lalalai/cue/11/seek", &[])); // seek without a value
         assert!(!is_matched("/lalalai/nope", &[]));
+    }
+
+    /// A minimal cue whose lifecycle state the test sets directly, so the
+    /// aggregate and children queries can exercise running/paused cues without
+    /// a live engine context.
+    struct StateCue {
+        id: crate::cue::types::CueId,
+        state: crate::cue::types::CueState,
+    }
+
+    impl StateCue {
+        fn new(state: crate::cue::types::CueState) -> Self {
+            Self { id: Uuid::new_v4(), state }
+        }
+    }
+
+    impl crate::cue::traits::Cue for StateCue {
+        fn id(&self) -> crate::cue::types::CueId { self.id }
+        fn cue_type(&self) -> crate::cue::types::CueType {
+            crate::cue::types::CueType::Memo
+        }
+        fn name(&self) -> &str { "State" }
+        fn set_name(&mut self, _name: String) {}
+        fn number(&self) -> Option<&str> { None }
+        fn set_number(&mut self, _number: Option<String>) {}
+        fn notes(&self) -> &str { "" }
+        fn set_notes(&mut self, _notes: String) {}
+        fn color(&self) -> crate::cue::types::CueColor {
+            crate::cue::types::CueColor::None
+        }
+        fn set_color(&mut self, _color: crate::cue::types::CueColor) {}
+        fn state(&self) -> crate::cue::types::CueState { self.state }
+        fn load(&mut self, _context: &crate::cue::context::CueContext) -> anyhow::Result<()> { Ok(()) }
+        fn go(&mut self, _context: &crate::cue::context::CueContext) -> anyhow::Result<()> { Ok(()) }
+        fn stop(&mut self, _context: &crate::cue::context::CueContext) -> anyhow::Result<()> { Ok(()) }
+        fn pause(&mut self, _context: &crate::cue::context::CueContext) -> anyhow::Result<()> { Ok(()) }
+        fn resume(&mut self, _context: &crate::cue::context::CueContext) -> anyhow::Result<()> { Ok(()) }
+        fn hard_stop(&mut self, _context: &crate::cue::context::CueContext) -> anyhow::Result<()> { Ok(()) }
+        fn reset(&mut self) -> anyhow::Result<()> { Ok(()) }
+        fn pre_wait(&self) -> Duration { Duration::ZERO }
+        fn set_pre_wait(&mut self, _d: Duration) {}
+        fn post_wait(&self) -> Duration { Duration::ZERO }
+        fn set_post_wait(&mut self, _d: Duration) {}
+        fn duration(&self) -> Option<Duration> { None }
+        fn elapsed(&self) -> Duration { Duration::ZERO }
+        fn action_elapsed(&self) -> Duration { Duration::ZERO }
+        fn continue_mode(&self) -> crate::cue::types::ContinueMode {
+            crate::cue::types::ContinueMode::DoNotContinue
+        }
+        fn set_continue_mode(&mut self, _mode: crate::cue::types::ContinueMode) {}
+        fn inherit_playback(&mut self, _previous: &mut dyn crate::cue::traits::Cue) {}
+        fn serialize(&self) -> serde_json::Value { serde_json::json!({}) }
+    }
+
+    #[test]
+    fn qlab_dictionary_cue_queries_report_waits_names_and_targets() {
+        use crate::cue::{group_cue::GroupCue, memo_cue::MemoCue, traits::Cue};
+
+        let mut workspace = Workspace::new("Dictionary");
+        let list = workspace.active_cue_list_mut().unwrap();
+        let mut top = MemoCue::new();
+        top.set_number(Some("1".into()));
+        top.set_pre_wait(Duration::from_secs_f64(2.0));
+        top.set_post_wait(Duration::from_secs_f64(3.0));
+        list.push(Box::new(top));
+        let mut nested = MemoCue::new();
+        nested.set_number(Some("2.1".into()));
+        let nested_id = nested.id();
+        let mut group = GroupCue::new();
+        group.children.push(Box::new(nested));
+        let group_id = group.id();
+        list.push(Box::new(group));
+
+        let read = |address: &str| {
+            CueQuery::parse(&query_message(address)).unwrap().read(&workspace, peer(), 0)
+        };
+        assert_eq!(read("/cue/1/preWait"), Some(serde_json::json!(2.0)));
+        assert_eq!(read("/cue/1/postWait"), Some(serde_json::json!(3.0)));
+        assert_eq!(read("/cue/1/displayName"), Some("Memo".into()));
+        assert_eq!(read("/cue/1/type"), serde_json::to_value(crate::cue::types::CueType::Memo).ok());
+        assert_eq!(read("/cue/1/opportunity"), Some(true.into()));
+        assert_eq!(read("/cue/1/hasFileTargets"), Some(false.into()));
+        assert_eq!(read("/cue/1/parent"), Some(serde_json::Value::Null));
+        // Nested cues are only reachable with a workspace-scoped address
+        // (the short form searches the active list's top-level cues).
+        assert_eq!(read("/workspace/Dictionary/cue/2.1/parent"), Some(group_id.to_string().into()));
+        assert_eq!(read("/workspace/Dictionary/cue/2.1/uniqueID"), Some(nested_id.to_string().into()));
+        assert_eq!(read("/cue/2.1/parent"), None);
+    }
+
+    #[test]
+    fn qlab_dictionary_aggregate_and_selection_queries() {
+        use crate::cue::{group_cue::GroupCue, memo_cue::MemoCue, traits::Cue};
+
+        let mut workspace = Workspace::new("Aggregates");
+        let list = workspace.active_cue_list_mut().unwrap();
+        let running = StateCue::new(crate::cue::types::CueState::Running);
+        let running_id = running.id();
+        let paused = StateCue::new(crate::cue::types::CueState::Paused);
+        let paused_id = paused.id();
+        let mut armed = MemoCue::new();
+        armed.set_number(Some("5".into()));
+        let armed_id = armed.id();
+        let mut disarmed = MemoCue::new();
+        disarmed.set_disabled(true);
+        let disarmed_id = disarmed.id();
+        let mut group = GroupCue::new();
+        group.children.push(Box::new(running));
+        group.children.push(Box::new(paused));
+        list.push(Box::new(group));
+        list.push(Box::new(armed));
+        list.push(Box::new(disarmed));
+        list.flagged_cues.insert(armed_id);
+        list.set_playhead(Some(armed_id)).unwrap();
+
+        let read = |address: &str| {
+            CueQuery::parse(&query_message(address)).unwrap().read(&workspace, peer(), 0)
+        };
+        assert_eq!(read("/cue/running"), Some(serde_json::json!([running_id.to_string()])));
+        assert_eq!(read("/cue/paused"), Some(serde_json::json!([paused_id.to_string()])));
+        let mut active = read("/cue/active").unwrap();
+        active.as_array_mut().unwrap().sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+        let mut expected = serde_json::json!([paused_id.to_string(), running_id.to_string()]);
+        expected.as_array_mut().unwrap().sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+        assert_eq!(active, expected);
+        assert_eq!(read("/cue/disarmed"), Some(serde_json::json!([disarmed_id.to_string()])));
+        assert!(read("/cue/armed").unwrap().as_array().unwrap().contains(&serde_json::json!(armed_id.to_string())));
+        assert_eq!(read("/cue/flagged"), Some(serde_json::json!([armed_id.to_string()])));
+        assert!(CueQuery::parse(&query_message("/cue/broken")).is_none());
+        assert_eq!(read("/playhead"), Some(armed_id.to_string().into()));
+        assert_eq!(read("/playheadID"), Some(armed_id.to_string().into()));
+        assert_eq!(read("/selected"), Some(armed_id.to_string().into()));
+        assert_eq!(read("/selectedID"), Some(armed_id.to_string().into()));
+        assert_eq!(read("/workspace/Aggregates/playhead"), Some(armed_id.to_string().into()));
+    }
+
+    #[test]
+    fn qlab_dictionary_children_status_queries() {
+        use crate::cue::{group_cue::GroupCue, traits::Cue};
+
+        let mut workspace = Workspace::new("Children");
+        let list = workspace.active_cue_list_mut().unwrap();
+        let running = StateCue::new(crate::cue::types::CueState::Running);
+        let running_id = running.id();
+        let paused = StateCue::new(crate::cue::types::CueState::Paused);
+        let paused_id = paused.id();
+        let mut group = GroupCue::new();
+        group.set_number(Some("10".into()));
+        group.children.push(Box::new(running));
+        group.children.push(Box::new(paused));
+        let group_id = group.id();
+        list.push(Box::new(group));
+
+        let read = |address: &str| {
+            CueQuery::parse(&query_message(address)).unwrap().read(&workspace, peer(), 0)
+        };
+        assert_eq!(read("/cue/10/runningChildren"), Some(serde_json::json!([running_id.to_string()])));
+        assert_eq!(read("/cue/10/pausedChildren"), Some(serde_json::json!([paused_id.to_string()])));
+        assert_eq!(read(&format!("/cue_id/{group_id}/runningChildren")),
+            Some(serde_json::json!([running_id.to_string()])));
+        assert_eq!(read("/cue/10/children").unwrap().as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn qlab_dictionary_arm_disarm_and_alias_methods_parse() {
+        use crate::commands::transport_cmds::NetworkCueAction;
+
+        let cue_action = |addr: &str| match resolve_action(addr, &[]) {
+            OscAction::AddressedCue { number, action, .. } => Some((number.to_string(), action)),
+            _ => None,
+        };
+        assert!(matches!(cue_action("/cue/7/arm"), Some((n, NetworkCueAction::SetArmed(true))) if n == "7"));
+        assert!(matches!(cue_action("/cue/7/disarm"), Some((n, NetworkCueAction::SetArmed(false))) if n == "7"));
+        assert!(matches!(cue_action("/cue/7/toggleArm"), Some((_, NetworkCueAction::ToggleArmed))));
+        assert!(matches!(cue_action("/cue/7/trigger"), Some((_, NetworkCueAction::Start))));
+        assert!(matches!(cue_action("/cue/7/audition"), Some((_, NetworkCueAction::Preview))));
+        let id = Uuid::new_v4();
+        assert!(matches!(
+            cue_action(&format!("/cue_id/{id}/arm")),
+            Some((number, NetworkCueAction::SetArmed(true))) if number == id.to_string()
+        ));
+        assert!(matches!(
+            cue_action(&format!("/cue_id/{id}/audition")),
+            Some((_, NetworkCueAction::Preview))
+        ));
+        // Arm/disarm with arguments stay unmatched (QLab writes the flag via `armed`).
+        assert!(matches!(resolve_action("/cue/7/arm", &[rosc::OscType::Int(1)]), OscAction::Unmatched));
     }
 }

@@ -272,6 +272,8 @@ pub(crate) enum NetworkCueAction {
     SetPreWait(f64),
     SetPostWait(f64),
     SetArmed(bool),
+    /// QLab `/cue/{n}/toggleArm`: flip the cue's armed state.
+    ToggleArmed,
     SetQName(String),
     /// QLab `/cue/{n}/qNumber {string}`: saved write of the cue number
     /// (an empty string clears it).
@@ -308,6 +310,7 @@ impl NetworkCueAction {
             NetworkCueAction::SetPreWait(_)
                 | NetworkCueAction::SetPostWait(_)
                 | NetworkCueAction::SetArmed(_)
+                | NetworkCueAction::ToggleArmed
                 | NetworkCueAction::SetQName(_)
                 | NetworkCueAction::SetNumber(_)
                 | NetworkCueAction::SetContinueMode(_)
@@ -727,6 +730,9 @@ fn write_edit(action: &NetworkCueAction) -> Option<CueEdit<'_>> {
         NetworkCueAction::SetArmed(armed) => {
             let armed = *armed;
             Some(Box::new(move |cue| cue.set_disabled(!armed)))
+        }
+        NetworkCueAction::ToggleArmed => {
+            Some(Box::new(|cue| cue.set_disabled(!cue.is_disabled())))
         }
         NetworkCueAction::SetQName(name) => {
             let name = name.clone();
