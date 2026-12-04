@@ -48,7 +48,7 @@ fn collect_ids(node: &Value, ids: &mut HashSet<String>) -> Result<()> {
 // produces the same ID, including when a control points forward or into a group.
 fn scoped_id(workspace: Uuid, id: &str) -> String {
     let mut hash = Sha256::new();
-    hash.update(b"Inkue QLab 3 cue ID\0");
+    hash.update(b"Lala Lai QLab 3 cue ID\0");
     hash.update(workspace.as_bytes());
     hash.update(id.as_bytes());
     let bytes: [u8; 16] = hash.finalize()[..16].try_into().unwrap();

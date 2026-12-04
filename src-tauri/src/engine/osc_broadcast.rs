@@ -1,6 +1,6 @@
 //! QLab 5.3+ OSC show-control broadcast. Clients send `/listen` (optionally
 //! scoped as `/listen/{event}[/{detail}]`), `/ignore`, and `/eventFormat`;
-//! Inkue then pushes `/qlab/event/workspace/{event}[/{detail}]` messages on
+//! Lala Lai then pushes `/qlab/event/workspace/{event}[/{detail}]` messages on
 //! show events. Same 61 s keepalive and pin semantics as the `/updates`
 //! registries; delivery honors `/udpReplyPort`, TCP connections and the
 //! network output overrides (via `osc_updates::push_to`).

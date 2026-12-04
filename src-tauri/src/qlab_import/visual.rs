@@ -59,7 +59,7 @@ pub fn apply(cue: &Value, fields: &mut Map<String, Value>, outputs: &VideoOutput
             let mode = full_screen_fit(cue, &mut review);
             fields.insert("geometry".into(), json!({"fit_mode": mode}));
         } else if full_screen == Some(false) {
-            // QLab custom scale is relative to native pixels; Inkue scales
+            // QLab custom scale is relative to native pixels; Lala Lai scales
             // relative to the fitted frame. Without the media and the stage's
             // final display raster, treating the multipliers alike is incorrect.
             let scalar = |key, default| cue.get(key).and_then(Value::as_f64).unwrap_or(default);

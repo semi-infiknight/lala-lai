@@ -102,4 +102,4 @@ jobs:
       - run: cargo check
       - run: cargo test --locked
       - run: cargo test --locked --manifest-path ../crates/control/Cargo.toml
-      - run: cargo test --locked --manifest-path ../tools/inkue-inspect/Cargo.toml
+      - run: cargo test --locked --manifest-path ../tools/lala-lai-inspect/Cargo.toml

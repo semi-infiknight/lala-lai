@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { InkueMark } from "../common/InkueMark";
+import { LalaLaiMark } from "../common/LalaLaiMark";
 import { openExternalUrl } from "../../lib/commands";
 import { useUpdateStore } from "../../stores/updateStore";
 
@@ -18,7 +18,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   const updateStatusText = (() => {
     switch (updateStatus) {
       case "checking":    return "Checking…";
-      case "up-to-date":  return "Inkue is up to date.";
+      case "up-to-date":  return "Lala Lai is up to date.";
       case "available":   return `Version ${updateVersion} is available.`;
       case "downloading":
       case "installing":  return "Installing update…";
@@ -45,8 +45,8 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-          <InkueMark size={28} />
-          <span style={{ fontSize: 20, fontWeight: 700, color: "var(--wc-text-bright)" }}>Inkue</span>
+          <LalaLaiMark size={28} />
+          <span style={{ fontSize: 20, fontWeight: 700, color: "var(--wc-text-bright)" }}>Lala Lai</span>
           <span style={{ fontSize: 13, color: "var(--wc-text-muted)" }}>v{version}</span>
           {import.meta.env.MODE === "rehearsal" ? <span>Operator rehearsal build</span> : <button
             onClick={() => void checkForUpdates()}
@@ -97,16 +97,16 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
             color: "var(--wc-text-muted)", marginBottom: 20, lineHeight: 1.6,
           }}
         >
-          <strong style={{ color: "var(--wc-text-secondary)" }}>Inkue</strong> is free software,
+          <strong style={{ color: "var(--wc-text-secondary)" }}>Lala Lai</strong> is free software,
           released under the <strong>GNU General Public License v3</strong> (GPL-3.0-or-later).
           <br />
           <strong style={{ color: "var(--wc-text-secondary)" }}>libmpv</strong> is licensed under the{" "}
           <strong>GNU Lesser General Public License v2.1+</strong> (LGPL-2.1-or-later);
-          Inkue loads it at runtime as an unmodified shared library (source: <span style={{ fontFamily: "monospace" }}>mpv.io</span>).
+          Lala Lai loads it at runtime as an unmodified shared library (source: <span style={{ fontFamily: "monospace" }}>mpv.io</span>).
           <br />
           ASIO is a trademark and software of Steinberg Media Technologies GmbH.
           <br />
-          QLab is a trademark of Figure 53, LLC. Inkue is not affiliated with,
+          QLab is a trademark of Figure 53, LLC. Lala Lai is not affiliated with,
           endorsed by, or sponsored by Figure 53; its QLab import reads the
           user&rsquo;s own workspace files for interoperability only.
         </div>
@@ -114,10 +114,10 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <ExternalLink
-              url="https://github.com/FonograF/Inkue"
+              url="https://github.com/FonograF/Lala Lai"
               style={{ fontSize: 12, color: "var(--wc-text-secondary)", textDecoration: "none" }}
             >
-              github.com/FonograF/Inkue
+              github.com/FonograF/Lala Lai
             </ExternalLink>
             <ExternalLink
               url="https://github.com/sponsors/FonograF"

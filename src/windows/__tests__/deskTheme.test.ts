@@ -41,7 +41,7 @@ describe("detached desk appearance", () => {
     const window = themeWindow("navy");
     const stop = followDeskTheme();
     window.saveTheme("light");
-    window.storageChanged("inkue_recent_files");
+    window.storageChanged("lalaLai_recent_files");
     expect(window.setAttribute).toHaveBeenCalledTimes(1);
     window.browser.dispatchEvent(new Event("focus"));
     expect(window.setAttribute).toHaveBeenLastCalledWith("data-theme", "light");

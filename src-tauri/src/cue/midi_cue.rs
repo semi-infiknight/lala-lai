@@ -230,7 +230,7 @@ pub fn send_midi_messages(messages: &[MidiMessage]) -> Result<()> {
         return Ok(());
     }
     let encoded = messages.iter().map(MidiMessage::to_bytes).collect::<Result<Vec<_>>>()?;
-    let mut midi_out = match midir::MidiOutput::new("Inkue") {
+    let mut midi_out = match midir::MidiOutput::new("Lala Lai") {
         Ok(m) => m,
         Err(e) => {
             log::warn!("MIDI: failed to create output: {e}");
@@ -268,7 +268,7 @@ pub fn send_midi_messages(messages: &[MidiMessage]) -> Result<()> {
             continue;
         };
 
-        match midi_out.connect(&port, "inkue") {
+        match midi_out.connect(&port, "lala-lai") {
             Ok(mut conn) => {
                 if let Err(e) = conn.send(&bytes) {
                     errors.push(format!("MIDI send to {} failed: {e}", msg.port_name));
@@ -304,13 +304,13 @@ type MidiSink = Box<dyn FnMut(&[u8]) -> Result<()> + Send>;
 
 fn open_named_midi_port(name: &str) -> Result<MidiSink> {
     ensure!(!name.trim().is_empty(), "Select a MIDI output port");
-    let output = midir::MidiOutput::new("Inkue")
+    let output = midir::MidiOutput::new("Lala Lai")
         .map_err(|error| anyhow!("MIDI output unavailable: {error}"))?;
     let mut matches = output.ports().into_iter()
         .filter(|p| output.port_name(p).ok().as_deref() == Some(name));
     let port = matches.next().ok_or_else(|| anyhow!("MIDI port \"{name}\" not found"))?;
     ensure!(matches.next().is_none(), "More than one MIDI output is named \"{name}\"");
-    let mut connection = output.connect(&port, "inkue-fade")
+    let mut connection = output.connect(&port, "lala-lai-fade")
         .map_err(|error| anyhow!("Cannot connect to MIDI port \"{name}\": {:?}", error.kind()))?;
     Ok(Box::new(move |bytes| connection.send(bytes).map_err(anyhow::Error::from)))
 }

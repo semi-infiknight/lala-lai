@@ -2,7 +2,7 @@
 # Bundle the already-built Linux desktop with its source identity and libc floor.
 set -eu
 cd "$(dirname "$0")/../.."
-binary="${CARGO_TARGET_DIR:-src-tauri/target}/release/inkue"
+binary="${CARGO_TARGET_DIR:-src-tauri/target}/release/lala-lai"
 glibc=$(LC_ALL=C readelf --version-info --wide "$binary" |
   grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | cut -d_ -f2 | sort -Vu | tail -1)
 test -n "$glibc" || { echo "Could not determine the required glibc version in $binary" >&2; exit 1; }
@@ -23,8 +23,8 @@ const suffix = revision ? `${stamp}.g${revision.slice(0, 12)}${dirty === "true" 
 const version = `${source.version}+desk.${suffix}`;
 fs.writeFileSync(file, JSON.stringify({version, source_revision: revision || null, modified_sources: dirty === "true"}, null, 2) + "\n");
 const depends = [...source.bundle.linux.deb.depends, `libc6 (>= ${glibc})`];
-const files = {"/usr/share/doc/inkue/desk-build.json": file};
-const desktopTemplate = require("node:path").resolve("scripts/rehearsal/inkue.desktop.hbs");
+const files = {"/usr/share/doc/lala-lai/desk-build.json": file};
+const desktopTemplate = require("node:path").resolve("scripts/rehearsal/lala-lai.desktop.hbs");
 process.stdout.write(JSON.stringify({version, bundle: {createUpdaterArtifacts: false, linux: {deb: {depends, files, desktopTemplate}}}}));
 JS
 )

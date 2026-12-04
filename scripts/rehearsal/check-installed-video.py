@@ -2,7 +2,7 @@
 """Check installed Debian video output on a private Xvfb software receiver.
 
 Usage: python3 scripts/rehearsal/check-installed-video.py NEW_EVIDENCE_DIRECTORY
-Requires Inkue, Xvfb, xauth, xdotool, xwd, PipeWire, WirePlumber, and D-Bus.
+Requires Lala Lai, Xvfb, xauth, xdotool, xwd, PipeWire, WirePlumber, and D-Bus.
 The bundled 320x180, 12 fps, five-second silent H.264 clip is entirely solid red.
 """
 import argparse
@@ -20,24 +20,24 @@ import tempfile
 import time
 
 STATES = [
-    ("visible-control", "/inkue/cue/4/go", 3.0, (245, 255)),
-    ("control-stopped", "/inkue/hardstop", 1.0, (0, 2)),
-    ("video-zero", "/inkue/cue/1/go", 2.1, (0, 2)),
-    ("fade-75", "/inkue/cue/2/go", 2.4, (185, 196)),
-    ("reference-100", "/inkue/cue/3/go", 2.4, (245, 255)),
-    ("hard-stop", "/inkue/hardstop", 1.0, (0, 2)),
-    ("repeat-visible-control", "/inkue/cue/4/go", 3.0, (245, 255)),
-    ("repeat-stopped", "/inkue/hardstop", 1.0, (0, 2)),
-    ("prepared-in-blackout", "/inkue/cue/5/go", 1.5, (0, 2)),
-    ("prepared-pre-wait", "/inkue/cue/6/go", .25, (0, 2)),
+    ("visible-control", "/lalalai/cue/4/go", 3.0, (245, 255)),
+    ("control-stopped", "/lalalai/hardstop", 1.0, (0, 2)),
+    ("video-zero", "/lalalai/cue/1/go", 2.1, (0, 2)),
+    ("fade-75", "/lalalai/cue/2/go", 2.4, (185, 196)),
+    ("reference-100", "/lalalai/cue/3/go", 2.4, (245, 255)),
+    ("hard-stop", "/lalalai/hardstop", 1.0, (0, 2)),
+    ("repeat-visible-control", "/lalalai/cue/4/go", 3.0, (245, 255)),
+    ("repeat-stopped", "/lalalai/hardstop", 1.0, (0, 2)),
+    ("prepared-in-blackout", "/lalalai/cue/5/go", 1.5, (0, 2)),
+    ("prepared-pre-wait", "/lalalai/cue/6/go", .25, (0, 2)),
     ("prepared-revealed", None, 2.0, (245, 255)),
-    ("prepared-stopped", "/inkue/hardstop", 1.0, (0, 2)),
-    ("pause-load", "/inkue/cue/5/go", .75, (0, 2)),
-    ("pause-pre-wait-start", "/inkue/cue/6/go", .15, (0, 2)),
-    ("paused-past-entrance", "/inkue/pause", 2.0, (0, 2)),
-    ("resumed-remainder", "/inkue/resume", .2, (0, 2)),
+    ("prepared-stopped", "/lalalai/hardstop", 1.0, (0, 2)),
+    ("pause-load", "/lalalai/cue/5/go", .75, (0, 2)),
+    ("pause-pre-wait-start", "/lalalai/cue/6/go", .15, (0, 2)),
+    ("paused-past-entrance", "/lalalai/pause", 2.0, (0, 2)),
+    ("resumed-remainder", "/lalalai/resume", .2, (0, 2)),
     ("resumed-revealed", None, 1.7, (245, 255)),
-    ("resumed-stopped", "/inkue/hardstop", 1.0, (0, 2)),
+    ("resumed-stopped", "/lalalai/hardstop", 1.0, (0, 2)),
 ]
 
 
@@ -115,14 +115,14 @@ def send_osc(osc, port, address):
 
 def run(evidence):
     fixture_dir = Path(__file__).resolve().parent / "fixtures"
-    show = evidence / "stage-fade.inkue"
+    show = evidence / "stage-fade.lalalai"
     shutil.copyfile(fixture_dir / "stage-fade.json", show)
     shutil.copyfile(fixture_dir / "stage-red.mp4", evidence / "stage-red.mp4")
     # Distinct paths let the desk log identify the cue even when the picture is black.
     shutil.copyfile(fixture_dir / "stage-red.mp4", evidence / "stage-red-control.mp4")
-    shutil.copyfile("/usr/share/doc/inkue/desk-build.json", evidence / "build.json")
-    (evidence / "package.txt").write_text(command("dpkg-query", "-W", "inkue") + "\n")
-    binary = shutil.which("inkue")
+    shutil.copyfile("/usr/share/doc/lala-lai/desk-build.json", evidence / "build.json")
+    (evidence / "package.txt").write_text(command("dpkg-query", "-W", "lala-lai") + "\n")
+    binary = shutil.which("lala-lai")
     (evidence / "binary.sha256").write_text(command("sha256sum", binary) + "\n")
     with ExitStack() as stack:
         def start(log, *args):
@@ -132,7 +132,7 @@ def run(evidence):
         with socket.socket(type=socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-        conf = Path(os.environ["XDG_CONFIG_HOME"]) / "Inkue"
+        conf = Path(os.environ["XDG_CONFIG_HOME"]) / "LalaLai"
         conf.mkdir(parents=True)
         (conf / "osc.json").write_text(json.dumps(
             {"enabled": True, "port": port, "allowed_ips": ["127.0.0.1"]}))
@@ -146,11 +146,11 @@ def run(evidence):
         start("desk.log", binary, str(show))
         wait_until(lambda: f"Opened workspace: {show}" in (evidence / "desk.log").read_text(),
                    "workspace to open")
-        stage = window("^Inkue Output")
+        stage = window("^Lala Lai Output")
         if not stage:
-            main = wait_until(lambda: window("^Inkue$"), "operator window")
+            main = wait_until(lambda: window("^Lala Lai$"), "operator window")
             command("xdotool", "windowfocus", "--sync", main, "key", "F9")
-            stage = wait_until(lambda: window("^Inkue Output"), "stage window")
+            stage = wait_until(lambda: window("^Lala Lai Output"), "stage window")
         # Exercise a second-open as a touring operator loading the show from Files.
         subprocess.run([binary, str(show)], timeout=8, check=True)
         wait_until(lambda: (evidence / "desk.log").read_text().count(f"Opened workspace: {show}") >= 2,
@@ -189,7 +189,7 @@ def run(evidence):
                 result[label] = inspect(evidence, stage, box, label, red_range)
             # Load a second show on the same desk. Its transform maps the
             # whole frame into the left half of the projector raster.
-            layout = evidence / "stage-left-region.inkue"
+            layout = evidence / "stage-left-region.lalalai"
             document = json.loads(show.read_text())
             document["preferences"] = {"display": {"output_transform": {"regions": [
                 {"source": [0, 0, 10000, 10000], "destination": [0, 0, 5000, 10000]},
@@ -201,12 +201,12 @@ def run(evidence):
             # Native open precedes the desk loading the new workspace identity.
             # A numbered remote GO during that transition is intentionally held.
             time.sleep(2)
-            stage = wait_until(lambda: window("^Inkue Output"), "stage region window")
+            stage = wait_until(lambda: window("^Lala Lai Output"), "stage region window")
             command("xdotool", "windowraise", stage)
             fields = dict(line.split("=", 1) for line in command(
                 "xdotool", "getwindowgeometry", "--shell", stage).splitlines())
             box = tuple(int(fields[key]) for key in ("X", "Y", "WIDTH", "HEIGHT"))
-            send_osc(osc, port, "/inkue/cue/4/go")
+            send_osc(osc, port, "/lalalai/cue/4/go")
             time.sleep(3)
             result["mapped-left-half"] = inspect(evidence, stage, box, "mapped-left-half", (245, 255), half=0)
             result["uncovered-right-half"] = inspect(evidence, stage, box, "uncovered-right-half", (0, 2), half=1)
@@ -225,7 +225,7 @@ def main():
         return 0 if run(evidence) else 1
     evidence.mkdir()
     with tempfile.TemporaryDirectory() as runtime:
-        env = {**os.environ, "XDG_RUNTIME_DIR": runtime, "INKUE_HWDEC": "no",
+        env = {**os.environ, "XDG_RUNTIME_DIR": runtime, "LALA_LAI_HWDEC": "no",
                "LIBGL_ALWAYS_SOFTWARE": "1", "GDK_BACKEND": "x11"}
         for key in ("CONFIG", "DATA", "CACHE", "STATE"):
             env[f"XDG_{key}_HOME"] = str(Path(runtime, key.lower()))

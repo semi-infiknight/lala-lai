@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(cue["level_matrix"], expected_routes);
         ws.cue_lists[0].cues.push(registry.from_json(cue).unwrap());
 
-        let saved = ws.to_json(Path::new("test.inkue")).unwrap();
+        let saved = ws.to_json(Path::new("test.lalalai")).unwrap();
         let mut reopened = Workspace::from_json_str(&saved, None, &registry).unwrap();
         assert_eq!(reopened.audio_maps, [map.clone()]);
         let transfer = tempfile::tempdir().unwrap();

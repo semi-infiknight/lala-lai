@@ -2,7 +2,7 @@
 //! See docs/operator-guide/qlab3 for the pinned sources. No media or outputs are needed.
 use std::{collections::HashMap, path::PathBuf};
 
-use inkue_lib::qlab_import::{import_workspace, ImportReport};
+use lala_lai_lib::qlab_import::{import_workspace, ImportReport};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -29,10 +29,10 @@ fn cues(document: &Value) -> Vec<&Value> {
 }
 
 #[test]
-#[ignore = "requires the pinned QLX 1.2 demo in INKUE_QLX3_FIXTURE"]
+#[ignore = "requires the pinned QLX 1.2 demo in LALA_LAI_QLX3_FIXTURE"]
 fn qlx_keeps_lists_continuations_media_and_start_target_without_executing_scripts() {
     let (doc, report) = fixture(
-        "INKUE_QLX3_FIXTURE",
+        "LALA_LAI_QLX3_FIXTURE",
         "cf7471f80a96212d0381464895cee13ef21691e401c3370adff0558522a1bc50",
     );
     assert_eq!((report.cue_list_count, report.cue_count), (2, 50));
@@ -73,10 +73,10 @@ fn qlx_keeps_lists_continuations_media_and_start_target_without_executing_script
 }
 
 #[test]
-#[ignore = "requires the pinned Q-Chromakey demo in INKUE_CHROMA3_FIXTURE"]
+#[ignore = "requires the pinned Q-Chromakey demo in LALA_LAI_CHROMA3_FIXTURE"]
 fn chromakey_keeps_original_order_and_all_camera_and_osc_outputs_inert() {
     let (doc, report) = fixture(
-        "INKUE_CHROMA3_FIXTURE",
+        "LALA_LAI_CHROMA3_FIXTURE",
         "bd070e3246ee87028b07da9365fb689d5aa847d16b7a5d8982f98020bfb9d71f",
     );
     assert_eq!((report.cue_list_count, report.cue_count), (1, 12));

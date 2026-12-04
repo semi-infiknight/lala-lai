@@ -646,7 +646,7 @@ mod tests {
         assert_eq!(ws.revision, 1);
 
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("Paired.inkue");
+        let path = folder.path().join("Paired.lalalai");
         ws.save(Some(path.clone())).unwrap();
         let loaded = Workspace::load(path, &crate::cue::registry::CueRegistry::new()).unwrap();
         assert_eq!(loaded.preferences.display.output_transform.regions, layouts[0]);

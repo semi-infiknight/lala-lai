@@ -1,6 +1,6 @@
 # QLab coverage and reference index
 
-The comparison baseline is the QLab 5 manual dated October 28, 2026 for version 5.6.5, with Audio, Video and Lighting licenses. This index covers 86 linked reference and tutorial pages. Each topic links to the corresponding original Inkue exercise and the upstream reference. Index coverage measures research scope. Product parity requires a successful operator exercise on the target build.
+The comparison baseline is the QLab 5 manual dated October 28, 2026 for version 5.6.5, with Audio, Video and Lighting licenses. This index covers 86 linked reference and tutorial pages. Each topic links to the corresponding original Lala Lai exercise and the upstream reference. Index coverage measures research scope. Product parity requires a successful operator exercise on the target build.
 
 Use the [licensed-feature checklist](../license-comparison/README.md) to review individual requirements for a particular show.
 
@@ -18,7 +18,7 @@ Use the [licensed-feature checklist](../license-comparison/README.md) to review 
 
 ## System and licensing
 
-Check the tested OS and package in Linux qualification. The application uses GPL-3.0-or-later and has no license tiers. [Inkue exercise](../qualification/README.md)
+Check the tested OS and package in Linux qualification. The application uses GPL-3.0-or-later and has no license tiers. [Lala Lai exercise](../qualification/README.md)
 
 - [QLab 5 Change Log](https://qlab.app/docs/v5/general/change-log/)
 - [What's New In QLab 5?](https://qlab.app/docs/v5/general/new-in-qlab-5/)
@@ -31,9 +31,9 @@ Check the tested OS and package in Linux qualification. The application uses GPL
 
 ## Workspace and cue programming
 
-Use File to transfer selected transport and cue-list preferences between Inkue workspaces. QLab settings files and patch transfers require separate conversion. [Desk settings transfer exercise](../settings/README.md)
+Use File to transfer selected transport and cue-list preferences between Lala Lai workspaces. QLab settings files and patch transfers require separate conversion. [Desk settings transfer exercise](../settings/README.md)
 
-Program a show in the cue list or cart. Check the imported report before trusting a workspace template, group or output assignment. [Inkue exercise](../programming/README.md)
+Program a show in the cue list or cart. Check the imported report before trusting a workspace template, group or output assignment. [Lala Lai exercise](../programming/README.md)
 
 - [The Workspace](https://qlab.app/docs/v5/fundamentals/workspace/)
 - [Workspace Settings](https://qlab.app/docs/v5/fundamentals/workspace-settings/)
@@ -67,7 +67,7 @@ Paste selected groups between existing Audio and Video cues as one undoable edit
 
 Audio and Video cues can retain millisecond slice markers, finite segment counts and a vamp released by a current-slice Devamp. One unsliced looping File Audio cue or looping MP4/MOV Video — soundtracked movies included, released together with their picture — can also finish its current whole-clip pass; QLab whole-cue Devamps import armed with **Whole cue** scope automatically, including a successor fired exactly at the pass end. A successor fired when a slice ends is supported when the target stops at the slice end, and also while the target continues into the next slice — for sliced File Audio and for Video (the engines report the crossed slice boundary and the successor fires there). Rehearse a hold and exit against the original track. [Musical hold exercise](../audio/README.md#hold-the-underscore-and-release-it-on-a-musical-boundary) · [Whole Audio loop exercise](../audio/README.md#release-a-whole-audio-loop) · [Movie loop exercise](../video/README.md#finish-a-movie-loop-at-its-natural-end)
 
-Route file channels through the level matrix. Check source and destination levels and listen to the collected copy. Place a stationary Audio cue input on a custom speaker layout or reuse a workspace audio map with named calibration marks. Animated trajectories, shared sound objects, filters, spread, 3D positioning, AU plug-in hosting and the full output-patch DSP graph remain open. [Inkue exercise](../audio/README.md)
+Route file channels through the level matrix. Check source and destination levels and listen to the collected copy. Place a stationary Audio cue input on a custom speaker layout or reuse a workspace audio map with named calibration marks. Animated trajectories, shared sound objects, filters, spread, 3D positioning, AU plug-in hosting and the full output-patch DSP graph remain open. [Lala Lai exercise](../audio/README.md)
 
 - [Introduction To Audio in QLab](https://qlab.app/docs/v5/audio/introduction-to-audio/)
 - [Object Audio in QLab](https://qlab.app/docs/v5/audio/object-audio/)
@@ -79,7 +79,7 @@ Route file channels through the level matrix. Check source and destination level
 
 ## Video
 
-Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are implemented in the layer compositor (Rust-mirrored math plus the GLSL blend function; the composed composite shader and warp shader are compile-checked offline by `cargo test --test shader_validation` when `glslangValidator` is installed — visual confirmation on a real projector stays a hardware rehearsal item). Native NDI and Syphon I/O, QLab video-effect chains and projector-specific calibration remain open. [Inkue exercise](../video/README.md)
+Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are implemented in the layer compositor (Rust-mirrored math plus the GLSL blend function; the composed composite shader and warp shader are compile-checked offline by `cargo test --test shader_validation` when `glslangValidator` is installed — visual confirmation on a real projector stays a hardware rehearsal item). Native NDI and Syphon I/O, QLab video-effect chains and projector-specific calibration remain open. [Lala Lai exercise](../video/README.md)
 
 - [Introduction To Video In QLab](https://qlab.app/docs/v5/video/introduction-to-video/)
 - [Video Cues](https://qlab.app/docs/v5/video/video-cues/)
@@ -92,7 +92,7 @@ Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are 
 
 ## Lighting
 
-Review the source commands and local fixture patch offline before arming a Light cue. The full QLab fixture library and command language remain open. [Inkue exercise](../lighting/README.md)
+Review the source commands and local fixture patch offline before arming a Light cue. The full QLab fixture library and command language remain open. [Lala Lai exercise](../lighting/README.md)
 
 - [Introduction to Lighting in QLab](https://qlab.app/docs/v5/lighting/introduction-to-lighting/)
 - [Light Cues](https://qlab.app/docs/v5/lighting/light-cues/)
@@ -103,7 +103,7 @@ Review the source commands and local fixture patch offline before arming a Light
 
 ## Network, MIDI and show control
 
-Use an isolated endpoint for OSC follow markers. The native desk also supports MIDI, timecode, and a trusted hardware remote. Verify each controller and timecode source on the rig. Both halves of the show-control broadcast contract are covered: OSC (`/listen`, `/ignore`, `/eventFormat` pushing `/qlab/event/workspace/...`) and MSC (`MSC GO {cue number}` on GO, `ALL_OFF` on Stop/HardStop/Panic All, `RESET` on Reset All, to per-workspace destinations configured under Preferences → Network). Full remote multiuser workspace editing and the QLab iOS client workflow remain open. [Inkue exercise](../workshops/README.md)
+Use an isolated endpoint for OSC follow markers. The native desk also supports MIDI, timecode, and a trusted hardware remote. Verify each controller and timecode source on the rig. Both halves of the show-control broadcast contract are covered: OSC (`/listen`, `/ignore`, `/eventFormat` pushing `/qlab/event/workspace/...`) and MSC (`MSC GO {cue number}` on GO, `ALL_OFF` on Stop/HardStop/Panic All, `RESET` on Reset All, to per-workspace destinations configured under Preferences → Network). Full remote multiuser workspace editing and the QLab iOS client workflow remain open. [Lala Lai exercise](../workshops/README.md)
 
 - [Collaboration](https://qlab.app/docs/v5/networking/collaboration/)
 - [QLab Remote](https://qlab.app/docs/v5/networking/qlab-remote/)
@@ -130,7 +130,7 @@ Inspect a saved file with MCP or approve a gated action locally. An allowlisted 
 
 ## Transport and other cues
 
-Replay the practice list. Target, Reset, Arm, Stop, GoTo, Devamp and related actions need checks in the source show’s exact context. [Inkue exercise](../programming/README.md)
+Replay the practice list. Target, Reset, Arm, Stop, GoTo, Devamp and related actions need checks in the source show’s exact context. [Lala Lai exercise](../programming/README.md)
 
 - [Transport Cues](https://qlab.app/docs/v5/other-cues/transport-cues/)
 - [Devamp Cues](https://qlab.app/docs/v5/other-cues/devamp-cues/)
@@ -142,7 +142,7 @@ Replay the practice list. Target, Reset, Arm, Stop, GoTo, Devamp and related act
 
 ## Tutorial exercises
 
-Use the product workshops and sample show to test each operation at the desk. Educational references covering macOS, object audio and QLab-specific toolkits have different platform or feature requirements. [Inkue exercise](../workshops/README.md)
+Use the product workshops and sample show to test each operation at the desk. Educational references covering macOS, object audio and QLab-specific toolkits have different platform or feature requirements. [Lala Lai exercise](../workshops/README.md)
 
 - [Zero To Audio](https://qlab.app/docs/v5/tutorials/zero-to-audio/)
 - [Zero To Video](https://qlab.app/docs/v5/tutorials/zero-to-video/)
@@ -160,5 +160,5 @@ Use the product workshops and sample show to test each operation at the desk. Ed
 
 ## Additional learning material
 
-See the [learning source survey](../learning-sources/README.md) for earlier manuals, specialist tutorials and the Cookbook. Each tutorial in this product manual is written for the Inkue desk. [Linux qualification record](../../operator-rehearsal/verification/README.md)
+See the [learning source survey](../learning-sources/README.md) for earlier manuals, specialist tutorials and the Cookbook. Each tutorial in this product manual is written for the Lala Lai desk. [Linux qualification record](../../operator-rehearsal/verification/README.md)
 

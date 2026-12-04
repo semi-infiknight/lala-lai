@@ -18,15 +18,15 @@ use std::time::Duration;
 use crossbeam_channel::Receiver;
 
 use common::{recording_context, full_registry, CallLog, EngineCall};
-use inkue_lib::cue::context::{CueContext, CueEvent};
-use inkue_lib::cue::devamp_cue::DevampCue;
-use inkue_lib::cue::fade_cue::FadeCue;
-use inkue_lib::cue::group_cue::GroupCue;
-use inkue_lib::cue::registry::CueRegistry;
-use inkue_lib::cue::traits::Cue;
-use inkue_lib::cue::types::{ContinueMode, CueState, CueType, GroupMode};
-use inkue_lib::show::cue_list::{CueList, CueListMode};
-use inkue_lib::show::transport::Transport;
+use lala_lai_lib::cue::context::{CueContext, CueEvent};
+use lala_lai_lib::cue::devamp_cue::DevampCue;
+use lala_lai_lib::cue::fade_cue::FadeCue;
+use lala_lai_lib::cue::group_cue::GroupCue;
+use lala_lai_lib::cue::registry::CueRegistry;
+use lala_lai_lib::cue::traits::Cue;
+use lala_lai_lib::cue::types::{ContinueMode, CueState, CueType, GroupMode};
+use lala_lai_lib::show::cue_list::{CueList, CueListMode};
+use lala_lai_lib::show::transport::Transport;
 
 fn test_context() -> (CueContext, Receiver<CueEvent>) {
     let (ctx, rx, _log) = recording_context();
@@ -51,7 +51,7 @@ fn wait_keeps_its_full_countdown_after_pre_wait() {
 #[cfg(target_os = "linux")]
 #[test]
 fn camera_rechecks_the_local_input_before_leaving_pre_wait() {
-    use inkue_lib::cue::{camera_cue::{CameraCue, CameraSource}, types::CueState};
+    use lala_lai_lib::cue::{camera_cue::{CameraCue, CameraSource}, types::CueState};
 
     let (ctx, events, calls) = recording_context();
     let mut cue = CameraCue::new();
@@ -187,7 +187,7 @@ fn check_effect_fade_go(eq_gain: bool) {
 
 #[test]
 fn a_missing_eq_holds_top_level_auto_continue_and_can_be_retried() {
-    use inkue_lib::show::event_loop::schedule_list_follows;
+    use lala_lai_lib::show::event_loop::schedule_list_follows;
     use std::time::Instant;
 
     let registry = full_registry();
@@ -201,7 +201,7 @@ fn a_missing_eq_holds_top_level_auto_continue_and_can_be_retried() {
     let audio_id = audio.id();
     let mut fade = FadeCue::new();
     fade.target_cue_ids = vec![audio_id];
-    fade.target_eq_gain = Some(inkue_lib::cue::types::EqGainDestination { filter_id, gain_db: 6.0 });
+    fade.target_eq_gain = Some(lala_lai_lib::cue::types::EqGainDestination { filter_id, gain_db: 6.0 });
     fade.set_continue_mode(ContinueMode::AutoContinue);
     fade.fade_duration_ms = 0;
     let fade_id = fade.id();
@@ -226,7 +226,7 @@ fn a_missing_eq_holds_top_level_auto_continue_and_can_be_retried() {
 
 #[test]
 fn an_admitted_eq_releases_its_held_standby_once() {
-    use inkue_lib::show::{crossfade::advance_pending, event_loop::release_admitted_playhead};
+    use lala_lai_lib::show::{crossfade::advance_pending, event_loop::release_admitted_playhead};
 
     let registry = full_registry();
     let filter_id = uuid::Uuid::new_v4();
@@ -239,7 +239,7 @@ fn an_admitted_eq_releases_its_held_standby_once() {
         audio.accept_preloaded_audio(Arc::new(vec![0.1; 9600]), 2, 48_000, Duration::from_millis(100));
         let mut fade = FadeCue::new();
         fade.target_cue_ids = vec![audio.id()];
-        fade.target_eq_gain = Some(inkue_lib::cue::types::EqGainDestination { filter_id, gain_db: 6.0 });
+        fade.target_eq_gain = Some(lala_lai_lib::cue::types::EqGainDestination { filter_id, gain_db: 6.0 });
         fade.set_pre_wait(Duration::from_millis(1));
         fade.set_continue_mode(ContinueMode::DoNotContinue);
         let fade_id = fade.id();
@@ -271,8 +271,8 @@ fn an_admitted_eq_releases_its_held_standby_once() {
 
 #[test]
 fn a_peaking_eq_bypassed_during_prewait_holds_the_fade() {
-    use inkue_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
-    use inkue_lib::show::{crossfade::advance_pending, event_loop::schedule_list_follows, Workspace};
+    use lala_lai_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
+    use lala_lai_lib::show::{crossfade::advance_pending, event_loop::schedule_list_follows, Workspace};
     use std::time::Instant;
 
     let registry = full_registry();
@@ -287,7 +287,7 @@ fn a_peaking_eq_bypassed_during_prewait_holds_the_fade() {
     let audio_id = audio.id();
     let mut fade = FadeCue::new();
     fade.target_cue_ids = vec![audio_id];
-    fade.target_eq_gain = Some(inkue_lib::cue::types::EqGainDestination { filter_id, gain_db: 6.0 });
+    fade.target_eq_gain = Some(lala_lai_lib::cue::types::EqGainDestination { filter_id, gain_db: 6.0 });
     fade.set_pre_wait(Duration::from_millis(1));
     fade.set_continue_mode(ContinueMode::AutoFollow);
     fade.fade_duration_ms = 0;
@@ -323,7 +323,7 @@ fn a_peaking_eq_bypassed_during_prewait_holds_the_fade() {
 
 #[test]
 fn an_unavailable_eq_after_group_prewait_holds_group_and_inner_sequence() {
-    use inkue_lib::show::{crossfade::advance_pending, event_loop::schedule_list_follows};
+    use lala_lai_lib::show::{crossfade::advance_pending, event_loop::schedule_list_follows};
     use std::time::Instant;
 
     let registry = full_registry();
@@ -335,7 +335,7 @@ fn an_unavailable_eq_after_group_prewait_holds_group_and_inner_sequence() {
         let audio = registry.create(&CueType::Audio).unwrap();
         let mut fade = FadeCue::new();
         fade.target_cue_ids = vec![audio.id()];
-        fade.target_eq_gain = Some(inkue_lib::cue::types::EqGainDestination {
+        fade.target_eq_gain = Some(lala_lai_lib::cue::types::EqGainDestination {
             filter_id: uuid::Uuid::new_v4(), gain_db: 6.0,
         });
         fade.set_continue_mode(continuation);
@@ -374,16 +374,16 @@ fn an_unavailable_eq_after_group_prewait_holds_group_and_inner_sequence() {
         assert!(!group.released_playhead());
         assert!(!group.is_complete());
         if mode != GroupMode::Simultaneous {
-            assert_eq!(list.get_recursive(&next_id).unwrap().state(), inkue_lib::cue::types::CueState::Standby);
+            assert_eq!(list.get_recursive(&next_id).unwrap().state(), lala_lai_lib::cue::types::CueState::Standby);
         }
-        assert_eq!(list.get(&outer_next_id).unwrap().state(), inkue_lib::cue::types::CueState::Standby);
+        assert_eq!(list.get(&outer_next_id).unwrap().state(), lala_lai_lib::cue::types::CueState::Standby);
         assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
     }
 }
 
 #[test]
 fn held_audio_go_keeps_standby_and_can_retry_without_skipping_the_cue() {
-    use inkue_lib::engine::audio_engine::AudioEngine;
+    use lala_lai_lib::engine::audio_engine::AudioEngine;
     let reg = full_registry();
     let mut audio = reg.create(&CueType::Audio).unwrap();
     audio.accept_preloaded_audio(Arc::new(vec![0.5; 4096]), 2, 48000, Duration::from_millis(42));
@@ -405,7 +405,7 @@ fn held_audio_go_keeps_standby_and_can_retry_without_skipping_the_cue() {
 
 #[test]
 fn strict_workspace_default_holds_audio_go_until_patch_is_repaired_or_opt_out() {
-    use inkue_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
 
     let reg = full_registry();
     let mut audio = reg.create(&CueType::Audio).unwrap();
@@ -436,9 +436,9 @@ fn strict_workspace_default_holds_audio_go_until_patch_is_repaired_or_opt_out() 
 
 #[test]
 fn required_output_checks_before_and_after_prewait_without_chaining_on_loss() {
-    use inkue_lib::cue::types::CueState;
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::schedule_list_follows;
+    use lala_lai_lib::cue::types::CueState;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::schedule_list_follows;
     use std::time::Instant;
 
     let reg = full_registry();
@@ -482,8 +482,8 @@ fn required_output_checks_before_and_after_prewait_without_chaining_on_loss() {
 
 #[test]
 fn advancing_groups_hold_a_required_audio_route_during_their_own_pre_wait() {
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::release_admitted_playhead;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::release_admitted_playhead;
 
     let reg = full_registry();
     for mode in [GroupMode::StartFirst, GroupMode::StartRandom, GroupMode::Playlist] {
@@ -534,8 +534,8 @@ fn advancing_groups_hold_a_required_audio_route_during_their_own_pre_wait() {
 
 #[test]
 fn advancing_groups_advance_during_pre_wait_when_the_selected_audio_patch_is_ordinary() {
-    use inkue_lib::cue::audio_cue::AudioCue;
-    use inkue_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
 
     let reg = full_registry();
     for mode in [GroupMode::StartFirst, GroupMode::StartRandom, GroupMode::Playlist] {
@@ -572,11 +572,11 @@ fn advancing_groups_advance_during_pre_wait_when_the_selected_audio_patch_is_ord
 
 #[test]
 fn required_output_prewait_keeps_patch_identity_and_channel_order_through_live_edit() {
-    use inkue_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
-    use inkue_lib::cue::group_cue::GroupCue;
-    use inkue_lib::cue::types::CueState;
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::{event_loop::schedule_list_follows, Workspace};
+    use lala_lai_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
+    use lala_lai_lib::cue::group_cue::GroupCue;
+    use lala_lai_lib::cue::types::CueState;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::{event_loop::schedule_list_follows, Workspace};
     use std::time::Instant;
 
     let reg = full_registry();
@@ -646,9 +646,9 @@ fn required_output_prewait_keeps_patch_identity_and_channel_order_through_live_e
 
 #[test]
 fn required_output_prewait_holds_group_follow_until_the_child_is_admitted() {
-    use inkue_lib::cue::group_cue::GroupCue;
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::schedule_list_follows;
+    use lala_lai_lib::cue::group_cue::GroupCue;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::schedule_list_follows;
     use std::time::Instant;
 
     let reg = full_registry();
@@ -777,7 +777,7 @@ fn advancing_playlist_second_trigger_keeps_exact_standby_in_both_directions() {
 
 #[test]
 fn advancing_playlist_second_trigger_refuses_an_unproven_route_before_stopping_current() {
-    use inkue_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
 
     let reg = full_registry();
     let (mut ctx, _, calls) = recording_context();
@@ -844,8 +844,8 @@ fn advancing_playlist_keeps_exact_group_standby_on_an_addressed_rerun() {
 
 #[test]
 fn advancing_playlist_keeps_standby_when_a_required_start_is_cancelled_and_retries_once() {
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::release_admitted_playhead;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::release_admitted_playhead;
 
     let reg = full_registry();
     for group_wait in [Duration::ZERO, Duration::from_secs(30)] {
@@ -899,8 +899,8 @@ fn advancing_playlist_keeps_standby_when_a_required_start_is_cancelled_and_retri
 
 #[test]
 fn advancing_playlist_does_not_move_outer_standby_when_a_later_route_fails() {
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::release_admitted_playhead;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::release_admitted_playhead;
 
     let reg = full_registry();
     let (mut ctx, _, calls) = recording_context();
@@ -935,7 +935,7 @@ fn advancing_playlist_does_not_move_outer_standby_when_a_later_route_fails() {
 #[test]
 fn ordinary_hard_stop_preserves_both_dmx_latch_positions() {
     let (mut ctx, _, _) = recording_context();
-    let engine = Arc::new(inkue_lib::engine::DmxEngine::new());
+    let engine = Arc::new(lala_lai_lib::engine::DmxEngine::new());
     ctx.dmx_engine = engine.clone();
     let mut transport = Transport::new(ctx);
     let mut list = list_of(vec![full_registry().create(&CueType::Wait).unwrap()]);
@@ -1056,7 +1056,7 @@ fn reset_command_returns_a_running_target_to_standby() {
 
     assert_eq!(
         list.get(&target_id).unwrap().state(),
-        inkue_lib::cue::types::CueState::Standby,
+        lala_lai_lib::cue::types::CueState::Standby,
         "Reset must stop the target and return it to Standby",
     );
 }
@@ -1118,11 +1118,11 @@ fn load_command_prepares_a_video_without_putting_it_on_screen() {
 
 #[test]
 fn load_leaves_camera_text_light_and_nested_group_outputs_untouched() {
-    use inkue_lib::cue::{
+    use lala_lai_lib::cue::{
         camera_cue::{CameraCue, CameraSource}, light_cue::{LightCue, ParamTarget},
         text_cue::TextCue, types::CueState,
     };
-    use inkue_lib::engine::fixture::{builtin_fixture_types, PatchedFixture};
+    use lala_lai_lib::engine::fixture::{builtin_fixture_types, PatchedFixture};
 
     let registry = full_registry();
     let fixture = PatchedFixture::new("Wash", 1, 1, builtin_fixture_types().remove(0));
@@ -1166,7 +1166,7 @@ fn load_leaves_camera_text_light_and_nested_group_outputs_untouched() {
 #[test]
 fn running_text_stays_visible_during_a_load_cue() {
     let registry = full_registry();
-    let mut text = inkue_lib::cue::text_cue::TextCue::new();
+    let mut text = lala_lai_lib::cue::text_cue::TextCue::new();
     text.text = "Take your seats".into();
     let text_id = text.id();
     let load = command(&registry, CueType::Load, vec![text_id]);
@@ -1255,8 +1255,8 @@ fn audio_load_stages_a_muted_voice_and_start_releases_it_once() {
 
 #[test]
 fn load_to_time_starts_unsliced_audio_once_at_the_trimmed_offset() {
-    use inkue_lib::cue::audio_cue::AudioCue;
-    use inkue_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
 
     let registry = full_registry();
     let mut audio = AudioCue::new();
@@ -1304,7 +1304,7 @@ fn load_to_time_starts_unsliced_audio_once_at_the_trimmed_offset() {
 
 #[test]
 fn load_to_time_starts_video_with_picture_and_paused_audio_at_the_same_clip_offset() {
-    use inkue_lib::cue::video_cue::VideoCue;
+    use lala_lai_lib::cue::video_cue::VideoCue;
 
     let registry = full_registry();
     let mut video = VideoCue::new();
@@ -1354,7 +1354,7 @@ fn load_to_time_starts_video_with_picture_and_paused_audio_at_the_same_clip_offs
 
 #[test]
 fn a_timed_load_cue_prepares_exact_audio_silently_and_preserves_the_kickoff_point() {
-    use inkue_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::cue::audio_cue::AudioCue;
 
     let reg = full_registry();
     let mut audio = AudioCue::new();
@@ -1413,7 +1413,7 @@ fn a_timed_load_cue_prepares_exact_audio_silently_and_preserves_the_kickoff_poin
 
 #[test]
 fn load_to_time_rejects_changed_media_and_grouping_clears_the_staged_point() {
-    use inkue_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::cue::audio_cue::AudioCue;
 
     let mut audio = AudioCue::new();
     let duration = Duration::from_secs(2);
@@ -1452,7 +1452,7 @@ fn a_rejected_start_does_not_report_its_target_as_triggered() {
     let result = Transport::new(context).go(&mut list).unwrap();
     assert_eq!(result.triggered, [start_id]);
     assert_eq!(list.playhead_cue_id, Some(next_id));
-    assert_eq!(list.get(&audio_id).unwrap().state(), inkue_lib::cue::types::CueState::Standby);
+    assert_eq!(list.get(&audio_id).unwrap().state(), lala_lai_lib::cue::types::CueState::Standby);
     assert!(calls.lock().unwrap().is_empty());
 }
 
@@ -1482,7 +1482,7 @@ fn prepared_audio_waits_for_its_pre_wait_after_start() {
 
 #[test]
 fn repatching_a_prepared_audio_cue_discards_the_old_voice_before_start() {
-    use inkue_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
 
     let registry = full_registry();
     let audio = preloaded_audio(&registry);
@@ -1599,13 +1599,13 @@ fn selecting_standby_and_stopping_one_cue_leaves_other_playback_untouched() {
 
     transport.stop_cue(&mut list, &second_id).unwrap();
     assert!(list.get(&first_id).unwrap().is_running());
-    assert_eq!(list.get(&second_id).unwrap().state(), inkue_lib::cue::types::CueState::Standby);
+    assert_eq!(list.get(&second_id).unwrap().state(), lala_lai_lib::cue::types::CueState::Standby);
     assert_eq!(list.playhead_cue_id, Some(standby_id));
 }
 
 #[test]
 fn a_live_follow_edit_cannot_chain_a_scheduled_run() {
-    use inkue_lib::show::event_loop::schedule_list_follows;
+    use lala_lai_lib::show::event_loop::schedule_list_follows;
     use std::{collections::HashMap, time::Instant};
 
     let registry = full_registry();
@@ -1868,8 +1868,8 @@ fn stop_cue_with_specific_target_spares_the_others() {
 
 #[test]
 fn rejected_nested_sequential_child_remains_next_until_retry() {
-    use inkue_lib::cue::types::CueState;
-    use inkue_lib::engine::audio_engine::AudioEngine;
+    use lala_lai_lib::cue::types::CueState;
+    use lala_lai_lib::engine::audio_engine::AudioEngine;
 
     let reg = full_registry();
     let audio = preloaded_audio(&reg);
@@ -1900,7 +1900,7 @@ fn rejected_nested_sequential_child_remains_next_until_retry() {
 
 #[test]
 fn rejected_child_after_pre_wait_cannot_auto_fire_the_following_child() {
-    use inkue_lib::engine::audio_engine::AudioEngine;
+    use lala_lai_lib::engine::audio_engine::AudioEngine;
 
     let reg = full_registry();
     let mut audio = preloaded_audio(&reg);
@@ -1930,7 +1930,7 @@ fn rejected_child_after_pre_wait_cannot_auto_fire_the_following_child() {
 
 #[test]
 fn rejected_chained_child_keeps_the_running_sibling_and_outer_standby() {
-    use inkue_lib::engine::audio_engine::AudioEngine;
+    use lala_lai_lib::engine::audio_engine::AudioEngine;
 
     let reg = full_registry();
     let mut first = reg.create(&CueType::Wait).unwrap();
@@ -2028,7 +2028,7 @@ fn start_first_moves_standby_and_leaves_manual_children_unstarted() {
 
 #[test]
 fn start_first_and_enter_keeps_manual_standby_until_the_last_armed_child_starts() {
-    use inkue_lib::show::event_loop::{release_admitted_playhead, schedule_list_follows};
+    use lala_lai_lib::show::event_loop::{release_admitted_playhead, schedule_list_follows};
 
     let reg = full_registry();
     let (ctx, _) = test_context();
@@ -2148,7 +2148,7 @@ fn start_first_and_enter_reopens_on_the_exact_child_without_resuming_playback() 
 
 #[test]
 fn start_first_and_enter_releases_on_automatic_last_start_and_refuses_nested_addressing() {
-    use inkue_lib::show::event_loop::release_admitted_playhead;
+    use lala_lai_lib::show::event_loop::release_admitted_playhead;
 
     let reg = full_registry();
     let (ctx, _) = test_context();
@@ -2291,8 +2291,8 @@ fn start_first_and_enter_resumes_only_the_wait_generation_it_paused() {
 
 #[test]
 fn start_first_and_enter_keeps_standby_on_a_rejected_final_output_until_retry() {
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::release_admitted_playhead;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::release_admitted_playhead;
 
     let reg = full_registry();
     let (mut ctx, _, calls) = recording_context();
@@ -2334,8 +2334,8 @@ fn start_first_and_enter_keeps_standby_on_a_rejected_final_output_until_retry() 
 
 #[test]
 fn start_first_and_enter_keeps_final_child_in_standby_when_admission_is_cancelled() {
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::event_loop::release_admitted_playhead;
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::event_loop::release_admitted_playhead;
 
     let reg = full_registry();
     let (mut ctx, _, calls) = recording_context();
@@ -2587,7 +2587,7 @@ fn devamp_without_running_target_is_a_no_op() {
 
 #[test]
 fn whole_audio_devamp_requires_a_running_target_and_arms_only_its_voice() {
-    use inkue_lib::cue::{audio_cue::AudioCue, devamp_cue::DevampScope, types::CueState};
+    use lala_lai_lib::cue::{audio_cue::AudioCue, devamp_cue::DevampScope, types::CueState};
 
     let registry = full_registry();
     let (context, _, calls) = recording_context();
@@ -2629,7 +2629,7 @@ fn whole_audio_devamp_requires_a_running_target_and_arms_only_its_voice() {
 
 #[test]
 fn whole_cue_devamp_on_a_soundtracked_movie_releases_picture_and_sound_together() {
-    use inkue_lib::cue::{devamp_cue::DevampScope, video_cue::VideoCue};
+    use lala_lai_lib::cue::{devamp_cue::DevampScope, video_cue::VideoCue};
 
     // The output double reports a paired audio voice for every visual voice,
     // i.e. a Video cue whose MP4 carries a soundtrack.
@@ -2669,7 +2669,7 @@ fn whole_cue_devamp_on_a_soundtracked_movie_releases_picture_and_sound_together(
 
 #[test]
 fn whole_cue_devamp_with_boundary_successor_waits_for_the_pass_end() {
-    use inkue_lib::cue::{devamp_cue::DevampScope, video_cue::VideoCue};
+    use lala_lai_lib::cue::{devamp_cue::DevampScope, video_cue::VideoCue};
 
     let registry = full_registry();
     let (context, _, calls) = common::recording_context_with_video_audio();
@@ -2717,7 +2717,7 @@ fn whole_cue_devamp_with_boundary_successor_waits_for_the_pass_end() {
 
 #[test]
 fn slice_devamp_with_boundary_successor_waits_for_the_slice_end() {
-    use inkue_lib::cue::{audio_cue::AudioCue, types::{SliceList, PLAY_COUNT_INFINITE}};
+    use lala_lai_lib::cue::{audio_cue::AudioCue, types::{SliceList, PLAY_COUNT_INFINITE}};
 
     let registry = full_registry();
     let (context, _, calls) = recording_context();
@@ -2757,8 +2757,8 @@ fn slice_devamp_with_boundary_successor_waits_for_the_slice_end() {
 
 #[test]
 fn moving_an_active_source_preserves_the_finished_fade_and_does_not_fire_the_next_cue() {
-    use inkue_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
-    use inkue_lib::show::{event_loop::schedule_list_follows, Workspace};
+    use lala_lai_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
+    use lala_lai_lib::show::{event_loop::schedule_list_follows, Workspace};
     use serde_json::json;
 
     let reg = full_registry();
@@ -2810,9 +2810,9 @@ fn moving_an_active_source_preserves_the_finished_fade_and_does_not_fire_the_nex
 
 #[test]
 fn per_output_trim_edits_preserve_the_voice_and_refuse_a_reordered_patch() {
-    use inkue_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
-    use inkue_lib::engine::device_manager::OutputPatch;
-    use inkue_lib::show::Workspace;
+    use lala_lai_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
+    use lala_lai_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::show::Workspace;
     use serde_json::json;
 
     let reg = full_registry();
@@ -2880,8 +2880,8 @@ fn per_output_trim_edits_preserve_the_voice_and_refuse_a_reordered_patch() {
 
 #[test]
 fn a_live_trim_edit_keeps_the_same_voice_and_only_changes_compensation() {
-    use inkue_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
-    use inkue_lib::show::Workspace;
+    use lala_lai_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
+    use lala_lai_lib::show::Workspace;
     use serde_json::json;
 
     let reg = full_registry();
@@ -2911,8 +2911,8 @@ fn a_live_trim_edit_keeps_the_same_voice_and_only_changes_compensation() {
 
 #[test]
 fn a_batch_edit_on_a_paused_audio_child_keeps_its_voice_and_resume_position() {
-    use inkue_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
-    use inkue_lib::show::Workspace;
+    use lala_lai_lib::commands::cue_cmds::{apply_cue_properties, MergePolicy};
+    use lala_lai_lib::show::Workspace;
     use serde_json::json;
 
     let reg = full_registry();
@@ -2949,8 +2949,8 @@ fn a_batch_edit_on_a_paused_audio_child_keeps_its_voice_and_resume_position() {
 
 #[test]
 fn undo_and_redo_wait_for_other_lists_nested_pre_waits_and_paused_voices() {
-    use inkue_lib::commands::undo_cmds::{apply_history, take_snapshot};
-    use inkue_lib::show::{undo_stack::{HistoryDirection, UndoHistory}, Workspace};
+    use lala_lai_lib::commands::undo_cmds::{apply_history, take_snapshot};
+    use lala_lai_lib::show::{undo_stack::{HistoryDirection, UndoHistory}, Workspace};
 
     let registry = full_registry();
     let (ctx, _rx, _log) = recording_context();
@@ -2995,7 +2995,7 @@ fn undo_and_redo_wait_for_other_lists_nested_pre_waits_and_paused_voices() {
 
 #[test]
 fn wait_and_light_auto_continue_exactly_once_per_run() {
-    use inkue_lib::show::event_loop::schedule_list_follows;
+    use lala_lai_lib::show::event_loop::schedule_list_follows;
     use std::{collections::HashMap, time::Instant};
 
     let reg = full_registry();
@@ -3034,8 +3034,8 @@ fn wait_and_light_auto_continue_exactly_once_per_run() {
 
 #[test]
 fn pause_pre_wait_holds_output_and_restores_the_clock_after_a_live_edit() {
-    use inkue_lib::cue::types::CueState;
-    use inkue_lib::engine::audio_input::InputPatch;
+    use lala_lai_lib::cue::types::CueState;
+    use lala_lai_lib::engine::audio_input::InputPatch;
 
     let registry = full_registry();
     for (kind, prepare) in [(CueType::Video, false), (CueType::Video, true),

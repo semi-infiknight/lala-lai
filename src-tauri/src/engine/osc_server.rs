@@ -224,7 +224,7 @@ impl Listener {
         let listener_status = status.clone();
 
         std::thread::Builder::new()
-            .name(format!("inkue-{}-receiver", protocol.status_event()))
+            .name(format!("lala-lai-{}-receiver", protocol.status_event()))
             .spawn(move || server_loop(protocol, config, rx, bind_ip, |status| {
                 if let Ok(mut shared) = listener_status.lock() {
                     *shared = status.clone();
@@ -548,7 +548,7 @@ impl TcpEndpoint {
         let on_packet = Arc::new(on_packet);
         let on_query = Arc::new(on_query);
         std::thread::Builder::new()
-            .name("inkue-osc-tcp-receiver".into())
+            .name("lala-lai-osc-tcp-receiver".into())
             .spawn(move || tcp_accept_loop(config, rx, bind_ip, move |status| {
                 if let Ok(mut slot) = shared.lock() {
                     *slot = status.clone();
@@ -651,7 +651,7 @@ fn tcp_accept_loop(
                 let on_packet = on_packet.clone();
                 let on_query = on_query.clone();
                 std::thread::Builder::new()
-                    .name(format!("inkue-osc-tcp-{src}"))
+                    .name(format!("lala-lai-osc-tcp-{src}"))
                     .spawn(move || tcp_connection_loop(stream, src, config, on_packet, on_query))
                     .ok();
             }
@@ -845,11 +845,11 @@ fn parse_text_message(data: &[u8]) -> Option<rosc::OscMessage> {
     let mut tokens = line.split_ascii_whitespace();
     let raw = tokens.next()?;
     let address = match raw {
-        "/go" => "/inkue/go".to_owned(),
-        "/stop" => "/inkue/stop".to_owned(),
+        "/go" => "/lalalai/go".to_owned(),
+        "/stop" => "/lalalai/stop".to_owned(),
         raw => raw.to_owned(),
     };
-    let seek = if let Some(cue) = address.strip_prefix("/inkue/cue/") {
+    let seek = if let Some(cue) = address.strip_prefix("/lalalai/cue/") {
         let (number, action) = cue.split_once('/')?;
         if !literal_cue_number(number) {
             return None;
@@ -948,7 +948,7 @@ enum OscAction<'a> {
     PlayheadRequest,
     /// Set or toggle a global engine override (QLab `/overrides/...`).
     SetOverride { key: &'static str, value: Option<bool> },
-    /// Address (or its arguments) does not map to any Inkue command.
+    /// Address (or its arguments) does not map to any Lala Lai command.
     Unmatched,
 }
 
@@ -962,17 +962,17 @@ enum ClientSessionAction {
 
 fn resolve_action<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a> {
     let payload = match addr {
-        "/inkue/go"              => serde_json::json!({ "command": "go" }),
-        "/inkue/stop"            => serde_json::json!({ "command": "stop_all" }),
-        "/inkue/hardstop"        => serde_json::json!({ "command": "hard_stop_all" }),
-        "/inkue/pause"           => return OscAction::ListPause(NetworkPauseAction::Pause),
-        "/inkue/resume"          => return OscAction::ListPause(NetworkPauseAction::Resume),
-        "/inkue/select/next"     => serde_json::json!({ "command": "select_next" }),
-        "/inkue/select/previous" => serde_json::json!({ "command": "select_previous" }),
-        "/inkue/pause_toggle"    => return OscAction::ListPause(NetworkPauseAction::Toggle),
-        "/inkue/cues/request"     => return OscAction::CueListRequest,
-        "/inkue/playhead/request" => return OscAction::PlayheadRequest,
-        addr if addr.starts_with("/inkue/cue/") => return parse_cue_address(addr, args),
+        "/lalalai/go"              => serde_json::json!({ "command": "go" }),
+        "/lalalai/stop"            => serde_json::json!({ "command": "stop_all" }),
+        "/lalalai/hardstop"        => serde_json::json!({ "command": "hard_stop_all" }),
+        "/lalalai/pause"           => return OscAction::ListPause(NetworkPauseAction::Pause),
+        "/lalalai/resume"          => return OscAction::ListPause(NetworkPauseAction::Resume),
+        "/lalalai/select/next"     => serde_json::json!({ "command": "select_next" }),
+        "/lalalai/select/previous" => serde_json::json!({ "command": "select_previous" }),
+        "/lalalai/pause_toggle"    => return OscAction::ListPause(NetworkPauseAction::Toggle),
+        "/lalalai/cues/request"     => return OscAction::CueListRequest,
+        "/lalalai/playhead/request" => return OscAction::PlayheadRequest,
+        addr if addr.starts_with("/lalalai/cue/") => return parse_cue_address(addr, args),
         _ => return parse_qlab_address(addr, args),
     };
     OscAction::Command(payload)
@@ -1138,7 +1138,7 @@ fn handle_message(msg: &rosc::OscMessage, explicitly_allowed: bool, src: SocketA
     };
 
     // Always emit a debug event regardless of whether the address matches
-    // Inkue; `matched` feeds the OSC monitor so it never re-derives the
+    // Lala Lai; `matched` feeds the OSC monitor so it never re-derives the
     // address list on its own.
     let args_display: Vec<String> = msg.args.iter().map(format_osc_arg).collect();
     let _ = app_handle.emit(
@@ -1200,7 +1200,7 @@ fn numeric_arg(args: &[rosc::OscType]) -> Option<f64> {
     })
 }
 
-/// Parse `/inkue/cue/{number}/<action>`.
+/// Parse `/lalalai/cue/{number}/<action>`.
 ///
 /// Actions:
 /// - `go` / `start` / `select` / `stop` — no argument.
@@ -1209,7 +1209,7 @@ fn numeric_arg(args: &[rosc::OscType]) -> Option<f64> {
 /// - `seek/percent <0..1>` — fraction of the clip (fader-friendly).
 fn parse_cue_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a> {
     let parts: Vec<&str> = addr.splitn(7, '/').collect();
-    // parts: ["", "inkue", "cue", "{number}", "action", ("seek mode")]
+    // parts: ["", "lalalai", "cue", "{number}", "action", ("seek mode")]
     if parts.len() < 5 {
         return OscAction::Unmatched;
     }
@@ -1601,7 +1601,7 @@ fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a
     // QLab `/new {cue_type} [{cue_ID} [{cart_row} {cart_column}]]`: create a
     // cue of the given type in the active list.  The optional cue ID must be a
     // UUID; cart row/column are accepted for dictionary compatibility but
-    // ignored (Inkue lists and carts are linear, not gridded).
+    // ignored (Lala Lai lists and carts are linear, not gridded).
     if addr == "/new" {
         let with_id = |text: &rosc::OscType, id: &rosc::OscType| match (text, id) {
             (rosc::OscType::String(text), rosc::OscType::String(id)) => {
@@ -1894,7 +1894,7 @@ fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a
     } else {
         return OscAction::Unmatched;
     };
-    // `playhead` and `selected` are reserved QLab identifiers (Inkue's single
+    // `playhead` and `selected` are reserved QLab identifiers (Lala Lai's single
     // selection is the playhead); a UUID-shaped segment addresses a cue by ID.
     let reserved = matches!(number, "playhead" | "selected");
     if (!reserved && !qlab_literal_cue_number(number))
@@ -2205,7 +2205,7 @@ fn resolve_network_target(
     number: &str,
 ) -> Option<(usize, CueId)> {
     // QLab reserved identifiers: `playhead` and `selected` both mean the standby
-    // cue of the active list (Inkue keeps a single selection, the playhead).
+    // cue of the active list (Lala Lai keeps a single selection, the playhead).
     if matches!(number, "playhead" | "selected") {
         if workspace.is_some_and(|selector| !selector.matches(show)) {
             return None;
@@ -2259,7 +2259,7 @@ enum CueQueryKind<'a> {
 enum AppQueryKind {
     /// QLab `/version`: the running app version string.
     Version,
-    /// QLab `/workspaces`: one entry per open workspace; Inkue runs one per instance.
+    /// QLab `/workspaces`: one entry per open workspace; Lala Lai runs one per instance.
     Workspaces,
     /// QLab `/overrides/{x}Enabled` read form: the current override state.
     Override(&'static str),
@@ -2522,7 +2522,7 @@ impl<'a> CueQuery<'a> {
             CueQueryKind::App(AppQueryKind::Version) =>
                 Some(serde_json::Value::String(env!("CARGO_PKG_VERSION").to_string())),
             CueQueryKind::App(AppQueryKind::Workspaces) => {
-                // QLab shape: one dictionary per open workspace. Inkue replies
+                // QLab shape: one dictionary per open workspace. Lala Lai replies
                 // to the requesting socket, so udpReplyPort is the sender's port.
                 let name = if !workspace.metadata.name.is_empty() {
                     workspace.metadata.name.clone()
@@ -2576,7 +2576,7 @@ impl<'a> CueQuery<'a> {
                 Some(serde_json::Value::Bool(workspace.preferences.general.always_audition)),
             CueQueryKind::CueLists => {
                 // QLab shape: an array of cue-list dictionaries, each with a
-                // `cues` array of QLab cue dictionaries (Inkue's `id` key kept).
+                // `cues` array of QLab cue dictionaries (Lala Lai's `id` key kept).
                 let mut rows = 0usize;
                 let lists = workspace.cue_lists.iter().map(|list| {
                     let cues = list.cues.iter()
@@ -3126,11 +3126,11 @@ mod tests {
         assert_eq!(query("/cue/102.1/uniqueID", &workspace), Some((instance, None)));
         assert_eq!(query(&scoped("102.1/uniqueID"), &workspace), Some((instance, Some(nested.to_string().into()))));
         assert_eq!(query("/workspace/QueryPractice/cue/102.1/uniqueID", &workspace), Some((instance, Some(nested.to_string().into()))));
-        assert_eq!(query("/workspace/QueryPractice.inkue/cue/102.1/uniqueID", &workspace), None);
-        workspace.file_path = Some("/show/QueryPractice.inkue".into());
-        assert_eq!(query("/workspace/QueryPractice.inkue/cue/102.1/uniqueID", &workspace), Some((instance, Some(nested.to_string().into()))));
+        assert_eq!(query("/workspace/QueryPractice.lalalai/cue/102.1/uniqueID", &workspace), None);
+        workspace.file_path = Some("/show/QueryPractice.lalalai".into());
+        assert_eq!(query("/workspace/QueryPractice.lalalai/cue/102.1/uniqueID", &workspace), Some((instance, Some(nested.to_string().into()))));
         assert_eq!(query("/workspace/QueryPractice.qlab5/cue/102.1/uniqueID", &workspace), None);
-        assert_eq!(query("/workspace/QueryPractice.INKUE/cue/102.1/uniqueID", &workspace), None);
+        assert_eq!(query("/workspace/QueryPractice.LALALAI/cue/102.1/uniqueID", &workspace), None);
         assert_eq!(query("/workspace/querypractice/cue/102.1/uniqueID", &workspace), None);
         assert_eq!(query(&format!("/cue_id/{nested}/number"), &workspace), Some((instance, Some("102.1".into()))));
         assert_eq!(query(&format!("/workspace/{instance}/cue_id/{unnumbered_id}/isPaused"), &workspace), Some((instance, Some(false.into()))));
@@ -3155,9 +3155,9 @@ mod tests {
         assert!(CueQuery::parse(&query_message("/workspace/QueryPractice/cue/101/start")).is_none());
 
         workspace.metadata.name = "VenueB".into();
-        workspace.file_path = Some("/show/VenueB.inkue".into());
+        workspace.file_path = Some("/show/VenueB.lalalai".into());
         assert_eq!(query("/workspace/QueryPractice/cue/102.1/number", &workspace), None);
-        assert_eq!(query("/workspace/QueryPractice.inkue/cue/102.1/number", &workspace), None);
+        assert_eq!(query("/workspace/QueryPractice.lalalai/cue/102.1/number", &workspace), None);
         assert_eq!(query("/workspace/VenueB/cue/102.1/number", &workspace), Some((instance, Some("102.1".into()))));
         let uuid_shaped_name = Uuid::new_v4();
         workspace.metadata.name = uuid_shaped_name.to_string();
@@ -3170,7 +3170,7 @@ mod tests {
         use crate::show::{cue_list::CueList, transport::Transport};
 
         let mut workspace = Workspace::new("Blue");
-        workspace.file_path = Some("/show/Practice.inkue".into());
+        workspace.file_path = Some("/show/Practice.lalalai".into());
         let active_list = workspace.active_cue_list_id;
         let mut standby = WaitCue::new();
         standby.set_number(Some("101".into()));
@@ -3209,7 +3209,7 @@ mod tests {
             ("pause", NetworkCueAction::SetPause(NetworkPauseAction::Pause)),
             ("resume", NetworkCueAction::SetPause(NetworkPauseAction::Resume)),
         ] {
-            for selector in ["Blue", "Practice.inkue", &uuid.to_string()] {
+            for selector in ["Blue", "Practice.lalalai", &uuid.to_string()] {
                 let address = format!("/workspace/{selector}/cue/202.1/{verb}");
                 let text = parse_text_message(address.as_bytes()).unwrap();
                 assert_eq!(resolve(&text.addr, &workspace), Some((1, cue_id, expected.clone())));
@@ -5025,7 +5025,7 @@ mod tests {
         let workspaces = CueQuery::parse(&workspaces_message).unwrap();
         assert!(matches!(workspaces.kind, CueQueryKind::App(AppQueryKind::Workspaces)));
         // QLab shape: an array of {uniqueID, displayName, port, udpReplyPort, version}.
-        // Inkue replies to the requesting socket, so udpReplyPort is the sender's port.
+        // Lala Lai replies to the requesting socket, so udpReplyPort is the sender's port.
         assert_eq!(workspaces.read(&workspace, peer(), 53000), Some(serde_json::json!([{
             "uniqueID": instance.to_string(),
             "displayName": "App query rehearsal",
@@ -5652,7 +5652,7 @@ mod tests {
         // Retry is harmless when the listener is already healthy.
         server.retry().unwrap();
         let packet = rosc::OscPacket::Message(rosc::OscMessage {
-            addr: "/inkue/cue/1/select".to_string(),
+            addr: "/lalalai/cue/1/select".to_string(),
             args: vec![],
         });
         let sender = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -5716,8 +5716,8 @@ mod tests {
         for (input, command) in [
             ("/go\r\n", "go"),
             ("/stop", "stop_all"),
-            ("/inkue/cue/102/seek/relative\t-1.25", "cue_seek"),
-            ("/inkue/cue/102/seek/percent 0.5", "cue_seek"),
+            ("/lalalai/cue/102/seek/relative\t-1.25", "cue_seek"),
+            ("/lalalai/cue/102/seek/percent 0.5", "cue_seek"),
         ] {
             let parsed = parse_text_message(input.as_bytes()).unwrap();
             let payload = command_payload(resolve_action(&parsed.addr, &parsed.args));
@@ -5728,16 +5728,16 @@ mod tests {
     #[test]
     fn text_rejects_invalid_oversize_ambiguous_or_multiple_commands() {
         for input in [
-            "", "/go 2", "/inkue/go\0", "/inkue/go\n/inkue/stop", "/inkue/go /inkue/stop",
-            "/inkue/cue//go", "/inkue/cue/*/go", "/cue/all/stop", "/cue/102/start 1",
-            "/cue/*/start", "/cue/*/stop 1", "/inkue/cue/102/seek/relative/extra 1", "/inkue/cue/102/seek",
+            "", "/go 2", "/lalalai/go\0", "/lalalai/go\n/lalalai/stop", "/lalalai/go /lalalai/stop",
+            "/lalalai/cue//go", "/lalalai/cue/*/go", "/cue/all/stop", "/cue/102/start 1",
+            "/cue/*/start", "/cue/*/stop 1", "/lalalai/cue/102/seek/relative/extra 1", "/lalalai/cue/102/seek",
             "/playhead/active", "/playbackPosition/previous/extra", "/playhead/1.5 1", "/playhead/*", "/playhead/1.5/extra",
-            "/inkue/cue/102/seek NaN", "/inkue/cue/102/seek/percent 1.2", "/unknown",
+            "/lalalai/cue/102/seek NaN", "/lalalai/cue/102/seek/percent 1.2", "/unknown",
         ] {
             assert!(parse_text_message(input.as_bytes()).is_none(), "{input:?}");
         }
-        assert!(parse_text_message(b"/inkue/cue/\xff/go").is_none());
-        let mut oversize = b"/inkue/go".to_vec();
+        assert!(parse_text_message(b"/lalalai/cue/\xff/go").is_none());
+        let mut oversize = b"/lalalai/go".to_vec();
         oversize.resize(1025, b' ');
         assert!(parse_text_message(&oversize).is_none());
     }
@@ -5761,7 +5761,7 @@ mod tests {
             panic!("expected a plain text socket");
         };
         let sender = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        let send = || sender.send_to(b"/inkue/cue/102/go", address).unwrap();
+        let send = || sender.send_to(b"/lalalai/cue/102/go", address).unwrap();
         send();
         let poll = Duration::from_millis(180);
         assert!(packets.recv_timeout(poll).is_err());
@@ -5776,14 +5776,14 @@ mod tests {
             packets.recv_timeout(poll).ok()
         });
         assert_eq!(received, Some(rosc::OscPacket::Message(rosc::OscMessage {
-            addr: "/inkue/cue/102/go".into(), args: vec![],
+            addr: "/lalalai/cue/102/go".into(), args: vec![],
         })));
         assert_eq!(listener.status().unwrap(), OscListenerStatus::Listening { address });
 
         config.plain_text_enabled = false;
         listener.reconfigure(protocol.settings(&config));
         assert_eq!(statuses.recv_timeout(timeout).unwrap(), OscListenerStatus::Disabled);
-        sender.send_to(b"/inkue/go", address).unwrap();
+        sender.send_to(b"/lalalai/go", address).unwrap();
         assert!(packets.recv_timeout(poll).is_err());
     }
 
@@ -5793,16 +5793,16 @@ mod tests {
         use NetworkPauseAction::{Pause, Resume};
 
         for (address, cue_number, expected) in [
-            ("/inkue/cue/1.5/go", "1.5", Go),
-            ("/inkue/cue/Intro/start", "Intro", Start),
+            ("/lalalai/cue/1.5/go", "1.5", Go),
+            ("/lalalai/cue/Intro/start", "Intro", Start),
             ("/cue/102/start", "102", Start),
-            ("/inkue/cue/Intro/select", "Intro", Select),
+            ("/lalalai/cue/Intro/select", "Intro", Select),
             ("/playhead/1.5", "1.5", Select),
             ("/playbackPosition/Intro", "Intro", Select),
-            ("/inkue/cue/3/stop", "3", Stop),
+            ("/lalalai/cue/3/stop", "3", Stop),
             ("/cue/1.5/stop", "1.5", Stop),
-            ("/inkue/cue/3/pause", "3", SetPause(Pause)),
-            ("/inkue/cue/3/resume", "3", SetPause(Resume)),
+            ("/lalalai/cue/3/pause", "3", SetPause(Pause)),
+            ("/lalalai/cue/3/resume", "3", SetPause(Resume)),
             ("/cue/1.5/pause", "1.5", SetPause(Pause)),
             ("/cue/1.5/resume", "1.5", SetPause(Resume)),
             ("/cue/selected/pause", "selected", SetPause(Pause)),
@@ -5814,14 +5814,14 @@ mod tests {
                     if number == cue_number && action == expected), "{address}");
             }
         }
-        for invalid in ["/inkue/cue//start", "/cue/all/stop", "/playhead/next/extra", "/cue/*/start",
+        for invalid in ["/lalalai/cue//start", "/cue/all/stop", "/playhead/next/extra", "/cue/*/start",
             "/playhead/1.5/extra", "/select/1.5", "/workspace/show/playhead/1.5", "/cue/1.5/go",
             "/cue/all/resume", "/cue/*/resume 1", "/cue/3/resume/extra", "/cue/selected/go"]
         {
             assert!(!is_matched(invalid, &[]), "{invalid}");
         }
-        for invalid_with_args in ["/inkue/cue/11/start", "/inkue/cue/11/select", "/inkue/cue/11/stop", "/cue/11/stop", "/playhead/11",
-            "/inkue/cue/11/pause", "/inkue/cue/11/resume", "/cue/11/pause", "/cue/11/resume"] {
+        for invalid_with_args in ["/lalalai/cue/11/start", "/lalalai/cue/11/select", "/lalalai/cue/11/stop", "/cue/11/stop", "/playhead/11",
+            "/lalalai/cue/11/pause", "/lalalai/cue/11/resume", "/cue/11/pause", "/cue/11/resume"] {
             assert!(!is_matched(invalid_with_args, &[rosc::OscType::Int(1)]), "{invalid_with_args}");
         }
     }
@@ -5830,7 +5830,7 @@ mod tests {
     fn list_pause_controls_never_dispatch_a_frontend_command() {
         use NetworkPauseAction::{Pause, Resume, Toggle};
 
-        for (address, expected) in [("/inkue/pause", Pause), ("/inkue/resume", Resume), ("/inkue/pause_toggle", Toggle)] {
+        for (address, expected) in [("/lalalai/pause", Pause), ("/lalalai/resume", Resume), ("/lalalai/pause_toggle", Toggle)] {
             let parsed = parse_text_message(address.as_bytes()).unwrap();
             assert!(matches!(resolve_action(&parsed.addr, &parsed.args), OscAction::ListPause(action) if action == expected));
             // Legacy binary controllers may send a button value, previously ignored.
@@ -5845,7 +5845,7 @@ mod tests {
 
     #[test]
     fn parse_cue_seek_absolute() {
-        let payload = command_payload(parse_cue_address("/inkue/cue/3/seek", &[rosc::OscType::Float(12.5)]));
+        let payload = command_payload(parse_cue_address("/lalalai/cue/3/seek", &[rosc::OscType::Float(12.5)]));
         assert_eq!(payload["command"], "cue_seek");
         assert_eq!(payload["cue_number"], "3");
         assert_eq!(payload["seek_mode"], "absolute");
@@ -5854,20 +5854,20 @@ mod tests {
 
     #[test]
     fn parse_cue_seek_relative_and_percent() {
-        let rel = command_payload(parse_cue_address("/inkue/cue/1.5/seek/relative", &[rosc::OscType::Int(-10)]));
+        let rel = command_payload(parse_cue_address("/lalalai/cue/1.5/seek/relative", &[rosc::OscType::Int(-10)]));
         assert_eq!(rel["seek_mode"], "relative");
         assert_eq!(rel["value"], -10.0);
         assert_eq!(rel["cue_number"], "1.5");
 
-        let pct = command_payload(parse_cue_address("/inkue/cue/Intro/seek/percent", &[rosc::OscType::Double(0.5)]));
+        let pct = command_payload(parse_cue_address("/lalalai/cue/Intro/seek/percent", &[rosc::OscType::Double(0.5)]));
         assert_eq!(pct["seek_mode"], "percent");
         assert_eq!(pct["value"], 0.5);
     }
 
     #[test]
     fn parse_cue_seek_without_value_is_ignored() {
-        assert!(!is_matched("/inkue/cue/3/seek", &[rosc::OscType::String("x".into())]));
-        assert!(!is_matched("/inkue/cue/3/seek/backwards", &[rosc::OscType::Float(1.0)]));
+        assert!(!is_matched("/lalalai/cue/3/seek", &[rosc::OscType::String("x".into())]));
+        assert!(!is_matched("/lalalai/cue/3/seek/backwards", &[rosc::OscType::Float(1.0)]));
     }
 
     fn is_matched(addr: &str, args: &[rosc::OscType]) -> bool {
@@ -5877,18 +5877,18 @@ mod tests {
     #[test]
     fn resolve_action_matches_all_command_addresses() {
         for addr in [
-            "/inkue/go", "/inkue/stop", "/inkue/hardstop",
-            "/inkue/pause", "/inkue/resume", "/inkue/pause_toggle",
-            "/inkue/select/next", "/inkue/select/previous",
-            "/inkue/cues/request", "/inkue/playhead/request",
-            "/inkue/cue/11/go", "/inkue/cue/11/select", "/inkue/cue/11/stop",
+            "/lalalai/go", "/lalalai/stop", "/lalalai/hardstop",
+            "/lalalai/pause", "/lalalai/resume", "/lalalai/pause_toggle",
+            "/lalalai/select/next", "/lalalai/select/previous",
+            "/lalalai/cues/request", "/lalalai/playhead/request",
+            "/lalalai/cue/11/go", "/lalalai/cue/11/select", "/lalalai/cue/11/stop",
         ] {
             assert!(is_matched(addr, &[]), "{addr} should match");
         }
         for addr in [
-            "/inkue/cue/11/seek",
-            "/inkue/cue/11/seek/relative",
-            "/inkue/cue/11/seek/percent",
+            "/lalalai/cue/11/seek",
+            "/lalalai/cue/11/seek/relative",
+            "/lalalai/cue/11/seek/percent",
         ] {
             assert!(is_matched(addr, &[rosc::OscType::Float(1.0)]), "{addr} should match");
         }
@@ -5897,8 +5897,8 @@ mod tests {
     #[test]
     fn resolve_action_flags_unknown_addresses() {
         assert!(!is_matched("/jog_wheel", &[rosc::OscType::Float(1.0)]));
-        assert!(!is_matched("/inkue/cue/11/teleport", &[]));
-        assert!(!is_matched("/inkue/cue/11/seek", &[])); // seek without a value
-        assert!(!is_matched("/inkue/nope", &[]));
+        assert!(!is_matched("/lalalai/cue/11/teleport", &[]));
+        assert!(!is_matched("/lalalai/cue/11/seek", &[])); // seek without a value
+        assert!(!is_matched("/lalalai/nope", &[]));
     }
 }

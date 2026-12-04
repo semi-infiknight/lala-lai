@@ -45,8 +45,8 @@ describe("command wrappers forward the correct name + args", () => {
   });
 
   it("saves or opens a template against the exact desk identity", async () => {
-    const path = "/shows/starter.inkue-template";
-    const owner = { instance_id: "show", revision: 3, file_path: "/shows/current.inkue" };
+    const path = "/shows/starter.lalalai-template";
+    const owner = { instance_id: "show", revision: 3, file_path: "/shows/current.lalalai" };
     await cmd.saveWorkspaceTemplate(path, owner);
     await cmd.newWorkspaceFromTemplate(path, owner);
     expect(invokeMock.mock.calls.slice(-2)).toEqual([
@@ -57,7 +57,7 @@ describe("command wrappers forward the correct name + args", () => {
 
   it("starts by default or explicitly blank, and keeps the template choice separate", async () => {
     const owner = { instance_id: "show", revision: 2, file_path: null };
-    const path = "/shows/starter.inkue-template";
+    const path = "/shows/starter.lalalai-template";
     await cmd.newWorkspace(owner);
     await cmd.newWorkspace(owner, true);
     await cmd.getDefaultWorkspaceTemplate();
@@ -77,7 +77,7 @@ describe("command wrappers forward the correct name + args", () => {
       { name: "Pan", kind: "pan", width: "Bit16", channel_offset: 1, default: .5 },
     ] } as const;
     const definition = { ...profile, parameters: [...profile.parameters] };
-    const path = "/shows/pan.inkue-fixture";
+    const path = "/shows/pan.lalalai-fixture";
     const edit = { workspace_id: "show", label: "Head", universe: 3, base_address: 48, profile: definition };
     await cmd.loadFixturePatch("show");
     await cmd.readFixtureProfile(path);

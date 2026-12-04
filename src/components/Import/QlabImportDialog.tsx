@@ -35,7 +35,7 @@ export function QlabImportDialog({ report, onClose, onCheck }: {
         {attention.length > 0 ? (
           <ul>{attention.map((cue, i) => <li key={i}>
             <strong>{[cue.cue_number, cue.cue_name || cue.qlab_class].filter(Boolean).join(" · ")}</strong>
-            {" "}({cue.inkue_type}) — {cue.note}
+            {" "}({cue.lala_lai_type}) — {cue.note}
           </li>)}</ul>
         ) : <p>The importer flagged no cue conversions for review.</p>}
         {report.media_missing.length > 0 && <details open>
@@ -59,7 +59,7 @@ export function QlabImportDialog({ report, onClose, onCheck }: {
       <section>
         <h3>Before the first GO</h3>
         <p>Check routing, levels, fade shapes and follows against your QLab show. Use Check Workspace
-          to locate missing media. Save As creates an Inkue workspace. Collect and Save gathers its media.</p>
+          to locate missing media. Save As creates an Lala Lai workspace. Collect and Save gathers its media.</p>
       </section>
       <footer>
         <button className="primary" onClick={onCheck}>Check Workspace…</button>

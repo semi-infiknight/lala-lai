@@ -139,7 +139,9 @@ impl FixtureType {
     }
 }
 
-const PROFILE_FILE_KIND: &str = "inkue_fixture_profile";
+const PROFILE_FILE_KIND: &str = "lala_lai_fixture_profile";
+/// File kind written by Inkue-era releases; still readable.
+const LEGACY_PROFILE_FILE_KIND: &str = "inkue_fixture_profile";
 const PROFILE_FILE_VERSION: u32 = 1;
 
 #[derive(Deserialize, Serialize)]
@@ -195,8 +197,10 @@ pub(crate) fn encode_fixture_profile(profile: &FixtureType) -> Result<Vec<u8>, S
 pub(crate) fn decode_fixture_profile(bytes: &[u8]) -> Result<FixtureType, String> {
     let file: FixtureProfileDocument = serde_json::from_slice(bytes)
         .map_err(|error| format!("Could not read fixture profile: {error}"))?;
-    if file.kind != PROFILE_FILE_KIND || file.version != PROFILE_FILE_VERSION {
-        return Err("Choose a supported Inkue fixture profile file.".into());
+    if !matches!(file.kind.as_str(), PROFILE_FILE_KIND | LEGACY_PROFILE_FILE_KIND)
+        || file.version != PROFILE_FILE_VERSION
+    {
+        return Err("Choose a supported Lala Lai fixture profile file.".into());
     }
     let raw: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| format!("Could not check fixture profile fields: {error}"))?;

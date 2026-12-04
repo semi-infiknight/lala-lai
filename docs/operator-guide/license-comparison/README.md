@@ -1,4 +1,4 @@
-# Check a fully licensed QLab show against Inkue
+# Check a fully licensed QLab show against Lala Lai
 
 Start with the rows your show actually uses. The reference is QLab 5.6.5 with all three licenses. A native editing control is evidence that you can program a cue. Import fidelity, device behavior and show timing each need their own check. “Open” means the documented desk has no qualified equivalent for that workflow. [QLab 5 features by license](https://qlab.app/docs/v5/general/features/) · [Version 5.6.5 release notes](https://qlab.app/release-notes/5.6.5)
 
@@ -9,7 +9,7 @@ Start with the rows your show actually uses. The reference is QLab 5.6.5 with al
 | 128 destination channels | The native cue matrix indexes 128 outputs. Select the device, patch specific channels, and identify the last used output on the actual interface. |
 | 24 channels in a source file | Program discrete source rows in the matrix. Check the decoder with the production file format and verify each speaker independently. |
 | Waveform display | Inspect the clip in the editor and compare the first transient at the saved in point. |
-| Multiple slices in a sound or movie | Inkue has a slice editor. Rehearse each loop, count and Devamp boundary, especially after import. |
+| Multiple slices in a sound or movie | Lala Lai has a slice editor. Rehearse each loop, count and Devamp boundary, especially after import. |
 | Sample-aligned synchronization | Immediate Audio children in a Simultaneous Group share a mix block on one output device. Capture both stems against a common hardware clock on the venue rig. Other timing modes and cross-device synchronization remain open. |
 | Audio fades | Set a Fade target, duration and destination level. The rehearsal show exercises a two-second fade to silence. |
 | Fade the playback speed | Program an absolute Audio rate destination and a rising or falling curve. Voice pitch follows speed by default; opt in per cue with **Preserve pitch on rate changes** (Time tab) for a WSOLA time-stretch that keeps the pitch at any rate. Automated rate-fade import remains open (needs one real QLab 5 file to confirm the JSON key). [Audio rate exercise](../audio/README.md#slow-a-recorded-announcement-during-playback) |

@@ -270,7 +270,7 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
           </label>
           {patch.require_named_device && linux && !patch.device_id.startsWith("hw:") && (
             <span role="status" style={{ gridColumn: "2 / -1", color: "#f59e0b", fontSize: 11 }}>
-              Start Inkue with <code>INKUE_AUDIO_HOST=alsa</code> to choose a direct ALSA output.
+              Start Lala Lai with <code>LALA_LAI_AUDIO_HOST=alsa</code> to choose a direct ALSA output.
             </span>
           )}
           {patchError?.id === patch.id && (

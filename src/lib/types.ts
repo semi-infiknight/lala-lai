@@ -112,7 +112,7 @@ export interface ImportedCue {
   qlab_class: string;
   cue_number: string | null;
   cue_name: string;
-  inkue_type: string;
+  lala_lai_type: string;
   /** Set when the cue could not be represented faithfully. */
   note: string | null;
 }
@@ -1028,7 +1028,7 @@ export interface OscReceiveConfig {
   feedback_enabled: boolean;
   feedback_host: string;
   feedback_port: number;
-  /** Send rate (Hz) for /inkue/cue/{i}/progress|elapsed|remaining|duration.
+  /** Send rate (Hz) for /lalalai/cue/{i}/progress|elapsed|remaining|duration.
    *  0 disables progress feedback. */
   feedback_progress_hz: number;
 }
@@ -1242,7 +1242,7 @@ export interface TcMachineConfig {
 
 export type AudioBackend = "wasapi_shared" | "wasapi_exclusive" | "asio";
 
-/** Hardware-specific settings — stored in %APPDATA%\Inkue\audio.json, not in the workspace. */
+/** Hardware-specific settings — stored in %APPDATA%\Lala Lai\audio.json, not in the workspace. */
 export interface MachineAudioConfig {
   backend: AudioBackend;
   device_id: string | null;
@@ -1271,7 +1271,7 @@ export const DEFAULT_MACHINE_AUDIO_CONFIG: MachineAudioConfig = {
   asio_out_pair: 0,
 };
 
-/** Show-specific audio defaults — travel with the .inkue workspace file. */
+/** Show-specific audio defaults — travel with the .lalalai workspace file. */
 export interface AudioPreferences {
   default_volume_db: number;
   default_fade_out_ms: number;

@@ -236,7 +236,7 @@ impl DeviceManager {
     /// Return the default output device info, if one exists.
     pub fn default_device(&self) -> Option<&DeviceInfo> {
         // Both Linux hosts name the default `default` (ALSA's PCM, PipeWire's
-        // synthetic default via `inkue_device_id`): no need to connect to
+        // synthetic default via `lala_lai_device_id`): no need to connect to
         // PipeWire on the GO path just to learn that.
         #[cfg(target_os = "linux")]
         let default_id = "default".to_string();
@@ -244,7 +244,7 @@ impl DeviceManager {
         let default_id = {
             let (host, kind) = audio_host::system_host();
             host.default_output_device()
-                .and_then(|d| d.id().ok().map(|i| audio_host::inkue_device_id(kind, i.id())))?
+                .and_then(|d| d.id().ok().map(|i| audio_host::lala_lai_device_id(kind, i.id())))?
         };
         self.cached_devices.iter().find(|d| d.id == default_id)
     }
@@ -268,7 +268,7 @@ fn device_info(device: &cpal::Device, kind: HostKind, input: bool) -> DeviceInfo
     let id = device
         .id()
         .ok()
-        .map(|i| audio_host::inkue_device_id(kind, i.id()))
+        .map(|i| audio_host::lala_lai_device_id(kind, i.id()))
         .unwrap_or_else(|| device.to_string());
     // cpal names its synthetic PipeWire defaults "output_default" etc.
     let name = if kind == HostKind::PipeWire && id == "default" {
@@ -288,7 +288,7 @@ fn device_info(device: &cpal::Device, kind: HostKind, input: bool) -> DeviceInfo
     }
 }
 
-/// Enumerate the system host's devices of one direction, with Inkue ids
+/// Enumerate the system host's devices of one direction, with Lala Lai ids
 /// (`pw:<node>` on the native PipeWire host — see [`audio_host`]).
 ///
 /// **Slow on Windows** — see [`enumerate_output_devices`].
@@ -341,7 +341,7 @@ where
 {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
-        .name("inkue-device-enum".to_string())
+        .name("lala-lai-device-enum".to_string())
         .spawn(move || {
             let _ = tx.send(job());
         })

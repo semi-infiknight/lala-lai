@@ -54,7 +54,7 @@ pub(crate) struct Previous {
 }
 
 pub(crate) fn live_store() -> Store {
-    Store { root: crate::machine_config::config_base_dir().join("Inkue").join("saved-revisions") }
+    Store { root: crate::machine_config::config_base_dir().join("LalaLai").join("saved-revisions") }
 }
 
 /// Resolve directory aliases but retain the file name. Save replaces the named
@@ -142,7 +142,7 @@ pub(crate) fn start_timed_revisions(
     workspace: Arc<Mutex<Workspace>>,
     recovery: Arc<Mutex<Option<Arc<RecoveryRevision>>>>,
 ) {
-    std::thread::Builder::new().name("inkue-timed-revisions".into()).spawn(move || {
+    std::thread::Builder::new().name("lala-lai-timed-revisions".into()).spawn(move || {
         let mut timer = RevisionTimer::default();
         loop {
             std::thread::sleep(Duration::from_secs(3));
@@ -310,8 +310,10 @@ impl Store {
 
     pub(crate) fn restore(&self, source: &Path, id: Uuid, destination: &Path, active: Option<&Path>) -> Result<()> {
         let target = absolute_target(destination)?;
-        ensure!(target.extension().and_then(|s| s.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("inkue")),
-            "Choose a new file ending in .inkue");
+        ensure!(target.extension().and_then(|s| s.to_str()).is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("lalalai") || ext.eq_ignore_ascii_case("inkue")
+        }),
+            "Choose a new file ending in .lalalai");
         if target == source || active.and_then(|p| absolute_target(p).ok()).as_ref() == Some(&target) {
             bail!("Choose a separate copy, outside the original or open workspace path");
         }
@@ -359,7 +361,7 @@ mod tests {
         let root = fs::canonicalize(tmp.path()).unwrap();
         fs::create_dir(root.join("show")).unwrap();
         let store = Store { root: root.join("history") };
-        (tmp, store, root.join("show/Tour.inkue"))
+        (tmp, store, root.join("show/Tour.lalalai"))
     }
 
     #[test]
@@ -456,10 +458,10 @@ mod tests {
         fs::remove_file(&source).unwrap();
         let list = store.list(&source).unwrap();
         assert_eq!(list.len(), 2);
-        let same_dir = source.with_file_name("Old take.inkue");
+        let same_dir = source.with_file_name("Old take.lalalai");
         store.restore(&source, list[1].id, &same_dir, None).unwrap();
         assert_eq!(fs::read_to_string(&same_dir).unwrap(), before);
-        let other = tmp.path().join("Relocated.inkue");
+        let other = tmp.path().join("Relocated.lalalai");
         store.restore(&source, list[1].id, &other, None).unwrap();
         let restored: Value = serde_json::from_slice(&fs::read(&other).unwrap()).unwrap();
         let child = &restored["cue_lists"][0]["cues"][0]["children"][0];
@@ -467,7 +469,7 @@ mod tests {
         assert_eq!(child["opaque_vendor_field"], 17);
         assert_eq!(restored["workspace"]["take"], 0);
         assert!(store.restore(&source, list[1].id, &source, None).is_err());
-        let active = tmp.path().join("Open.inkue");
+        let active = tmp.path().join("Open.lalalai");
         assert!(store.restore(&source, list[1].id, &active, Some(&active)).is_err());
         assert!(!active.exists());
         fs::write(&other, b"unrelated existing file").unwrap();
@@ -495,7 +497,7 @@ mod tests {
         fs::write(&path, b"broken archive").unwrap();
         assert!(store.record(&source, None, document(2)).is_err());
         assert_eq!(fs::read(path).unwrap(), b"broken archive");
-        let other = source.with_file_name("Evening.inkue");
+        let other = source.with_file_name("Evening.lalalai");
         store.record(&other, None, document(3)).unwrap();
         assert_eq!(store.list(&other).unwrap().len(), 1);
     }

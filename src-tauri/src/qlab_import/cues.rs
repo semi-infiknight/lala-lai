@@ -1,4 +1,4 @@
-//! QLab cue → Inkue cue JSON.
+//! QLab cue → Lala Lai cue JSON.
 //!
 //! A port of the reference implementation in `qlab2inkue/qlab_to_inkue.py`,
 //! which is where a new QLab property should be decoded and proven first (it
@@ -7,7 +7,7 @@
 //!
 //! Two rules the whole module follows:
 //!
-//! - **Nothing is ever dropped silently.** A cue with no Inkue counterpart
+//! - **Nothing is ever dropped silently.** A cue with no Lala Lai counterpart
 //!   becomes a clearly-named Memo carrying whatever it can, so the operator
 //!   sees what needs rebuilding and where.
 //! - **Nothing is pretended.** A QLab Script cue holds AppleScript, which has
@@ -20,7 +20,7 @@ use crate::cue::types::CueColor;
 
 use super::patches::Patches;
 
-/// QLab `continueMode` → Inkue.
+/// QLab `continueMode` → Lala Lai.
 fn continue_mode(cue: &Value) -> &'static str {
     match cue.get("continueMode").and_then(Value::as_i64).unwrap_or(0) {
         1 => "auto_continue",
@@ -47,7 +47,7 @@ fn ms_or_zero(cue: &Value, key: &str) -> u64 {
     ms(cue, key).unwrap_or(0)
 }
 
-/// Reuse QLab's `uniqueID` as the Inkue cue id — it is already a UUID, which
+/// Reuse QLab's `uniqueID` as the Lala Lai cue id — it is already a UUID, which
 /// is what makes every cue target resolve without a lookup table.
 fn cue_id(cue: &Value) -> String {
     cue.get("uniqueID")
@@ -57,7 +57,7 @@ fn cue_id(cue: &Value) -> String {
         .to_string()
 }
 
-/// `cueTargetUniqueID` as Inkue's target list.
+/// `cueTargetUniqueID` as Lala Lai's target list.
 fn target_ids(cue: &Value) -> Vec<String> {
     match cue.get("cueTargetUniqueID").and_then(Value::as_str) {
         Some(id) if !id.is_empty() => vec![uuid::Uuid::parse_str(id)
@@ -91,7 +91,7 @@ pub(super) fn common(cue: &Value, cue_type: &str) -> Map<String, Value> {
     out.insert("pre_wait_ms".into(), json!(ms_or_zero(cue, "preWait")));
     out.insert("post_wait_ms".into(), json!(ms_or_zero(cue, "postWait")));
     out.insert("continue_mode".into(), json!(continue_mode(cue)));
-    // QLab arms a cue; Inkue disables it.
+    // QLab arms a cue; Lala Lai disables it.
     let armed = cue.get("armed").and_then(Value::as_bool).unwrap_or(true);
     out.insert("is_disabled".into(), json!(!armed));
     out
@@ -169,7 +169,7 @@ fn crosspoint(matrix: &Value, row: i64, column: i64) -> Option<&Value> {
     }
 }
 
-/// Master level in dB. QLab silence (0.0 linear) maps to Inkue's -60 floor; a
+/// Master level in dB. QLab silence (0.0 linear) maps to Lala Lai's -60 floor; a
 /// missing matrix means unity. This is the level a following Fade ramps *from*,
 /// so a wrong value here silently breaks fade-ins.
 pub fn master_db(cue: &Value) -> f64 {
@@ -307,7 +307,7 @@ pub fn wait(cue: &Value) -> Value {
     Value::Object(out)
 }
 
-/// Start / Pause / Load / Reset / Goto / Arm / Disarm — one Inkue type each.
+/// Start / Pause / Load / Reset / Goto / Arm / Disarm — one Lala Lai type each.
 pub fn control(cue: &Value, cue_type: &str) -> Value {
     let mut out = common(cue, cue_type);
     out.insert("target_cue_ids".into(), json!(target_ids(cue)));
@@ -319,7 +319,7 @@ pub fn stop(cue: &Value) -> Value {
     let mut out = common(cue, "stop");
     out.insert("target_cue_ids".into(), json!(target_ids(cue)));
     out.insert("target_cue_numbers".into(), json!(Vec::<String>::new()));
-    // QLab's Stop uses the target's own fade time; Inkue's soft stop matches.
+    // QLab's Stop uses the target's own fade time; Lala Lai's soft stop matches.
     out.insert("hard_stop_mode".into(), json!(false));
     Value::Object(out)
 }
@@ -591,7 +591,7 @@ pub fn mic(cue: &Value) -> Value {
     if !(1..=2).contains(&count) || channels.len() != supported_count as usize || has_later_input_routes {
         out.insert("is_disabled".into(), json!(true));
         add_note(&mut out, &format!(
-            "[Review the source Mic routing before arming. The archive specifies {count} inputs at offset {offset}. Inkue captures one or two input channels per Mic cue.]"
+            "[Review the source Mic routing before arming. The archive specifies {count} inputs at offset {offset}. Lala Lai captures one or two input channels per Mic cue.]"
         ));
     }
     out.insert("pan".into(), json!(0.0));
@@ -640,7 +640,7 @@ fn fade_target_db(cue: &Value) -> Option<f64> {
         .map(|e| linear_to_db(e.get("endValue").and_then(Value::as_f64).unwrap_or(1.0)))
 }
 
-/// Inkue pan (-1 left … +1 right) from a linear left/right output pair.
+/// Lala Lai pan (-1 left … +1 right) from a linear left/right output pair.
 fn pan_from_lr(left: f64, right: f64) -> f64 {
     let total = left + right;
     if total <= 0.0 { 0.0 } else { ((right - left) / total).clamp(-1.0, 1.0) }
@@ -675,7 +675,7 @@ fn fade_target_pan(cue: &Value) -> Option<f64> {
 /// Starting pan of a QLab pan fade.
 ///
 /// QLab applies these at the fade's onset, which is how a cue "begins in the
-/// left speaker" even though its own matrix is centred. Inkue's fade reads the
+/// left speaker" even though its own matrix is centred. Lala Lai's fade reads the
 /// voice's *current* pan at GO, so this is lifted onto the target cue's initial
 /// pan by [`collect_pan_starts`].
 fn fade_start_pan(cue: &Value) -> Option<f64> {
@@ -769,7 +769,7 @@ pub fn start_pan(cue: &Value, pan_starts: &std::collections::HashMap<String, f64
 /// `F53Timecode` counts ticks of 1/48,000,000 s of **real** time.
 const F53_TICKS_PER_SECOND: f64 = 48_000_000.0;
 
-/// `F53Timecode` → Inkue `TcPosition` JSON.
+/// `F53Timecode` → Lala Lai `TcPosition` JSON.
 ///
 /// At "video speed" (the 1000/1001 pull-down) the timecode clock runs slower
 /// than real time, so real seconds must be divided by 1.001 to get the label:
@@ -834,7 +834,7 @@ pub fn timecode(cue: &Value, patches: &Patches) -> Value {
     Value::Object(out)
 }
 
-/// A QLab type with no Inkue counterpart, kept as an explicitly named Memo.
+/// A QLab type with no Lala Lai counterpart, kept as an explicitly named Memo.
 pub fn unconvertible(cue: &Value, label: &str, detail: &str) -> Value {
     let text = if detail.is_empty() {
         format!("[{label}]")

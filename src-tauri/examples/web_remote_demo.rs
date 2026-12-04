@@ -9,7 +9,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use inkue_lib::engine::web_remote::{RemoteBackend, WebRemoteConfig, WebRemoteServer};
+use lala_lai_lib::engine::web_remote::{RemoteBackend, WebRemoteConfig, WebRemoteServer};
 use serde_json::{json, Value};
 
 struct DemoBackend {

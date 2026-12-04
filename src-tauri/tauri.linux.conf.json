@@ -1,11 +1,11 @@
 {
   "bundle": {
     "fileAssociations": [
-      { "ext": ["inkue"], "name": "Inkue workspace", "mimeType": "application/x-inkue-workspace" }
+      { "ext": ["lalalai"], "name": "Lala Lai workspace", "mimeType": "application/x-lala-lai-show" }
     ],
     "linux": {
       "deb": {
-        "files": { "/usr/share/mime/packages/inkue-workspace.xml": "resources/linux/inkue-workspace.xml" }
+        "files": { "/usr/share/mime/packages/lala-lai-workspace.xml": "resources/linux/lala-lai-workspace.xml" }
       }
     }
   }

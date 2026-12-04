@@ -27,8 +27,8 @@ import { FixtureProfile } from "./FixtureProfile";
 import { Select } from "../common/Select";
 import { DragNumber } from "../common/DragNumber";
 
-const PROFILE_EXTENSION = "inkue-fixture";
-const profileFilter = { name: "Inkue Fixture Profile", extensions: [PROFILE_EXTENSION] };
+const PROFILE_EXTENSION = "lalalai-fixture";
+const profileFilter = { name: "Lala Lai Fixture Profile", extensions: [PROFILE_EXTENSION] };
 
 export function FixturePatch({ workspaceId }: { workspaceId: string }) {
   const [fixtures, setFixtures] = useState<PatchedFixture[]>([]);

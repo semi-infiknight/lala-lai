@@ -1,6 +1,6 @@
 # Export a media usage report
 
-Open **Preferences → General → Media usage reports** and enable **Record media usage on this desk** before the performance. This opt-in applies immediately to the machine and survives restarting Inkue. The journal spans workspaces and performances. It records the show name, saved workspace path, cue ID, number, name, media type, file path, UTC time and a unique playback ID. An unsaved workspace has an empty workspace path.
+Open **Preferences → General → Media usage reports** and enable **Record media usage on this desk** before the performance. This opt-in applies immediately to the machine and survives restarting Lala Lai. The journal spans workspaces and performances. It records the show name, saved workspace path, cue ID, number, name, media type, file path, UTC time and a unique playback ID. An unsaved workspace has an empty workspace path.
 
 ## Rehearse a report
 
@@ -24,4 +24,4 @@ File identity and cue metadata are captured at the start, so an edit midway thro
 
 CSV text that begins with a spreadsheet formula character has a protective apostrophe prefix. The original cue number, name and media path in the workspace stay intact.
 
-Reports are local. The active journal is stored under `Inkue/reports/media-usage.csv` in the user's configuration directory. Turning recording off closes active observations and retains the file. If Preferences reports a write failure, resolve the storage issue and enable recording again before the next performance.
+Reports are local. The active journal is stored under `LalaLai/reports/media-usage.csv` in the user's configuration directory. Turning recording off closes active observations and retains the file. If Preferences reports a write failure, resolve the storage issue and enable recording again before the next performance.

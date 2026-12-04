@@ -55,7 +55,7 @@ fn open_bound_list(
         let ws = state.workspace.lock().map_err(|e| e.to_string())?;
         let target = CueListWindowTarget::bind(&ws, list_id, kind).map_err(|e| e.to_string())?;
         let list = target.list(&ws).map_err(|e| e.to_string())?;
-        (target.label(), format!("Inkue · {}", list.name))
+        (target.label(), format!("Lala Lai · {}", list.name))
     };
     // Build on an asynchronous command thread. No workspace lock is held while
     // the native window manager creates or focuses a window.

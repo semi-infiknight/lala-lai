@@ -51,7 +51,7 @@ Each GO takes a new starting position from the live target. That position stays 
 3. GO the Fade and pause it halfway through. The picture holds its current size. Resume and measure the final width. For a linear curve the width is about 50% of the fitted frame at two seconds and 70% at the end.
 4. GO a second Fade to 40% to rehearse the move from the live 70% size. Correct the target’s Geometry during the move to take manual control. Stop the picture and give it a fresh GO to check that it returns to the saved 30%.
 
-Use the same control with a Video, Image or Camera target. Scale follows the rising curve when growing and the falling curve when shrinking. To combine resizing and movement, enable both on the same Fade. Position offsets are fractions of the current picture size, so increasing scale increases the physical offset of a picture away from centre. For a migration, build the Fade in Inkue and compare its projected size and timing with the reference desk. Inkue uses one uniform scale from 5% to 800% of the fitted frame. QLab provides separate X and Y scaling and uses source pixels in its custom geometry. [QLab video geometry fades](https://qlab.app/docs/v5/video/fading-video/)
+Use the same control with a Video, Image or Camera target. Scale follows the rising curve when growing and the falling curve when shrinking. To combine resizing and movement, enable both on the same Fade. Position offsets are fractions of the current picture size, so increasing scale increases the physical offset of a picture away from centre. For a migration, build the Fade in Lala Lai and compare its projected size and timing with the reference desk. Lala Lai uses one uniform scale from 5% to 800% of the fitted frame. QLab provides separate X and Y scaling and uses source pixels in its custom geometry. [QLab video geometry fades](https://qlab.app/docs/v5/video/fading-video/)
 
 ## Repeat a move from the current picture
 
@@ -60,7 +60,7 @@ Use the same control with a Video, Image or Camera target. Scale follows the ris
 3. Run the Fade twice on the same picture. After the first run, its X setting has moved to `−0.25` and it is 40% of fitted size. After the second run, it is centred and 20% of fitted size. Stop the Image and give it a fresh GO to see the saved position and size.
 4. Save and reopen the workspace. Confirm **Relative**, then repeat with Pre-Wait. The Fade takes its starting position and scale when Pre-Wait ends. A Geometry edit during the Fade takes over from it.
 
-Relative X and Y offsets add to the live values. The scale multiplier multiplies the live scale. Endpoints stay within ±1 of picture width or height and 5–800% scale. Rotation, saturation and brightness still have their own absolute destinations. Choose **Absolute** to use position waypoints. Switching the value basis keeps the numbers displayed, so check their purpose before running the Fade. Rebuild relative moves from QLab in the corresponding Inkue units and compare them on the intended stage. [QLab relative video fades](https://qlab.app/docs/v5/video/fading-video/#relative-fades)
+Relative X and Y offsets add to the live values. The scale multiplier multiplies the live scale. Endpoints stay within ±1 of picture width or height and 5–800% scale. Rotation, saturation and brightness still have their own absolute destinations. Choose **Absolute** to use position waypoints. Switching the value basis keeps the numbers displayed, so check their purpose before running the Fade. Rebuild relative moves from QLab in the corresponding Lala Lai units and compare them on the intended stage. [QLab relative video fades](https://qlab.app/docs/v5/video/fading-video/#relative-fades)
 
 ## Preview a picture's saturation
 
@@ -88,7 +88,7 @@ Revert applies once to the latest completed Fade on the same armed Video, Image 
 
 For an irregular surface, create a still PNG matching the output aspect ratio. For example, paint a white arch on black, with a short grey ramp along the top. Under **Image mask**, choose **Load PNG…**. Check the white test pattern: the area outside the arch should be black, the body bright, and the ramp dimmer. The mask stretches to the picture and moves with its corner pins. Trim and feather multiply with it. Transparent pixels block light. **Remove image mask** keeps the edge settings.
 
-Save and reopen the show after moving the source PNG. Each output’s normalized grayscale mask travels inside the show, including its collected and recovery copies. For a migrated QLab file, load the stage mask PNG for each corresponding Inkue output. Import accepts still PNG files up to 4096 pixels per side and 32 MiB. [QLab stage masks and regions](https://qlab.app/docs/v5/video/video-output/)
+Save and reopen the show after moving the source PNG. Each output’s normalized grayscale mask travels inside the show, including its collected and recovery copies. For a migrated QLab file, load the stage mask PNG for each corresponding Lala Lai output. Import accepts still PNG files up to 4096 pixels per side and 32 MiB. [QLab stage masks and regions](https://qlab.app/docs/v5/video/video-output/)
 
 ## Rearrange two pictures on one projector
 
@@ -100,7 +100,7 @@ Save and reopen the show after moving the source PNG. Each output’s normalized
 
 Use up to eight rectangular regions per output. Repeating a source rectangle in two places samples the same frame twice and keeps a single video and audio playback path. Later regions cover earlier ones in an overlap. The whole projector’s corner pins, trim, feather and PNG mask apply to the arranged picture, including its black gaps. Test patterns, text and the on-output timer are part of the picture being arranged.
 
-For a QLab single-route stage, write down each region’s source and destination rectangle before moving the show. The dimensions in Inkue are percentages, with zero at the top-left of each raster. To convert a QLab region whose lower-left is measured from the center of a stage, add half the stage width to the lower-left X for **Left**. Subtract the lower-left Y and the region height from half the stage height for **Top**. Divide each result and size by the relevant stage dimension and multiply by 100. Enter destination coordinates against their own raster. Compare the saved layout and one real cue from the original desk. [QLab video regions](https://qlab.app/docs/v5/video/video-output/#understanding-regions) · [QLab regional stages workshop](https://qlab.app/cookbook/regional-stages/)
+For a QLab single-route stage, write down each region’s source and destination rectangle before moving the show. The dimensions in Lala Lai are percentages, with zero at the top-left of each raster. To convert a QLab region whose lower-left is measured from the center of a stage, add half the stage width to the lower-left X for **Left**. Subtract the lower-left Y and the region height from half the stage height for **Top**. Divide each result and size by the relevant stage dimension and multiply by 100. Enter destination coordinates against their own raster. Compare the saved layout and one real cue from the original desk. [QLab video regions](https://qlab.app/docs/v5/video/video-output/#understanding-regions) · [QLab regional stages workshop](https://qlab.app/cookbook/regional-stages/)
 
 ## Align a still across two projectors
 
@@ -137,7 +137,7 @@ On a spare output, run a PNG with a transparent cutout or margin as an **Image**
 3. Fade the foreground to 50% brightness. After the Fade completes, change only **Saturation**. The foreground should keep the Fade’s partial opacity. Try **Multiply** with visible background detail to check both layers together.
 4. Save and reopen the show, then start the two cues again. Check the foreground’s saved saturation and starting opacity in **Layer**. Repeat on a Video or a live Camera cue if that is what the show uses.
 
-Inkue applies saturation to the selected Video, Image, or Camera cue before blending it into the stack. The cue’s picture transparency and audio follow their own settings. For a QLab migration, compare the result on the original display and mark any effect ordering, automated changes, or plug-ins that need to be rebuilt and checked separately. [QLab Video FX](https://qlab.app/docs/v5/video/video-cues/) · [QLab Fading Video](https://qlab.app/docs/v5/video/fading-video/)
+Lala Lai applies saturation to the selected Video, Image, or Camera cue before blending it into the stack. The cue’s picture transparency and audio follow their own settings. For a QLab migration, compare the result on the original display and mark any effect ordering, automated changes, or plug-ins that need to be rebuilt and checked separately. [QLab Video FX](https://qlab.app/docs/v5/video/video-cues/) · [QLab Fading Video](https://qlab.app/docs/v5/video/fading-video/)
 
 ### Adjust brightness, contrast and hue on one layer
 
@@ -145,14 +145,14 @@ Inkue applies saturation to the selected Video, Image, or Camera cue before blen
 2. Set **Hue angle** to 120° on a red test picture to see it turn green. Change **Saturation** to adjust how much color comes through. Compare the underlying cue and any visible transparent edges while you make these adjustments.
 3. Save and reopen to recall the corrected picture. In rehearsal, choose **Reset color controls** to restore brightness 0, contrast 1×, hue 0° and saturation 100%.
 
-When moving a show from QLab, copy the Color Controls settings into the corresponding Inkue controls. Rehearse the look on the target display. Inkue rotates the source in HSV and applies the controls before the blend mode. Set the Fade destinations separately in the Fade inspector. [QLab Color Controls parameter ranges](https://qlab.app/docs/v5/scripting/parameter-reference/#video-effects)
+When moving a show from QLab, copy the Color Controls settings into the corresponding Lala Lai controls. Rehearse the look on the target display. Lala Lai rotates the source in HSV and applies the controls before the blend mode. Set the Fade destinations separately in the Fade inspector. [QLab Color Controls parameter ranges](https://qlab.app/docs/v5/scripting/parameter-reference/#video-effects)
 
 ### Transfer QLab Color Controls values
 
 1. Ask QLab for the original cue's settings with `/cue/21/videoEffect/ColorControls/parameters` using the cue's actual number. Use your OSC controller's reply display to copy the JSON argument. You can also copy the four-parameter JSON object on its own.
-2. Select the migrated cue in Inkue. Open **Layer → Color Controls → Paste QLab Color Controls**, paste the JSON and choose **Apply settings**. Check the four sliders and rehearse the cue on the stage. Transfer Fade destinations separately.
+2. Select the migrated cue in Lala Lai. Open **Layer → Color Controls → Paste QLab Color Controls**, paste the JSON and choose **Apply settings**. Check the four sliders and rehearse the cue on the stage. Transfer Fade destinations separately.
 
-Transfer a Color Controls effect that you want applied to the cue. Inkue's controls apply together at one point in the source layer. Compare any show that used multiple or differently ordered effects. [QLab OSC effect parameters](https://qlab.app/docs/v5/scripting/osc-dictionary-v5/)
+Transfer a Color Controls effect that you want applied to the cue. Lala Lai's controls apply together at one point in the source layer. Compare any show that used multiple or differently ordered effects. [QLab OSC effect parameters](https://qlab.app/docs/v5/scripting/osc-dictionary-v5/)
 
 ### Animate the picture's color controls
 
@@ -205,7 +205,7 @@ For a full revolution, choose **Specified turn** in the Fade’s **Rotation moti
 3. During a repeat, select the Fade and press **P** to pause just that cue. The movie keeps playing at the speed the Fade reached. Press **]** with the Fade selected to resume, or open the Video cue’s **Time** tab and choose **Reset live speed to 1×** to take over speed.
 4. Stop the Video and GO it again. It starts at 1× and ends when playback reaches the actual end of the file. Save and reopen to confirm the opt-in and the Fade destination.
 
-The speed change applies to one active picture. Inkue confirms that the loaded movie has a video track and no soundtrack before it accepts a speed Fade. A Matroska file must play as a single linear movie. Save a flattened rehearsal copy if the original uses ordered chapters or linked segments. The time display follows progress through the file. Rebuild the effect in Inkue when transferring a show. Movies with synchronized audio need a separate rehearsal workflow. [QLab video fades](https://qlab.app/docs/v5/video/fading-video/)
+The speed change applies to one active picture. Lala Lai confirms that the loaded movie has a video track and no soundtrack before it accepts a speed Fade. A Matroska file must play as a single linear movie. Save a flattened rehearsal copy if the original uses ordered chapters or linked segments. The time display follows progress through the file. Rebuild the effect in Lala Lai when transferring a show. Movies with synchronized audio need a separate rehearsal workflow. [QLab video fades](https://qlab.app/docs/v5/video/fading-video/)
 
 ## Check the stage picture from the desk
 
@@ -232,22 +232,22 @@ Each request reads a reduced copy of the final rendered picture, including the o
 
 ## Bringing over a QLab show
 
-Inkue reads the QLab viewport or surface route, the cue’s opacity and explicit layer, and the Video cue’s hold-last-frame flag. An absolute QLab opacity fade becomes a brightness target. Check its curve against the reference show. A cue that combines opacity with a moving geometry fade still needs a manual review.
+Lala Lai reads the QLab viewport or surface route, the cue’s opacity and explicit layer, and the Video cue’s hold-last-frame flag. An absolute QLab opacity fade becomes a brightness target. Check its curve against the reference show. A cue that combines opacity with a moving geometry fade still needs a manual review.
 
 A Video cue can carry a separate QLab audio mixer. When the show uses sound from the clip, compare its starting level and channel assignments with the reference desk. Check any mute or solo selections flagged in the import report with the output monitors before enabling the house feed.
 
-Inkue preserves finite play counts and **Infinite loop** on imported Audio and Video cues. For a looping scene, start the imported clip on a rehearsal output, watch or listen through its first repeat, then Stop it and check the end of the scene. If the import report flags a slice program, compare its markers and loop counts before arming that cue. [QLab play count and infinite loops](https://qlab.app/docs/v5/audio/audio-cues/#play-count-and-infinite-loops)
+Lala Lai preserves finite play counts and **Infinite loop** on imported Audio and Video cues. For a looping scene, start the imported clip on a rehearsal output, watch or listen through its first repeat, then Stop it and check the end of the scene. If the import report flags a slice program, compare its markers and loop counts before arming that cue. [QLab play count and infinite loops](https://qlab.app/docs/v5/audio/audio-cues/#play-count-and-infinite-loops)
 
-QLab’s Custom mode sizes a picture against its natural pixels. Inkue’s inspector sizes it against the fitted output frame. Import notes record source position and scale for that comparison. They also identify pixel crops, unsupported blend modes and projector regions that need alignment. Film the reference cue on the original desk when a pixel match matters. Consult the [QLab Video Cue inspector](https://qlab.app/docs/v5/video/video-cues/) and [QLab video output guide](https://qlab.app/docs/v5/video/video-output/).
+QLab’s Custom mode sizes a picture against its natural pixels. Lala Lai’s inspector sizes it against the fitted output frame. Import notes record source position and scale for that comparison. They also identify pixel crops, unsupported blend modes and projector regions that need alignment. Film the reference cue on the original desk when a pixel match matters. Consult the [QLab Video Cue inspector](https://qlab.app/docs/v5/video/video-cues/) and [QLab video output guide](https://qlab.app/docs/v5/video/video-output/).
 
 Native NDI and Syphon patching, QLab video-effect chains and animated three-dimensional transforms have no verified drop-in replacement here. A show using them needs a separate design and playback test before the operator can sign off on the move.
 
 ### Compare an imported picture at the stage edges
 
 1. In a QLab practice workspace, use a wide test image on a square stage. Put a circle in the centre and a marker near each side. Give three independent Video cues the same file. In QLab 5, set **Fill Stage** to **Fit**, **Fill** and **Stretch** respectively. For a QLab 4 show, use **Full Surface** with **Preserve Aspect Ratio** checked and unchecked.
-2. In Inkue, choose **File → Import QLab Workspace**, assign the intended test display, and relink the file if needed. The **Geometry** inspector shows the imported style. QLab 4 with the checkbox on becomes **Fit**. With it off, the cue becomes **Stretch**.
+2. In Lala Lai, choose **File → Import QLab Workspace**, assign the intended test display, and relink the file if needed. The **Geometry** inspector shows the imported style. QLab 4 with the checkbox on becomes **Fit**. With it off, the cue becomes **Stretch**.
 3. GO each cue separately. With **Fit**, both markers and a round circle are visible, with unused space above and below. With **Fill**, the sides crop and the circle stays round. With **Stretch**, both markers stay visible and the circle becomes taller. Stop each cue before starting the next.
-4. Save and reopen the Inkue show and compare one screenshot for each style on the intended output. If a report flags an unknown sizing setting, check the original cue before relying on the imported fit.
+4. Save and reopen the Lala Lai show and compare one screenshot for each style on the intended output. If a report flags an unknown sizing setting, check the original cue before relying on the imported fit.
 
 [QLab 5 Fill Stage styles](https://qlab.app/docs/v5/video/video-cues/#the-geometry-tab) · [QLab 4 Full Surface](https://qlab.app/docs/v4/video/video-cues/#display--geometry)
 
@@ -262,6 +262,6 @@ If the video layers are all occupied, the live pictures continue and Show Health
 1. Choose a local MP4 or MOV with a recognisable ending — a soundtrack is fine; it is released with the picture. Add it to a Video cue on a rehearsal output and turn on **Loop** in **Time** and choose **Loop infinitely**. Keep continuation manual and leave the trim, slices, visual end fade and **Hold last frame** clear.
 2. Add a top-level Devamp cue. Choose **Whole cue** in **Release scope** and select the Video under **Targets**. Leave the Devamp’s Pre-Wait at zero and its Continue mode at **Do Not Continue**.
 3. Start the Video and watch it repeat. GO the Devamp during the middle of the next pass. Watch the picture play to its natural end and clear its own layer while any other picture stays in place. A request right at the loop boundary can reach the decoder after the next pass has begun.
-4. Start the same Video again and watch it repeat. Each GO uses the saved Loop setting. Try the Devamp when the target is stopped, paused or disarmed — Inkue refuses those requests and keeps the target in its current state. With an MP4 that contains a soundtrack, watch the sound finish the same pass as the picture instead of looping on.
+4. Start the same Video again and watch it repeat. Each GO uses the saved Loop setting. Try the Devamp when the target is stopped, paused or disarmed — Lala Lai refuses those requests and keeps the target in its current state. With an MP4 that contains a soundtrack, watch the sound finish the same pass as the picture instead of looping on.
 
 This exercise covers one already-running looping Video — silent or with a soundtrack — on Linux with libmpv 0.39 or later. The Devamp ends the current pass, picture and soundtrack together, and leaves the next cue for a manual GO. When migrating a Devamp that starts a successor at the exact release boundary, rehearse that timing in the reference show. [QLab Devamp cue manual](https://qlab.app/docs/v5/other-cues/devamp-cues/#slice-or-cue)

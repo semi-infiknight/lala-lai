@@ -362,7 +362,7 @@ pub fn init() {
     SERVICE.get_or_init(|| {
         Service::start(
             crate::machine_config::config_base_dir()
-                .join("Inkue")
+                .join("LalaLai")
                 .join("reports"),
         )
     });
@@ -489,7 +489,7 @@ mod tests {
             cue,
             show: Arc::new(Show {
                 name: "Opening night".into(),
-                path: "/tour/show.inkue".into(),
+                path: "/tour/show.lalalai".into(),
             }),
             number: "1.5".into(),
             name: name.into(),

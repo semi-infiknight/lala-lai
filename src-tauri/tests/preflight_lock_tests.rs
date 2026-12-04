@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use inkue_lib::{
+use lala_lai_lib::{
     commands::preflight_cmds::check_workspace_with_probe,
     cue::{audio_cue::AudioCue, memo_cue::MemoCue, traits::Cue},
     show::{transport::Transport, Workspace},

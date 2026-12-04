@@ -1,4 +1,4 @@
-// Inkue web remote client — plain JS, talks JSON over the /ws WebSocket.
+// Lala Lai web remote client — plain JS, talks JSON over the /ws WebSocket.
 (() => {
   const connEl = document.getElementById("conn");
   const listsEl = document.getElementById("lists");
@@ -41,7 +41,7 @@
           : `${msg.action} failed: ${msg.error || "?"}`;
         if (msg.ok) ws.send(JSON.stringify({ type: "get_state" }));
       } else if (msg.type === "welcome") {
-        statusEl.textContent = `inkue ${msg.version}`;
+        statusEl.textContent = `lala-lai ${msg.version}`;
       }
     };
   }

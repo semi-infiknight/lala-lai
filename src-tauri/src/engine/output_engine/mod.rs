@@ -398,7 +398,7 @@ impl OutputEngine {
         let (lib2, ctx2, label) = (Arc::clone(lib), Arc::clone(&ctx), name.to_owned());
         let stop = Arc::clone(&output.events_stop);
         let events = std::thread::Builder::new()
-            .name("inkue-output-mpv-events".into())
+            .name("lala-lai-output-mpv-events".into())
             .spawn(move || mpv_events::overlay_event_loop(lib2, ctx2, label, stop))
             .map_err(|e| anyhow!("Failed to spawn mpv event thread: {e}"))?;
         output.adopt_thread(events);
@@ -473,7 +473,7 @@ impl OutputEngine {
             return;
         }
         let spawned = std::thread::Builder::new()
-            .name("inkue-output-create".into())
+            .name("lala-lai-output-create".into())
             .spawn(move || {
                 let built = engine.build_extra(id);
                 engine.creating.lock().unwrap().remove(&id);

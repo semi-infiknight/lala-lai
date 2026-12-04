@@ -35,7 +35,7 @@ pub(crate) fn sync_msc_desk_selection(
 /// Return the names of all available MIDI output ports.
 #[tauri::command]
 pub fn list_midi_output_ports(_state: State<'_, AppState>) -> Vec<String> {
-    match midir::MidiOutput::new("Inkue-list") {
+    match midir::MidiOutput::new("Lala Lai list") {
         Ok(out) => out
             .ports()
             .iter()

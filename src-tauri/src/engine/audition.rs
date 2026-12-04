@@ -197,7 +197,7 @@ impl Audition {
         // WirePlumber must never select a replacement/default device on startup or unplug.
         let mut child = Command::new("pw-play")
             .args(["--target", node, "-P",
-                "{ node.name=inkue-audition node.dont-fallback=true node.dont-reconnect=true node.dont-move=true }",
+                "{ node.name=lala-lai-audition node.dont-fallback=true node.dont-reconnect=true node.dont-move=true }",
                 "--raw", "--format", "f32", "--rate", &clip.sample_rate.to_string(),
                 "--channels", "2", "--channel-map", "stereo", "-"])
             .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
@@ -423,7 +423,7 @@ mod tests {
     #[ignore = "run scripts/rehearsal/check-audition-routing.py with PipeWire and WirePlumber installed"]
     fn isolated_graph_tone() {
         assert_eq!(
-            std::env::var("INKUE_AUDITION_GRAPH_TEST").as_deref(),
+            std::env::var("LALA_LAI_AUDITION_GRAPH_TEST").as_deref(),
             Ok("1")
         );
         let sample_rate = 44_100;
@@ -433,7 +433,7 @@ mod tests {
                 ((440.0 * phase).sin() + (3_000.0 * phase).sin()) * 0.1
             })
             .collect();
-        let effects = if std::env::var("INKUE_AUDITION_GRAPH_SIGNAL").as_deref() == Ok("effects") {
+        let effects = if std::env::var("LALA_LAI_AUDITION_GRAPH_SIGNAL").as_deref() == Ok("effects") {
             vec![high_pass(true, 1_600.0)]
         } else {
             Vec::new()
@@ -447,7 +447,7 @@ mod tests {
             gain: 1.0,
             pan: 0.0,
         };
-        let mut playing = Audition::start_with_effects("inkue-test-headphones", clip, effects).unwrap();
+        let mut playing = Audition::start_with_effects("lala-lai-test-headphones", clip, effects).unwrap();
         let start = std::time::Instant::now();
         while playing.running().unwrap_or(false) {
             assert!(

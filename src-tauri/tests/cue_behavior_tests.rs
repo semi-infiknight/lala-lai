@@ -19,16 +19,16 @@ use common::{
     full_registry, recording_context, recording_context_headless, recording_context_with,
     recording_context_with_video_audio, EngineCall,
 };
-use inkue_lib::cue::group_cue::GroupCue;
-use inkue_lib::cue::light_cue::{LightCue, ParamTarget};
-use inkue_lib::engine::dmx_engine::{ChannelWidth, PatchedChannel};
-use inkue_lib::cue::osc_cue::OscCue;
-use inkue_lib::cue::osc_types::{OscArg, OscMessage};
-use inkue_lib::cue::traits::{Cue, CueFactory};
-use inkue_lib::cue::types::{CueState, CueType, GroupMode};
-use inkue_lib::cue::wait_cue::WaitCueFactory;
-use inkue_lib::engine::fixture::{builtin_fixture_types, PatchedFixture};
-use inkue_lib::engine::osc_patch::OscPatch;
+use lala_lai_lib::cue::group_cue::GroupCue;
+use lala_lai_lib::cue::light_cue::{LightCue, ParamTarget};
+use lala_lai_lib::engine::dmx_engine::{ChannelWidth, PatchedChannel};
+use lala_lai_lib::cue::osc_cue::OscCue;
+use lala_lai_lib::cue::osc_types::{OscArg, OscMessage};
+use lala_lai_lib::cue::traits::{Cue, CueFactory};
+use lala_lai_lib::cue::types::{CueState, CueType, GroupMode};
+use lala_lai_lib::cue::wait_cue::WaitCueFactory;
+use lala_lai_lib::engine::fixture::{builtin_fixture_types, PatchedFixture};
+use lala_lai_lib::engine::osc_patch::OscPatch;
 
 // ---------------------------------------------------------------------------
 // Group cue completion + Playlist / StartRandom fire paths
@@ -57,7 +57,7 @@ fn running_children(g: &GroupCue) -> usize {
 /// of simultaneously-running children.  Returns (completed, max_concurrent).
 fn tick_group_until_complete(
     g: &mut GroupCue,
-    ctx: &inkue_lib::cue::context::CueContext,
+    ctx: &lala_lai_lib::cue::context::CueContext,
     timeout: Duration,
 ) -> (bool, usize) {
     let start = Instant::now();
@@ -412,8 +412,8 @@ fn light_cue_go_submits_a_fade_to_the_patched_fixture() {
 
 #[test]
 fn an_unavailable_dmx_engine_leaves_the_light_cue_ready_to_retry() {
-    use inkue_lib::cue::context::CueEvent;
-    use inkue_lib::engine::{dmx_engine::DmxChannelLevel, engine_traits::DmxEngineApi, ring_command::FadeCurve};
+    use lala_lai_lib::cue::context::CueEvent;
+    use lala_lai_lib::engine::{dmx_engine::DmxChannelLevel, engine_traits::DmxEngineApi, ring_command::FadeCurve};
 
     struct Unavailable;
     impl DmxEngineApi for Unavailable {
@@ -468,8 +468,8 @@ fn saved_native_color_mix_runs_through_the_light_cue_at_its_patched_channels() {
 
 #[test]
 fn a_grouped_light_cue_submits_one_timed_look_in_target_order() {
-    use inkue_lib::cue::types::{FadeCurve, FadeSpec};
-    use inkue_lib::engine::fixture::{FixtureGroup, ParamKind};
+    use lala_lai_lib::cue::types::{FadeCurve, FadeSpec};
+    use lala_lai_lib::engine::fixture::{FixtureGroup, ParamKind};
 
     let fixture_type = builtin_fixture_types().into_iter().find(|fixture| fixture.name == "CMY (3ch)").unwrap();
     let a = PatchedFixture::new("Warm filter", 1, 1, fixture_type.clone());
@@ -492,14 +492,14 @@ fn a_grouped_light_cue_submits_one_timed_look_in_target_order() {
         panic!("group and individual targets must use one DMX transaction");
     };
     assert_eq!(*duration, Duration::from_millis(1200));
-    assert_eq!(*curve, inkue_lib::engine::ring_command::FadeCurve::Linear);
+    assert_eq!(*curve, lala_lai_lib::engine::ring_command::FadeCurve::Linear);
     assert_eq!(channels.as_slice(), &[(PatchedChannel::adjacent(1, 0, ChannelWidth::Bit8), 0.25), (PatchedChannel::adjacent(2, 8, ChannelWidth::Bit8), 0.25), (PatchedChannel::adjacent(1, 0, ChannelWidth::Bit8), 0.75)]);
 }
 
 #[test]
 fn a_saved_native_group_color_is_atomic_and_stays_retryable_on_an_invalid_patch() {
-    use inkue_lib::cue::types::{FadeCurve, FadeSpec};
-    use inkue_lib::engine::fixture::{FixtureColorModel, FixtureGroup, ParamKind};
+    use lala_lai_lib::cue::types::{FadeCurve, FadeSpec};
+    use lala_lai_lib::engine::fixture::{FixtureColorModel, FixtureGroup, ParamKind};
 
     let mut fixture_type = builtin_fixture_types().into_iter().find(|fixture| fixture.name == "HSI (3ch)").unwrap();
     let mut dimmer = fixture_type.parameters[0].clone();
@@ -594,7 +594,7 @@ fn recorded_stop_fades(log: &common::CallLog) -> Vec<u32> {
 
 #[test]
 fn load_on_a_group_prepares_every_media_child() {
-    use inkue_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::cue::audio_cue::AudioCue;
 
     let (ctx, _rx, _log) = recording_context();
     let mut audio = AudioCue::new();
@@ -614,8 +614,8 @@ fn load_on_a_group_prepares_every_media_child() {
 
 #[test]
 fn audio_cue_leaves_natural_completion_and_fade_to_pcm_playback() {
-    use inkue_lib::cue::audio_cue::AudioCue;
-    use inkue_lib::cue::types::{FadeCurve, FadeSpec};
+    use lala_lai_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::cue::types::{FadeCurve, FadeSpec};
 
     let (ctx, _rx, log) = recording_context();
     let mut cue = AudioCue::new();
@@ -625,7 +625,7 @@ fn audio_cue_leaves_natural_completion_and_fade_to_pcm_playback() {
 
     cue.go(&ctx).unwrap();
     assert!(cue.awaits_voice_completion());
-    assert_eq!(cue.natural_fade_out(), Some((1000, inkue_lib::engine::ring_command::FadeCurve::Linear)));
+    assert_eq!(cue.natural_fade_out(), Some((1000, lala_lai_lib::engine::ring_command::FadeCurve::Linear)));
     cue.seek(2500, &ctx);
     cue.tick(&ctx).unwrap();
 
@@ -634,7 +634,7 @@ fn audio_cue_leaves_natural_completion_and_fade_to_pcm_playback() {
 
 #[test]
 fn audio_cue_without_fade_out_still_hard_cuts_at_its_natural_end() {
-    use inkue_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::cue::audio_cue::AudioCue;
 
     let (ctx, _rx, log) = recording_context();
     let mut cue = AudioCue::new();
@@ -653,8 +653,8 @@ fn audio_cue_without_fade_out_still_hard_cuts_at_its_natural_end() {
 
 #[test]
 fn looping_audio_cue_never_arms_the_natural_end_fade() {
-    use inkue_lib::cue::audio_cue::AudioCue;
-    use inkue_lib::cue::types::{FadeCurve, FadeSpec};
+    use lala_lai_lib::cue::audio_cue::AudioCue;
+    use lala_lai_lib::cue::types::{FadeCurve, FadeSpec};
 
     let (ctx, _rx, log) = recording_context();
     let mut cue = AudioCue::new();
@@ -742,12 +742,12 @@ fn video_cue_arms_picture_and_sound_fades_from_their_own_specs() {
 }
 
 // ---------------------------------------------------------------------------
-// Fade — pan fade (QLab crosspoint fade → Inkue pan fade)
+// Fade — pan fade (QLab crosspoint fade → Lala Lai pan fade)
 // ---------------------------------------------------------------------------
 
 #[test]
 fn fade_stop_at_end_queues_its_targets_after_completing() {
-    use inkue_lib::cue::fade_cue::FadeCue;
+    use lala_lai_lib::cue::fade_cue::FadeCue;
     use uuid::Uuid;
 
     let (ctx, _rx, _log) = recording_context();
@@ -778,7 +778,7 @@ fn fade_stop_at_end_queues_its_targets_after_completing() {
 
 #[test]
 fn pan_only_fade_moves_voice_pan_and_leaves_gain_untouched() {
-    use inkue_lib::cue::fade_cue::FadeCue;
+    use lala_lai_lib::cue::fade_cue::FadeCue;
     use uuid::Uuid;
 
     let (ctx, _rx, log) = recording_context();
@@ -879,8 +879,8 @@ fn visual_cue_does_not_hang_after_its_pre_wait() {
 
 #[test]
 fn output_patch_fade_uses_cue_timing_and_preserves_the_saved_mixer_level() {
-    use inkue_lib::cue::{fade_cue::FadeCueFactory, traits::CueFactory};
-    use inkue_lib::engine::device_manager::OutputPatch;
+    use lala_lai_lib::cue::{fade_cue::FadeCueFactory, traits::CueFactory};
+    use lala_lai_lib::engine::device_manager::OutputPatch;
     let (mut context, _, _) = recording_context();
     let patch = OutputPatch::new("House", "", vec![0,1]);
     let id = patch.id;
@@ -927,7 +927,7 @@ fn prepared_video_waits_for_go_and_pre_wait_before_revealing() {
     std::thread::sleep(Duration::from_millis(40));
     cue.tick(&ctx).unwrap();
     assert!(cue.is_action_started());
-    assert!(matches!(events.try_recv(), Ok(inkue_lib::cue::context::CueEvent::ActionStarted { .. })));
+    assert!(matches!(events.try_recv(), Ok(lala_lai_lib::cue::context::CueEvent::ActionStarted { .. })));
     assert!(matches!(calls.lock().unwrap().as_slice(),
         [EngineCall::OutputShowContent { preload: true, .. }, EngineCall::OutputStartPreloaded]));
 }

@@ -12,8 +12,8 @@
 mod common;
 
 use common::*;
-use inkue_lib::cue::types::CueType;
-use inkue_lib::show::workspace::Workspace;
+use lala_lai_lib::cue::types::CueType;
+use lala_lai_lib::show::workspace::Workspace;
 
 // ---------------------------------------------------------------------------
 // Happy-path round-trip through the real on-disk save/load path
@@ -21,7 +21,7 @@ use inkue_lib::show::workspace::Workspace;
 
 #[test]
 fn projector_mask_is_embedded_in_save_collection_and_recovery() {
-    use inkue_lib::engine::output_engine::{MaskImage, OutputConfig, MAIN_OUTPUT};
+    use lala_lai_lib::engine::output_engine::{MaskImage, OutputConfig, MAIN_OUTPUT};
 
     let registry = full_registry();
     let dir = tempfile::tempdir().unwrap();
@@ -37,7 +37,7 @@ fn projector_mask_is_embedded_in_save_collection_and_recovery() {
     ws.video_outputs.push(extra);
     ws.output_mask_images.insert(id, MaskImage::import_file(&path).unwrap());
     std::fs::remove_file(path).unwrap();
-    let saved = dir.path().join("show.inkue");
+    let saved = dir.path().join("show.lalalai");
     ws.save(Some(saved.clone())).unwrap();
     let collected = ws.collect_and_save(&dir.path().join("tour")).unwrap();
     let recovered = Workspace::from_json_str(&ws.to_recovery_json().unwrap(), None, &registry).unwrap();
@@ -55,7 +55,7 @@ fn projector_mask_is_embedded_in_save_collection_and_recovery() {
 fn save_load_roundtrip_preserves_cues() {
     let registry = full_registry();
     let dir = temp_dir("ws_roundtrip");
-    let path = dir.join("show.inkue");
+    let path = dir.join("show.lalalai");
 
     let mut ws = Workspace::new("My Show");
     {
@@ -71,7 +71,7 @@ fn save_load_roundtrip_preserves_cues() {
         }
     }
     ws.save(Some(path.clone())).expect("save should succeed");
-    assert!(path.exists(), ".inkue file must be written");
+    assert!(path.exists(), ".lalalai file must be written");
 
     let loaded = Workspace::load(path, &registry).expect("load should succeed");
     let list = loaded.active_cue_list().expect("active cue list after load");
@@ -85,7 +85,7 @@ fn save_load_roundtrip_preserves_cues() {
 #[test]
 fn source_channel_names_survive_audio_and_video_workspace_roundtrip() {
     let registry = full_registry();
-    let path = temp_dir("source_names").join("labels.inkue");
+    let path = temp_dir("source_names").join("labels.lalalai");
     let mut ws = Workspace::new("Source labels");
     let list = ws.active_cue_list_mut().unwrap();
     for kind in [CueType::Audio, CueType::Video] {
@@ -265,7 +265,7 @@ fn load_tolerates_wrong_field_types_via_defaults() {
 
 #[test]
 fn relative_media_paths_are_absolutised_on_load() {
-    // The .inkue stores paths relative to the workspace dir; load must resolve
+    // The .lalalai stores paths relative to the workspace dir; load must resolve
     // them against `base_dir` so a broken/relative path never reaches playback.
     let registry = full_registry();
     let base = temp_dir("ws_paths");
@@ -328,14 +328,14 @@ fn load_gives_fresh_ids_to_cues_that_share_an_id() {
 
 #[test]
 fn extra_video_outputs_survive_save_and_load() {
-    use inkue_lib::engine::output_engine::OutputConfig;
+    use lala_lai_lib::engine::output_engine::OutputConfig;
 
     let regions = serde_json::json!([
         {"source": [5000, 0, 5000, 10000], "destination": [0, 0, 5000, 10000]}
     ]);
     let registry = full_registry();
     let dir = temp_dir("ws_outputs");
-    let path = dir.join("show.inkue");
+    let path = dir.join("show.lalalai");
 
     let mut ws = Workspace::new("Two projectors");
     let mut facade = OutputConfig::new("Façade");

@@ -4,8 +4,8 @@ import { getDefaultWorkspaceTemplate, setDefaultWorkspaceTemplate } from "../../
 import type { DefaultWorkspaceTemplate } from "../../lib/types";
 import { OperatorDialog } from "./OperatorDialog";
 
-export const TEMPLATE_EXTENSION = "inkue-template";
-export const templateFilter = { name: "Inkue Workspace Template", extensions: [TEMPLATE_EXTENSION] };
+export const TEMPLATE_EXTENSION = "lalalai-template";
+export const templateFilter = { name: "Lala Lai Workspace Template", extensions: [TEMPLATE_EXTENSION] };
 
 function DefaultTemplate({ onUse }: { onUse: (path: string) => void }) {
   const [selection, setSelection] = useState<DefaultWorkspaceTemplate | null>(null);

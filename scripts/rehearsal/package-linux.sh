@@ -5,4 +5,4 @@ cd "$(dirname "$0")/../.."
 npm run build:rehearsal
 cargo build --release --locked --manifest-path src-tauri/Cargo.toml
 scripts/rehearsal/bundle-deb.sh
-cargo build --release --locked --manifest-path tools/inkue-inspect/Cargo.toml
+cargo build --release --locked --manifest-path tools/lala-lai-inspect/Cargo.toml

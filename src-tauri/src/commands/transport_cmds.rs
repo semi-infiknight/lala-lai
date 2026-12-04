@@ -229,7 +229,7 @@ pub(crate) enum NetworkCueAction {
     Start,
     /// QLab `/cue/{n}/preview`: start the cue now through the normal outputs
     /// without moving the playhead and without triggering auto-continue or
-    /// auto-follow chains (Inkue's `start_independent`).
+    /// auto-follow chains (Lala Lai's `start_independent`).
     Preview,
     Select,
     Stop,

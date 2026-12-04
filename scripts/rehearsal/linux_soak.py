@@ -125,7 +125,7 @@ class Monitor:
         self.ended = False
         self.source = source
         if source:
-            self.node_name = "inkue.rehearsal.capture." + uuid.uuid4().hex
+            self.node_name = "lala-lai.rehearsal.capture." + uuid.uuid4().hex
             target = str(source.serial)
             properties = json.dumps({"node.name": self.node_name, "node.dont-fallback": True,
                                      "node.dont-reconnect": True})
@@ -233,7 +233,7 @@ def wait_for_log(path, offset, text, timeout):
 
 def private_rehearsal_sink():
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if (not runtime or runtime != os.environ.get("INKUE_REHEARSAL_PRIVATE_RUNTIME")
+    if (not runtime or runtime != os.environ.get("LALA_LAI_REHEARSAL_PRIVATE_RUNTIME")
             or "PIPEWIRE_REMOTE" in os.environ or "PIPEWIRE_RUNTIME_DIR" in os.environ):
         raise RuntimeError("Device loss requires the private graph created by check-installed-linux.sh")
     matches = [node for node in pipewire_graph() if node.get("type") == "PipeWire:Interface:Node"
@@ -255,7 +255,7 @@ def device_loss_check(sock, port, log, evidence):
         idle = rms(monitor.read(0, at))
         if idle >= 2:
             raise RuntimeError(f"Workspace opening produced audio before GO, RMS {idle:.1f}")
-        remote_go(sock, port, "/inkue/cue/1/go")
+        remote_go(sock, port, "/lalalai/cue/1/go")
         monitor.wait(at + RATE)
         initial = rms(monitor.read(at + RATE // 2, at + RATE))
         if not 680 <= initial <= 820:
@@ -266,13 +266,13 @@ def device_loss_check(sock, port, log, evidence):
     subprocess.run(["pw-cli", "destroy", sink], check=True)
     wait_for_log(log, log_offset, "DeviceNotAvailable", 12)
     time.sleep(2.5)  # Let the watchdog attempt an open on the absent device.
-    remote_go(sock, port, "/inkue/hardstop")
+    remote_go(sock, port, "/lalalai/hardstop")
     time.sleep(.2)
-    remote_go(sock, port, "/inkue/cue/1/go")
+    remote_go(sock, port, "/lalalai/cue/1/go")
     wait_for_log(log, log_offset, "Audio start held", 5)
     # The practice show uses the default 500 ms double-GO protection.
     time.sleep(.65)
-    remote_go(sock, port, "/inkue/cue/3/go")
+    remote_go(sock, port, "/lalalai/cue/3/go")
     if sock.recvfrom(256)[0] != MARKER:
         raise RuntimeError("Unrelated OSC cue failed while the audio device was missing")
     subprocess.run(["pw-cli", "create-node", "adapter",
@@ -306,7 +306,7 @@ def cycle(sock, window, monitor, remote_port, calibration):
         keys("key", "Return", "sleep", "0.2")
     first_go = monitor.position()
     first_go_at = time.monotonic()
-    go("/inkue/cue/1/go")
+    go("/lalalai/cue/1/go")
     time.sleep(1)
     monitor.wait(first_go + RATE)
     fade = monitor.position()
@@ -331,7 +331,7 @@ def cycle(sock, window, monitor, remote_port, calibration):
                              frames_per_block=block, gap_blocks=gaps)
 
     started = time.monotonic()
-    go("/inkue/go")
+    go("/lalalai/go")
     message, _ = sock.recvfrom(256)
     delay = time.monotonic() - started
     if message != MARKER or not 1.8 <= delay <= 2.5:
@@ -420,9 +420,9 @@ def main():
             return
     window = None
     if args.osc_port is None:
-        windows = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name", "^Inkue$"], text=True).split()
+        windows = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name", "^Lala Lai$"], text=True).split()
         if len(windows) != 1:
-            parser.error("the rehearsal display must have exactly one Inkue main window")
+            parser.error("the rehearsal display must have exactly one Lala Lai main window")
         window = windows[0]
     elif not 1 <= args.osc_port <= 65535:
         parser.error("OSC port must be between 1 and 65535")

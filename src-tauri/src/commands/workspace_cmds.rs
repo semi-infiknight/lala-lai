@@ -450,7 +450,7 @@ fn install_workspace_for_owner(
             let dirty = Arc::clone(&dirty);
             let remaining = Arc::clone(&remaining);
             std::thread::Builder::new()
-                .name("inkue-preload".into())
+                .name("lala-lai-preload".into())
                 .spawn(move || {
                     while let Ok((file_path, cues)) = rx.recv() {
                         let video_duration = if cues.iter().any(|(_, _, probe)| *probe) {
@@ -517,7 +517,7 @@ fn install_workspace_for_owner(
         // per-cue emit storm that re-rendered the whole cue list dozens of times.
         let app_handle2 = app_handle.clone();
         std::thread::Builder::new()
-            .name("inkue-preload-coord".into())
+            .name("lala-lai-preload-coord".into())
             .spawn(move || loop {
                 std::thread::sleep(Duration::from_millis(250));
                 let done = remaining.load(Ordering::Relaxed) == 0;
@@ -535,7 +535,7 @@ fn install_workspace_for_owner(
 }
 
 /// Copy all media files into a self-contained project folder and write a
-/// new `.inkue` file there with updated relative paths.
+/// new `.lalalai` file there with updated relative paths.
 ///
 /// `target_dir` is the parent directory chosen by the user; the command
 /// creates `{target_dir}/{workspace_name}/` automatically.
@@ -624,7 +624,7 @@ mod save_identity_tests {
 
     #[test]
     fn new_show_owner_expires_after_a_reopen_or_edit() {
-        let path = PathBuf::from("Show.inkue");
+        let path = PathBuf::from("Show.lalalai");
         let mut workspace = show("First", path.clone());
         let expected = owner(&workspace);
         assert!(check_replacement_owner(&workspace, Some(&expected)).is_ok());
@@ -652,9 +652,9 @@ mod save_identity_tests {
         let base = directory.path().canonicalize().unwrap();
         let templates = base.join("House files");
         std::fs::create_dir(&templates).unwrap();
-        let source = base.join("Source show.inkue");
+        let source = base.join("Source show.lalalai");
         std::fs::write(&source, b"earlier saved source").unwrap();
-        let starter = templates.join("Starter.inkue-template");
+        let starter = templates.join("Starter.lalalai-template");
         let media = base.join("Stage media").join("House cue.wav");
         let local_media = templates.join("Reusable bed.wav");
         let mut original = Workspace::new("Source show");
@@ -732,7 +732,7 @@ mod save_identity_tests {
         assert_eq!(list.get(&active_id).unwrap().state(), CueState::Standby);
         assert_eq!(list.get_recursive(&media_id).unwrap().media_file_path(), Some(media.as_path()));
         assert_eq!(list.get(&local_media_id).unwrap().media_file_path(), Some(local_media.as_path()));
-        let new_document = base.join("New show.inkue");
+        let new_document = base.join("New show.lalalai");
         next.save(Some(new_document.clone())).unwrap();
         assert!(Workspace::load(new_document, &registry).is_ok());
         assert_eq!(std::fs::read(&starter).unwrap(), bytes);
@@ -741,8 +741,8 @@ mod save_identity_tests {
     #[test]
     fn template_export_rejects_stale_owners_and_never_targets_the_open_document() {
         let directory = tempfile::tempdir().unwrap();
-        let starter = directory.path().join("Starter.inkue-template");
-        let source = directory.path().join("Source.inkue");
+        let starter = directory.path().join("Starter.lalalai-template");
+        let source = directory.path().join("Source.lalalai");
         let mut ws = show("Source", source.clone());
         std::fs::write(&starter, b"existing bytes").unwrap();
 
@@ -763,9 +763,9 @@ mod save_identity_tests {
     #[test]
     fn two_queued_saves_cannot_write_a_switched_show_or_clear_its_recovery() {
         let dir = tempfile::tempdir().unwrap();
-        let a = dir.path().join("A.inkue");
-        let b = dir.path().join("B.inkue");
-        let recovery = dir.path().join("recovery.inkue");
+        let a = dir.path().join("A.lalalai");
+        let b = dir.path().join("B.lalalai");
+        let recovery = dir.path().join("recovery.lalalai");
         let initial = show("A", a.clone());
         let first = CapturedSave::capture(&initial, owner(&initial), a.clone()).unwrap();
         let queued = CapturedSave::capture(&initial, owner(&initial), a.clone()).unwrap();
@@ -797,8 +797,8 @@ mod save_identity_tests {
     #[test]
     fn stale_save_as_dialog_cannot_save_another_instance_at_the_same_path() {
         let dir = tempfile::tempdir().unwrap();
-        let source = dir.path().join("Identical path.inkue");
-        let target = dir.path().join("Other.inkue");
+        let source = dir.path().join("Identical path.lalalai");
+        let target = dir.path().join("Other.lalalai");
         let dialog_owner = owner(&show("First open", source.clone()));
         let reopened = show("Second open", source);
         assert_eq!(reopened.revision, dialog_owner.revision);
@@ -809,14 +809,14 @@ mod save_identity_tests {
     #[test]
     fn subsequent_edit_or_save_as_preserves_later_state_and_destination_bytes() {
         let dir = tempfile::tempdir().unwrap();
-        let target = dir.path().join("Original.inkue");
+        let target = dir.path().join("Original.lalalai");
         std::fs::write(&target, b"earlier disk version").unwrap();
         let mut ws = show("A", target.clone());
         let old_edit = CapturedSave::capture(&ws, owner(&ws), target.clone()).unwrap();
         ws.mark_modified();
         assert!(old_edit.commit(&mut ws, || panic!("cleared newer recovery")).is_err());
         let old_path = CapturedSave::capture(&ws, owner(&ws), target.clone()).unwrap();
-        ws.file_path = Some(dir.path().join("Renamed.inkue"));
+        ws.file_path = Some(dir.path().join("Renamed.lalalai"));
         assert!(old_path.commit(&mut ws, || panic!("cleared current recovery")).is_err());
         assert!(ws.is_modified);
         assert_eq!(std::fs::read(target).unwrap(), b"earlier disk version");

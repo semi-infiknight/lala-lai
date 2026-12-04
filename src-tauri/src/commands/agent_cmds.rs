@@ -29,7 +29,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tiny_http::{Header, Method, Request, Response, Server};
 use uuid::Uuid;
 
-use inkue_control::{
+use lala_lai_control::{
     Action, Command, Credentials, LiveCue, LiveList, LiveRun, LiveRunState, LiveStatus,
 };
 
@@ -242,7 +242,7 @@ pub fn agent_review_connect(
         allow_rename: allow_rename.unwrap_or(false),
     });
     if let Err(error) = std::thread::Builder::new()
-        .name("inkue-review-http".into())
+        .name("lala-lai-review-http".into())
         .spawn(move || {
             let state = app_handle.state::<AppState>();
             let authorization = format!("Bearer {token}");
@@ -421,7 +421,7 @@ pub fn agent_review_grant_reviewer(
     });
     let result = json!({ "port": port, "file": desk.reviewers.last().map(|r| r.file.clone()) });
     if let Err(error) = std::thread::Builder::new()
-        .name("inkue-reviewer-http".into())
+        .name("lala-lai-reviewer-http".into())
         .spawn(move || {
             let state = app_handle.state::<AppState>();
             let authorization = format!("Bearer {token}");
@@ -529,14 +529,14 @@ pub fn agent_connect(state: State<'_, AppState>, app_handle: AppHandle) -> Resul
     let osc_app = app_handle.clone();
     let osc_token = token.clone();
     if let Err(e) = std::thread::Builder::new()
-        .name("inkue-agent-osc".into())
+        .name("lala-lai-agent-osc".into())
         .spawn(move || serve_osc(osc, osc_token, id, osc_app))
     {
         desk.disconnect();
         return Err(e.to_string());
     }
     if let Err(e) = std::thread::Builder::new()
-        .name("inkue-agent".into())
+        .name("lala-lai-agent".into())
         .spawn(move || {
             let auth = format!("Bearer {token}");
             let monitor_auth = format!("Bearer {monitor_token}");
@@ -598,7 +598,7 @@ fn listener_failed(state: &AppState, id: Uuid, transport: &str, error: std::io::
 fn osc_command(packet: &[u8], token: &str) -> Option<Result<Command, String>> {
     use rosc::{OscPacket, OscType};
     // Accept a single message. Bundles and scheduled transport are outside this interface.
-    if !packet.starts_with(b"/inkue/agent/command\0") {
+    if !packet.starts_with(b"/lalalai/agent/command\0") {
         return None;
     }
     let (rest, OscPacket::Message(message)) = rosc::decoder::decode_udp(packet).ok()? else {
@@ -607,7 +607,7 @@ fn osc_command(packet: &[u8], token: &str) -> Option<Result<Command, String>> {
     let [OscType::String(credential), OscType::String(json)] = message.args.as_slice() else {
         return None;
     };
-    if !rest.is_empty() || credential != token || message.addr != "/inkue/agent/command" {
+    if !rest.is_empty() || credential != token || message.addr != "/lalalai/agent/command" {
         return None;
     }
     Some(serde_json::from_str(json).map_err(|e| e.to_string()))
@@ -650,7 +650,7 @@ fn serve_osc(socket: UdpSocket, token: String, session: Uuid, app: AppHandle) {
                     .to_string();
         }
         let packet = rosc::OscPacket::Message(rosc::OscMessage {
-            addr: "/inkue/agent/result".into(),
+            addr: "/lalalai/agent/result".into(),
             args: vec![rosc::OscType::String(reply)],
         });
         if let Ok(bytes) = rosc::encoder::encode(&packet) {
@@ -1216,7 +1216,7 @@ mod tests {
     #[test]
     fn osc_uses_the_same_commands_and_requires_the_session_credential() {
         let packet = rosc::encoder::encode(&rosc::OscPacket::Message(rosc::OscMessage {
-            addr: "/inkue/agent/command".into(),
+            addr: "/lalalai/agent/command".into(),
             args: vec![
                 rosc::OscType::String("session".into()),
                 rosc::OscType::String(r#"{"command":"transport","action":"go"}"#.into()),

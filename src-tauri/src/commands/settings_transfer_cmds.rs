@@ -15,7 +15,7 @@ use crate::{
     state::AppState,
 };
 
-const FORMAT: &str = "inkue-workspace-settings";
+const FORMAT: &str = "lala-lai-workspace-settings";
 const VERSION: u32 = 1;
 const THEME_VERSION: u32 = 2;
 const MAX_FILE_BYTES: usize = 64 * 1024;
@@ -169,7 +169,7 @@ fn decode_file(text: &str) -> Result<SettingsFile, String> {
     let json: serde_json::Value =
         serde_json::from_str(text).map_err(|e| format!("Invalid settings JSON: {e}"))?;
     if json.get("format").and_then(|v| v.as_str()) != Some(FORMAT) {
-        return Err("Choose an Inkue workspace settings file.".into());
+        return Err("Choose a Lala Lai workspace settings file.".into());
     }
     let version = json.get("version").and_then(|v| v.as_u64());
     if version != Some(u64::from(VERSION)) && version != Some(u64::from(THEME_VERSION)) {
@@ -211,9 +211,9 @@ fn save_file(path: &Path, doc: &SettingsFile) -> Result<(), String> {
     if !path
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("inkuesettings"))
+        .is_some_and(|e| e.eq_ignore_ascii_case("lalalaisettings"))
     {
-        return Err("Save with the .inkuesettings extension.".into());
+        return Err("Save with the .lalalaisettings extension.".into());
     }
     let parent = path.parent().ok_or("Choose a destination folder.")?;
     let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn selected_settings_roundtrip_without_changing_cues_routes_or_machine_buffer() {
         let tmp = tempfile::tempdir().unwrap();
-        let file = tmp.path().join("crew.inkuesettings");
+        let file = tmp.path().join("crew.lalalaisettings");
         let portable = SettingsFile {
             format: FORMAT.into(),
             version: VERSION,
@@ -345,7 +345,7 @@ mod tests {
         }
         let mut registry = CueRegistry::new();
         registry.register(CueType::Audio, Box::new(AudioCueFactory));
-        let path = tmp.path().join("production.inkue");
+        let path = tmp.path().join("production.lalalai");
         ws.save(Some(path.clone())).unwrap();
         let reopened = Workspace::load(path, &registry).unwrap();
         assert_eq!(reopened.cue_lists[0].cues[0].serialize()["number"], "S17.5");

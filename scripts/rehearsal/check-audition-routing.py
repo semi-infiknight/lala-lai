@@ -1,6 +1,6 @@
 """Verify the actual clip-audition player in a private, two-sink PipeWire session.
 
-Build the Inkue library test executable with
+Build the Lala Lai library test executable with
 `cargo test --manifest-path src-tauri/Cargo.toml --lib --no-run`.
 Pass the path printed by Cargo to this script.
 """
@@ -16,8 +16,8 @@ import time
 
 from linux_soak import Monitor, RATE
 
-HOUSE = "inkue-test-house"
-PHONES = "inkue-test-headphones"
+HOUSE = "lala-lai-test-house"
+PHONES = "lala-lai-test-headphones"
 
 
 def run(*args):
@@ -65,7 +65,7 @@ def graph_check(binary):
             return process
 
         def tone(signal):
-            env = dict(os.environ, INKUE_AUDITION_GRAPH_SIGNAL=signal)
+            env = dict(os.environ, LALA_LAI_AUDITION_GRAPH_SIGNAL=signal)
             return launch([binary, "--ignored", "isolated_graph_tone"], env=env)
 
         launch(["pipewire"], stderr=subprocess.DEVNULL)
@@ -133,5 +133,5 @@ if __name__ == "__main__":
             for key in ("XDG_RUNTIME_DIR", "PIPEWIRE_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
                 env[key] = root
             env.pop("PIPEWIRE_REMOTE", None)
-            env["INKUE_AUDITION_GRAPH_TEST"] = "1"
+            env["LALA_LAI_AUDITION_GRAPH_TEST"] = "1"
             subprocess.run(["dbus-run-session", "--", sys.executable, __file__, binary, "--private-session"], env=env, check=True)

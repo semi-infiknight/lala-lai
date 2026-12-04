@@ -2,7 +2,7 @@
 #![cfg(target_os = "linux")]
 mod common;
 
-use inkue_lib::{
+use lala_lai_lib::{
     cue::{audio_cue::AudioCue, traits::Cue},
     media_usage,
     show::Workspace,

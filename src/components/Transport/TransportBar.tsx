@@ -96,7 +96,7 @@ export function TransportBar({ onRefresh, showMode, onInspectCue }: {
       <button className="desk-stop" aria-keyshortcuts="Escape"
         onMouseDown={e => {
           if (showMode || e.button !== 0) return;
-          document.dispatchEvent(new CustomEvent("inkue:cue-drag-start", {
+          document.dispatchEvent(new CustomEvent("lala-lai:cue-drag-start", {
             detail: { cueType: "stop", startX: e.clientX, startY: e.clientY },
           }));
         }}

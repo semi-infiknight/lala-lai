@@ -19,7 +19,7 @@ const labels: Record<Key, string> = {
   auto_renumber_on_reorder: "Renumber cues on future reorders",
 };
 const keys = Object.keys(labels) as Key[];
-const filters = [{ name: "Inkue workspace settings", extensions: ["inkuesettings"] }];
+const filters = [{ name: "Lala Lai workspace settings", extensions: ["lalalaisettings"] }];
 
 function display(value: TransferSettings[Key], key: Key) {
   if (typeof value === "boolean") return value ? "On" : "Off";
@@ -86,7 +86,7 @@ export function SettingsTransferDialog({ mode, onClose }: { mode: "export" | "im
         await Promise.all([store.loadGeneralPrefs(), store.loadDisplayPrefs(), store.refreshWorkspaceInfo()]);
         setResult(`Applied ${checked.length} settings to ${snapshot.name}. Save the workspace to keep them.`);
       } else {
-        const path = await save({ title: "Export workspace settings", defaultPath: "Desk settings.inkuesettings", filters });
+        const path = await save({ title: "Export workspace settings", defaultPath: "Desk settings.lalalaisettings", filters });
         if (!path) return;
         await exportSettingsFile(path, snapshot, selected);
         setResult(`Saved ${checked.length} settings to ${path}.`);
@@ -98,7 +98,7 @@ export function SettingsTransferDialog({ mode, onClose }: { mode: "export" | "im
   return <OperatorDialog title={importing ? "Import workspace settings" : "Export workspace settings"}
     onClose={() => { if (!busy) onClose(); }}>
     {result ? <><p role="status">{result}</p><footer><button onClick={onClose}>Done</button></footer></> : <>
-      <p>{importing ? "Choose an Inkue settings file, then select the changes for this workspace."
+      <p>{importing ? "Choose an Lala Lai settings file, then select the changes for this workspace."
         : "Choose the desk settings to include in the file."} Cue programming, media and hardware routing stay with their workspace.</p>
       {importing && <button disabled={busy} onClick={() => void chooseFile()}>{file ? "Choose another file…" : "Choose settings file…"}</button>}
       {snapshot && values && <section>

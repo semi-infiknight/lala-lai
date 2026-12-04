@@ -33,15 +33,15 @@ fn composite_and_warp_shaders_compile_and_link() {
         eprintln!("glslangValidator not installed; skipping shader validation");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("inkue-shaders-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lala-lai-shaders-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
 
     let frag = include_str!("../src/engine/output_engine/composite.frag");
-    let blend = inkue_lib::engine::output_engine::blend::GLSL_BLEND_FN;
+    let blend = lala_lai_lib::engine::output_engine::blend::GLSL_BLEND_FN;
     let composed = frag.replace("/*__BLEND_FUNCTIONS__*/", blend);
     assert!(!composed.contains("__BLEND_FUNCTIONS__"), "blend functions not substituted");
     // Every blend-mode id must be handled by the shader.
-    for mode in inkue_lib::engine::output_engine::blend::BlendMode::ALL {
+    for mode in lala_lai_lib::engine::output_engine::blend::BlendMode::ALL {
         assert!(
             composed.contains(&format!("mode == {}", mode.shader_id())),
             "shader missing blend mode {:?}",

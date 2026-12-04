@@ -1,6 +1,6 @@
 # Rehearse an audio route
 
-A QLab crosspoint connects one file input to one cue output. In Inkue, open **Levels** on an Audio cue or a Video cue with a soundtrack. The matrix uses the same row and column convention. The **HW** number under each output tells you which channel on the playback device receives that output. [QLab Audio cues](https://qlab.app/docs/v5/audio/audio-cues/) · [QLab Audio Output Patch Editor](https://qlab.app/docs/v5/audio/audio-output-patch-editor/)
+A QLab crosspoint connects one file input to one cue output. In Lala Lai, open **Levels** on an Audio cue or a Video cue with a soundtrack. The matrix uses the same row and column convention. The **HW** number under each output tells you which channel on the playback device receives that output. [QLab Audio cues](https://qlab.app/docs/v5/audio/audio-cues/) · [QLab Audio Output Patch Editor](https://qlab.app/docs/v5/audio/audio-output-patch-editor/)
 
 ## Send a stem to a backstage monitor
 
@@ -24,7 +24,7 @@ A device must expose the physical channels used by the show. A stereo file carri
 
 Use **Require named device for Audio GO** when a cue has to start on a particular interface, such as a backstage call on a dedicated output. A patch with this option holds a new file Audio cue if the device cannot be confirmed or if its channels are unavailable. Standard patches can fall back to the main output when a patch device cannot open.
 
-1. On Linux, start Inkue with `INKUE_AUDIO_HOST=alsa` and use a direct ALSA hardware interface that Inkue can open. If the interface is your main output, select it by name in **Preferences → Audio**. In **Output Patches**, choose the interface, assign its channels and enable **Require named device for Audio GO**.
+1. On Linux, start Lala Lai with `LALA_LAI_AUDIO_HOST=alsa` and use a direct ALSA hardware interface that Lala Lai can open. If the interface is your main output, select it by name in **Preferences → Audio**. In **Output Patches**, choose the interface, assign its channels and enable **Require named device for Audio GO**.
 2. Assign a quiet test Audio cue to the patch. Run **Check Workspace**, then GO and confirm the signal on the interface’s meter. Stop the cue.
 3. With playback stopped and the venue output at a low level, disconnect the test interface. Check the workspace again and try GO. The cue should stay ready for retry without sending the file to the main output.
 4. Reconnect the interface, confirm its channels in Audio Preferences and run **Check Workspace** again. Retry GO and verify the hardware signal. Save the workspace and check that the option persists after reopening.
@@ -33,7 +33,7 @@ An Audio cue with Pre-Wait confirms its required output at GO and checks it agai
 
 An active cue keeps the patch and physical channels it started on. Stop or unload it before editing its matrix against a changed default or reordered required patch.
 
-An Inkue audio engine reopen withdraws active file Audio cues that used this setting. Strict GO on Linux requires a direct ALSA `hw:` output. PipeWire’s session manager can move an already-open stream when a sink disappears. File Audio cues on a PipeWire patch with this option stay held until you choose a supported device or clear the option. Video soundtracks, Mic and Timecode use their current routing rules. [QLab audio patch warnings](https://qlab.app/docs/v5/audio/audio-output-patch-editor/#audio-output-patch-warnings)
+A Lala Lai audio engine reopen withdraws active file Audio cues that used this setting. Strict GO on Linux requires a direct ALSA `hw:` output. PipeWire’s session manager can move an already-open stream when a sink disappears. File Audio cues on a PipeWire patch with this option stay held until you choose a supported device or clear the option. Video soundtracks, Mic and Timecode use their current routing rules. [QLab audio patch warnings](https://qlab.app/docs/v5/audio/audio-output-patch-editor/#audio-output-patch-warnings)
 
 ## Filter the summed output of a patch
 
@@ -120,9 +120,9 @@ The filter keeps its assignment when reordered in the chain. Reassign the Fade i
 2. Target that cue from a Fade. In **Audio effect**, select the Peaking EQ and enter **+6 dB** under **Destination gain (dB)**. Set the Fade time to four seconds. Start the Audio cue, then the Fade. Listen for the selected band to grow while the cue’s volume setting stays where you left it.
 3. Pause and resume the Fade during the sweep. On another pass, Stop the Fade to hold its current gain. Stop and start the Audio cue again to hear the saved 0 dB starting point. To rehearse a manual takeover, start the Fade again and edit the EQ gain in the target’s **Audio FX** tab. That edit takes over and becomes the next GO’s starting gain.
 
-Each Fade controls one enabled effect on a running File Audio cue. Peaking EQ gain ranges from −12 to +12 dB. Use a second Fade for cue volume. To repurpose an EQ Fade, choose **None** under **Audio effect**, then enable the controls you need. Rehearse EQ fades using an Inkue build with gain automation. [QLab audio effect fades](https://qlab.app/docs/v5/audio/fading-audio/#the-audio-fx-tab)
+Each Fade controls one enabled effect on a running File Audio cue. Peaking EQ gain ranges from −12 to +12 dB. Use a second Fade for cue volume. To repurpose an EQ Fade, choose **None** under **Audio effect**, then enable the controls you need. Rehearse EQ fades using a Lala Lai build with gain automation. [QLab audio effect fades](https://qlab.app/docs/v5/audio/fading-audio/#the-audio-fx-tab)
 
-If the Audio cue is inactive or its assigned EQ is unavailable when the Fade reaches its action, Inkue holds the Fade and its automatic continuation. Check **Health**, start the Audio cue with the effect enabled, and retry the Fade. For a held Group, stop the Group and retry it from the intended position.
+If the Audio cue is inactive or its assigned EQ is unavailable when the Fade reaches its action, Lala Lai holds the Fade and its automatic continuation. Check **Health**, start the Audio cue with the effect enabled, and retry the Fade. For a held Group, stop the Group and retry it from the intended position.
 
 ## Fade or monitor a live input
 
@@ -139,7 +139,7 @@ Use a practice track with three easy-to-hear sections. Cue **M1** should play an
 3. GO M1 and wait through at least two repeats. GO M2 halfway through the repeating phrase. Listen for the rest of that phrase and one complete ending. Repeat with M2 close to the start of the phrase. The caller controls the request and the music controls the exit point.
 4. On an imported show, compare every marker and segment count with QLab. A zero-play segment, a whole-cue repeat combined with slices, or a separate next cue timed to the release boundary needs reconstruction. The affected cue opens disarmed with its review details. Test that the next sound or lighting cue lands on the intended beat before arming it for the show.
 
-The Cookbook examples use loops to hold a conductor’s mix and to trigger independent cues at slice boundaries. A separate cue placed after a Devamp in Inkue needs its own timing decision. Devamp completes when the operator requests the release, while the target finishes its current pass. [QLab 3 audio inspector](https://qlab.app/docs/v3/audio/audio-cues/) · [QLab 4 Devamp settings](https://qlab.app/docs/v4/control/devamp-cues/) · [Mixing Stems](https://qlab.app/cookbook/mixing-stems/) · [Devamps Demystified](https://qlab.app/cookbook/devamps-demystified/)
+The Cookbook examples use loops to hold a conductor’s mix and to trigger independent cues at slice boundaries. A separate cue placed after a Devamp in Lala Lai needs its own timing decision. Devamp completes when the operator requests the release, while the target finishes its current pass. [QLab 3 audio inspector](https://qlab.app/docs/v3/audio/audio-cues/) · [QLab 4 Devamp settings](https://qlab.app/docs/v4/control/devamp-cues/) · [Mixing Stems](https://qlab.app/cookbook/mixing-stems/) · [Devamps Demystified](https://qlab.app/cookbook/devamps-demystified/)
 
 ### Release a whole Audio loop
 
@@ -169,13 +169,13 @@ For this exercise, a prop radio is heard from the left of the audience with some
 3. Open the second cue’s panner, choose **Studio A**, place the source at **Hallway** and apply. With an isolated stereo monitor at rehearsal level, GO each cue and listen for the two positions. Saving or previewing a map leaves every cue’s routes as they were. Apply updates the selected input of the selected cue, including its active voice if it is playing.
 4. Edit **Studio A** from the second cue and change the Hallway’s right output to −18 dB. Save the map and compare both cues’ matrices. They still use their previous calibration. Apply the revised mix to the second cue, then save and reopen. Confirm the radio stays at 0 and −12 dB and the hallway uses −18 dB on the right. Delete the map from the library and reopen again to verify both mixes survive.
 
-A mark specifies the whole mix at one location. Between marks, Inkue interpolates each output in power with greater weight on the closest marks. Map revisions match the output patch ID, device and ordered channel assignment. If the assignment changes, create a map for that assignment before applying another mix. Verify physical routing on the destination desk after transferring a workspace. The import review calls out QLab object audio for manual reconstruction. Map-owned audio objects, filters, spread, and QLab object-map import remain open. [QLab The Audio Map Editor](https://qlab.app/docs/v5/audio/audio-map-editor/) · [QLab Object Audio Basics](https://qlab.app/docs/v5/tutorials/object-audio-basics/)
+A mark specifies the whole mix at one location. Between marks, Lala Lai interpolates each output in power with greater weight on the closest marks. Map revisions match the output patch ID, device and ordered channel assignment. If the assignment changes, create a map for that assignment before applying another mix. Verify physical routing on the destination desk after transferring a workspace. The import review calls out QLab object audio for manual reconstruction. Map-owned audio objects, filters, spread, and QLab object-map import remain open. [QLab The Audio Map Editor](https://qlab.app/docs/v5/audio/audio-map-editor/) · [QLab Object Audio Basics](https://qlab.app/docs/v5/tutorials/object-audio-basics/)
 
 ### Calibrate floor and overhead positions
 
 1. Give two marks the same X and Y coordinates. In **Elevation (X/Z)**, put the floor mark at Z 0 and the overhead mark at Z 100. The elevation view lets you place marks and sources along X and Z while preserving their Y coordinates.
 2. Give the floor and overhead marks different output levels. Place the source at each mark to check its exact mix. Move the source to Z 50 at the same X and Y to preview the midpoint. A movement Fade between those marks changes the source height over time.
-3. Save and reopen using an Inkue build with height support. Older planar maps use Z 0.
+3. Save and reopen using a Lala Lai build with height support. Older planar maps use Z 0.
 
 ### Verify a calibration on the live outputs
 
@@ -213,7 +213,7 @@ Main trim applies equally to all channels of a file Audio cue. Its range is −6
 
 1. On a quiet rehearsal desk, assign a file Audio cue to an Output Patch with different device channels for each logical output. For example, route **Left monitor** to device channel 3 and **Right monitor** to device channel 1. Turn on **Require named device for Audio GO** for that patch. On Linux, use the direct ALSA hardware output for this check.
 2. Play a quiet, steady stereo source. Open **Trim → Per-output trim** and set **Left monitor · ch 3** to −6 dB. At the interface or console, device channel 3 should fall by 6 dB while device channel 1 holds. Run a Fade that targets the Audio cue’s main level. Both outputs should follow the Fade and keep their 6 dB difference. Repeat with the cue’s crosspoint matrix enabled.
-3. Save and reopen. Run the cue and confirm the saved compensation. Stop the cue, swap the device channel order in the patch and try GO at rehearsal level. Inkue holds the cue and reports the stale trim in preflight. Review the assignment, choose **Clear output trims** in **Trim**, and enter the correction for the new device channel.
+3. Save and reopen. Run the cue and confirm the saved compensation. Stop the cue, swap the device channel order in the patch and try GO at rehearsal level. Lala Lai holds the cue and reports the stale trim in preflight. Review the assignment, choose **Clear output trims** in **Trim**, and enter the correction for the new device channel.
 
 Per-output trim multiplies the complete cue signal for that output after the programmed mix. Patches that combine several cue outputs onto the same physical channel need distinct device assignments to use independent trims. Other cues on the patch keep their own levels. [QLab Trim](https://reference.qlab.app/docs/v5/audio/audio-cues/#the-trim-tab)
 
@@ -228,7 +228,7 @@ Movement updates one input row on the desk’s control clock. This workflow uses
 
 ## Audition a trimmed clip in headphones on Linux
 
-1. Connect the house and the operator headphones as two independently routed PipeWire outputs. Confirm their physical destinations on the venue console or interface. Select the named house output in **Audio Preferences**. In the workspace’s output patches, assign each device by name. Inkue refuses an audition if the live output is unknown, if a patch uses an unresolved alias such as System Default, or if a show patch uses the headphone device. This workflow uses PipeWire, WirePlumber and the `pw-play` utility (Debian package `pipewire-bin`).
+1. Connect the house and the operator headphones as two independently routed PipeWire outputs. Confirm their physical destinations on the venue console or interface. Select the named house output in **Audio Preferences**. In the workspace’s output patches, assign each device by name. Lala Lai refuses an audition if the live output is unknown, if a patch uses an unresolved alias such as System Default, or if a show patch uses the headphone device. This workflow uses PipeWire, WirePlumber and the `pw-play` utility (Debian package `pipewire-bin`).
 2. Add a stereo Audio cue with an obvious opening and set its start and end trims around a short phrase. Set a different cue at the playhead. In the Audio cue’s **Time** tab, expand the waveform to open the clip editor. Choose **Headphone output**, leave **Monitor level** at −18 dB, select **Source only** under **Audition signal**, then click **Audition clip**.
 3. Listen for one pass of the trimmed phrase. Confirm the house is silent, the playhead stays on the other cue and any follow cue remains in standby. **Stop audition** ends only the monitor pass. Closing the editor, switching clips, changing output routing and panic stop also cancel it. The monitor level resets to −18 dB when the editor reopens. The headphone device selection is remembered locally.
 4. During rehearsal, disconnect the headphones during a second pass. Monitor the house. The audition should end without appearing there. Reconnect the headphones, click **Refresh outputs**, and audition again.

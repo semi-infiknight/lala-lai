@@ -1,0 +1,29 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Lala Lai brand mark — an art-deco spotlight fan behind a GO triangle.
+       Flat, high-contrast shapes inspired by jazz-age theatre poster art. -->
+  <defs>
+    <clipPath id="square">
+      <rect x="0" y="0" width="1024" height="1024" rx="204.8" />
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="204.8" fill="#12343D"/>
+  <!-- deco sunburst fan, radiating from the triangle's centre -->
+  <g clip-path="url(#square)">
+    <g fill="#E9B44C">
+      <polygon points="512,512 -412,1152 -596,968" opacity="0.95"/>
+      <polygon points="512,512 -142,1194 -298,1002" opacity="0.9"/>
+      <polygon points="512,512 148,1194 40,996" opacity="0.95"/>
+      <polygon points="512,512 434,1224 358,1010" opacity="0.9"/>
+      <polygon points="512,512 714,1218 754,994" opacity="0.95"/>
+      <polygon points="512,512 972,1124 1058,936" opacity="0.9"/>
+      <polygon points="512,512 1216,872 1360,726" opacity="0.95"/>
+    </g>
+    <ellipse cx="512" cy="980" rx="380" ry="70" fill="#0B2027" opacity="0.35"/>
+  </g>
+  <!-- the GO triangle, cream with a flat orange offset shadow -->
+  <polygon points="452,338 452,742 764,540" fill="#E8672E"/>
+  <polygon points="428,314 428,718 740,516" fill="#F5EAD3"/>
+  <!-- the spotlight dot -->
+  <circle cx="330" cy="300" r="52" fill="#E9B44C"/>
+  <circle cx="330" cy="300" r="24" fill="#F5EAD3" opacity="0.9"/>
+</svg>

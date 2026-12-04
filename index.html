@@ -2,84 +2,84 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/inkue-icon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/lala-lai-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Inkue</title>
+    <title>Lala Lai</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Limelight&display=swap" rel="stylesheet" />
     <style>
       /* ── Theme tokens ─────────────────────────────────────────────────────── */
       :root, :root[data-theme="dark"] {
-        --wc-bg-deepest:   #0a0a0d;
-        --wc-bg-app:       #0d0d10;
-        --wc-bg-surface:   #16151a;
-        --wc-bg-input:     #131217;
-        --wc-bg-hover:     #1c1b22;
-        --wc-bg-selected:  rgba(61, 186, 111, 0.14);
-        --wc-bg-running:   #112016;
-        --wc-bg-paused:    #221604;
-        --wc-bg-group:     #0b0a0e;
-        --wc-bg-drag-over: #112016;
-        --wc-border:        #222130;
-        --wc-border-strong: #2a2838;
-        --wc-text-bright:    #f2f0f7;
-        --wc-text:           #e8e6f0;
-        --wc-text-secondary: #7a788a;
-        --wc-text-muted:     #56546a;
-        --wc-text-faint:     #3a3848;
-        --wc-accent:       #3dba6f;
-        --wc-accent-hover: #34a862;
-        --wc-accent-fg:    #06140c;
-        --wc-accent-dim:   rgba(61, 186, 111, 0.15);
+        --wc-bg-deepest:   #0b1418;
+        --wc-bg-app:       #0e1a1f;
+        --wc-bg-surface:   #14262c;
+        --wc-bg-input:     #101f24;
+        --wc-bg-hover:     #1a3037;
+        --wc-bg-selected:  rgba(47, 163, 154, 0.16);
+        --wc-bg-running:   #0f2a1f;
+        --wc-bg-paused:    #2b1d08;
+        --wc-bg-group:     #0c181d;
+        --wc-bg-drag-over: #0f2a22;
+        --wc-border:        #1f3a41;
+        --wc-border-strong: #2a4b53;
+        --wc-text-bright:    #f4efe2;
+        --wc-text:           #e6e0d0;
+        --wc-text-secondary: #8b968f;
+        --wc-text-muted:     #5c6a66;
+        --wc-text-faint:     #3c4a48;
+        --wc-accent:       #2fa39a;
+        --wc-accent-hover: #278a83;
+        --wc-accent-fg:    #06211e;
+        --wc-accent-dim:   rgba(47, 163, 154, 0.16);
         color-scheme: dark;
       }
       :root[data-theme="navy"] {
-        --wc-bg-deepest:   #08090f;
-        --wc-bg-app:       #0f1117;
-        --wc-bg-surface:   #171c28;
-        --wc-bg-input:     #0c0e16;
-        --wc-bg-hover:     #1e2438;
-        --wc-bg-selected:  rgba(34, 197, 94, 0.15);
-        --wc-bg-running:   #0a1f14;
-        --wc-bg-paused:    #1a1a08;
-        --wc-bg-group:     #0b0e18;
-        --wc-bg-drag-over: #0c1f12;
-        --wc-border:        #1c2238;
-        --wc-border-strong: #28304c;
-        --wc-text-bright:    #e8edf8;
-        --wc-text:           #bcc8e0;
-        --wc-text-secondary: #5e6e94;
-        --wc-text-muted:     #404e6a;
+        --wc-bg-deepest:   #07080e;
+        --wc-bg-app:       #0e1220;
+        --wc-bg-surface:   #161c2c;
+        --wc-bg-input:     #0b0f1c;
+        --wc-bg-hover:     #1d2438;
+        --wc-bg-selected:  rgba(233, 180, 76, 0.14);
+        --wc-bg-running:   #0a2116;
+        --wc-bg-paused:    #221c08;
+        --wc-bg-group:     #0b0f1a;
+        --wc-bg-drag-over: #0c2114;
+        --wc-border:        #1b2338;
+        --wc-border-strong: #283050;
+        --wc-text-bright:    #eae6f0;
+        --wc-text:           #bfc6dc;
+        --wc-text-secondary: #5e6a94;
+        --wc-text-muted:     #414d6e;
         --wc-text-faint:     #2c3650;
-        --wc-accent:       #22c55e;
-        --wc-accent-hover: #16a34a;
-        --wc-accent-fg:    #071a0e;
-        --wc-accent-dim:   rgba(34, 197, 94, 0.15);
+        --wc-accent:       #e0a93f;
+        --wc-accent-hover: #c99330;
+        --wc-accent-fg:    #241a05;
+        --wc-accent-dim:   rgba(233, 180, 76, 0.14);
         color-scheme: dark;
       }
       :root[data-theme="light"] {
-        --wc-bg-deepest:   #d8d2cb;
-        --wc-bg-app:       #e8e2db;
-        --wc-bg-surface:   #f0ebe4;
-        --wc-bg-input:     #f5f0ea;
-        --wc-bg-hover:     #cec8c1;
-        --wc-bg-selected:  rgba(185, 100, 0, 0.14);
-        --wc-bg-running:   #c8e0cc;
-        --wc-bg-paused:    #f0d8a8;
-        --wc-bg-group:     #dedad3;
-        --wc-bg-drag-over: #c8e0c8;
-        --wc-border:        #b8b2aa;
-        --wc-border-strong: #a09890;
-        --wc-text-bright:    #100d0a;
-        --wc-text:           #1e1a16;
-        --wc-text-secondary: #484038;
-        --wc-text-muted:     #706860;
-        --wc-text-faint:     #988880;
-        --wc-accent:       #15803d;
-        --wc-accent-hover: #166534;
+        --wc-bg-deepest:   #d9cfba;
+        --wc-bg-app:       #efe6d4;
+        --wc-bg-surface:   #f7f0e2;
+        --wc-bg-input:     #fbf5ea;
+        --wc-bg-hover:     #e2d6bf;
+        --wc-bg-selected:  rgba(15, 107, 99, 0.12);
+        --wc-bg-running:   #cde6d8;
+        --wc-bg-paused:    #f2dda8;
+        --wc-bg-group:     #e6ddcb;
+        --wc-bg-drag-over: #cde6d8;
+        --wc-border:        #c2b49a;
+        --wc-border-strong: #a8947a;
+        --wc-text-bright:    #17130c;
+        --wc-text:           #241f15;
+        --wc-text-secondary: #4c4232;
+        --wc-text-muted:     #6f6350;
+        --wc-text-faint:     #978871;
+        --wc-accent:       #0f6b63;
+        --wc-accent-hover: #0c5851;
         --wc-accent-fg:    #ffffff;
-        --wc-accent-dim:   rgba(21, 128, 61, 0.16);
+        --wc-accent-dim:   rgba(15, 107, 99, 0.14);
         color-scheme: light;
       }
 

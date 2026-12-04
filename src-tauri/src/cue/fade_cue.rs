@@ -542,7 +542,7 @@ impl FadeCue {
         Ok(PictureFadeRevertResult { geometry, saturation, other_color })
     }
 
-    /// The legacy single-curve name for this cue, so an older Inkue opening the
+    /// The legacy single-curve name for this cue, so an older Lala Lai opening the
     /// file still gets approximately the right shape.
     fn legacy_curve(&self) -> FadeCurve {
         match self.shapes.up.kind {

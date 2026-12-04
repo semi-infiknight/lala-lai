@@ -101,7 +101,7 @@ export function CueListWindow({ kind }: { kind: "cart" | "sequential" }) {
 
   const title = snapshot && [snapshot.number, snapshot.name].filter(Boolean).join(" ");
   useEffect(() => {
-    if (title) void getCurrentWindow().setTitle(`Inkue · ${title}`).catch(() => {});
+    if (title) void getCurrentWindow().setTitle(`Lala Lai · ${title}`).catch(() => {});
   }, [title]);
 
   async function act(action: () => Promise<void>) {

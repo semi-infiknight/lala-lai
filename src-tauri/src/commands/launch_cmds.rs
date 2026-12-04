@@ -13,7 +13,9 @@ pub fn document_argument<'a>(args: impl IntoIterator<Item = &'a str>, cwd: &Path
             PathBuf::from(arg)
         };
         let ext = path.extension()?.to_str()?;
-        (ext.eq_ignore_ascii_case("inkue") || ext.eq_ignore_ascii_case("wincue"))
+        (ext.eq_ignore_ascii_case("lalalai")
+            || ext.eq_ignore_ascii_case("inkue")
+            || ext.eq_ignore_ascii_case("wincue"))
             .then(|| cwd.join(path).to_string_lossy().into_owned())
     });
     let first = files.next()?;
@@ -33,23 +35,24 @@ mod tests {
     #[test]
     fn launch_accepts_one_local_document_and_resolves_its_origin() {
         let cwd = Path::new("/tmp/shows");
-        assert_eq!(document_argument(["Evening rehearsal.INKUE"], cwd).unwrap().unwrap(),
-            cwd.join("Evening rehearsal.INKUE").to_string_lossy());
+        assert_eq!(document_argument(["Evening rehearsal.LALALAI"], cwd).unwrap().unwrap(),
+            cwd.join("Evening rehearsal.LALALAI").to_string_lossy());
         #[cfg(unix)]
-        assert_eq!(document_argument(["file:///tmp/Evening%20show.inkue"], cwd).unwrap().unwrap(),
-            "/tmp/Evening show.inkue");
+        assert_eq!(document_argument(["file:///tmp/Evening%20show.lalalai"], cwd).unwrap().unwrap(),
+            "/tmp/Evening show.lalalai");
         // Windows: file:///C:/... URLs from the shell/Explorer must resolve to
         // the drive path (runs on the windows-latest CI job).
         #[cfg(windows)]
         {
             use std::path::Path;
-            let got = document_argument(["file:///C:/shows/Evening%20show.inkue"], Path::new("C:/work")).unwrap().unwrap();
-            assert!(Path::new(&got) == Path::new("C:/shows/Evening show.inkue"), "got {got}");
+            let got = document_argument(["file:///C:/shows/Evening%20show.lalalai"], Path::new("C:/work")).unwrap().unwrap();
+            assert!(Path::new(&got) == Path::new("C:/shows/Evening show.lalalai"), "got {got}");
         }
-        assert!(document_argument(["a.inkue", "b.inkue"], cwd).unwrap().is_err());
+        assert!(document_argument(["a.lalalai", "b.lalalai"], cwd).unwrap().is_err());
         assert!(document_argument(["--help", "script.sh"], cwd).is_none());
-        // Only Inkue's own extensions open positionally — .qlab4/.qlab5 stay
-        // with QLab and are imported from inside Inkue instead.
+        // Only Lala Lai's own extensions open positionally — .qlab4/.qlab5 stay
+        // with QLab and are imported from inside the app instead (.lalalai and
+        // .wincue are accepted as legacy show documents).
         assert!(document_argument(["show.qlab5"], cwd).is_none());
         assert!(document_argument(["show.qlab4"], cwd).is_none());
         assert!(document_argument(["notes.txt"], cwd).is_none());

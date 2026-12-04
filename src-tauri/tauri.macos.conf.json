@@ -6,12 +6,12 @@
     "fileAssociations": [
       {
         "ext": [
-          "inkue"
+          "lalalai"
         ],
-        "name": "Inkue Show",
-        "description": "Inkue show file",
+        "name": "Lala Lai Show",
+        "description": "Lala Lai show file",
         "role": "Editor",
-        "mimeType": "application/x-inkue-show"
+        "mimeType": "application/x-lala-lai-show"
       }
     ]
   }

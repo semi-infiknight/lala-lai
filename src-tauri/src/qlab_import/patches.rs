@@ -1,6 +1,6 @@
 //! Workspace-level patch tables from a QLab workspace's `settings`.
 //!
-//! QLab cues reference their destinations by patch id. Inkue needs an OSC
+//! QLab cues reference their destinations by patch id. Lala Lai needs an OSC
 //! patch object for an OSC cue, and a plain **device name** for a MIDI cue —
 //! so the tables are read once up front and consulted while cues are mapped.
 
@@ -19,9 +19,9 @@ pub struct Patches {
     pub audio: Vec<Value>,
     audio_by_qlab_id: HashMap<String, (usize, Option<String>)>,
     archived_audio_names: HashMap<usize, Value>,
-    /// Inkue `osc_patches` entries, emitted into the workspace document.
+    /// Lala Lai `osc_patches` entries, emitted into the workspace document.
     pub osc: Vec<Value>,
-    /// QLab `networkPatchID` → Inkue OSC patch uuid.
+    /// QLab `networkPatchID` → Lala Lai OSC patch uuid.
     osc_by_qlab_id: HashMap<String, String>,
     /// QLab `midiPatchID` → MIDI output port name.
     midi_by_qlab_id: HashMap<String, String>,
@@ -178,7 +178,7 @@ impl Patches {
             self.osc.push(json!({
                 "id": id,
                 "name": data.get("name").and_then(Value::as_str).unwrap_or("QLab Patch"),
-                // Inkue sends to "{ip}:{port}", which resolves hostnames — but
+                // Lala Lai sends to "{ip}:{port}", which resolves hostnames — but
                 // spelling out loopback keeps a DNS lookup off the cue path.
                 "ip": if host.eq_ignore_ascii_case("localhost") { "127.0.0.1" } else { host },
                 "port": port.clamp(1, 65535),
@@ -218,7 +218,7 @@ impl Patches {
         }
     }
 
-    /// The Inkue OSC patch id for a QLab network patch, falling back to the
+    /// The Lala Lai OSC patch id for a QLab network patch, falling back to the
     /// only patch in the show (the common single-destination case).
     pub fn osc_patch(&self, qlab_id: Option<&str>) -> String {
         if let Some(id) = qlab_id.and_then(|id| self.osc_by_qlab_id.get(id)) {
@@ -279,7 +279,7 @@ fn selection_present(selection: &Value) -> bool {
     }
 }
 
-/// QLab ids are UUIDs already; normalise the case so they match Inkue's form.
+/// QLab ids are UUIDs already; normalise the case so they match Lala Lai's form.
 fn normalise_uuid(id: &str) -> String {
     uuid::Uuid::parse_str(id)
         .unwrap_or_else(|_| uuid::Uuid::new_v4())

@@ -256,7 +256,7 @@ pub(crate) fn run(
         let ws2 = Arc::clone(&workspace);
         let oe2 = Arc::clone(&output_engine);
         std::thread::Builder::new()
-            .name("inkue-timer-refresh".into())
+            .name("lala-lai-timer-refresh".into())
             .spawn(move || timer_refresh_loop(ws2, oe2))
             .expect("Failed to spawn timer refresh thread");
     }

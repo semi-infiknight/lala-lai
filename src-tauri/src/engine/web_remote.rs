@@ -1,4 +1,4 @@
-//! Web remote — a browser-based operator surface for a running Inkue desk.
+//! Web remote — a browser-based operator surface for a running Lala Lai desk.
 //!
 //! One TCP port serves a small static single-page client over HTTP and a
 //! WebSocket endpoint (`/ws`) carrying JSON. The WS protocol:
@@ -10,7 +10,7 @@
 //!      "cue_id":"..."?}
 //!     {"type":"get_state"}   {"type":"ping"}
 //!   server → client
-//!     {"type":"welcome","app":"inkue","version":...}
+//!     {"type":"welcome","app":"lala-lai","version":...}
 //!     {"type":"ack","action":...,"ok":bool,"error":...?}
 //!     {"type":"state","state":{...}}        (pushed when the show changes)
 //!     {"type":"levels","levels":{...}}      (pushed at 4 Hz while connected)
@@ -20,7 +20,7 @@
 //! remote peers must appear in the OSC allowlist (exact IP, `*`, or CIDR),
 //! otherwise the connection is refused during the HTTP handshake.
 
-use std::io::Write;
+use std::io::{Read as _, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -165,7 +165,7 @@ impl WebRemoteServer {
         let generation = self.generation.clone();
         let my_gen = self.generation.load(Ordering::SeqCst);
         let handle = std::thread::Builder::new()
-            .name("inkue-web-remote".into())
+            .name("lala-lai-web-remote".into())
             .spawn(move || run_listener(addr, backend, allowed_ips, generation, my_gen))
             .ok();
         *self.handle.lock().unwrap() = handle;
@@ -262,7 +262,7 @@ pub(crate) fn handle_client_message(text: &str, backend: &dyn RemoteBackend) -> 
     match v.get("type").and_then(Value::as_str) {
         Some("ping") => vec![json!({ "type": "pong" })],
         Some("hello") => vec![json!({
-            "type": "welcome", "app": "inkue", "version": env!("CARGO_PKG_VERSION"),
+            "type": "welcome", "app": "lala-lai", "version": env!("CARGO_PKG_VERSION"),
         })],
         Some("get_state") => vec![json!({ "type": "state", "state": backend.snapshot() })],
         Some("action") => {
@@ -296,6 +296,13 @@ fn handle_connection(stream: TcpStream, backend: Arc<dyn RemoteBackend>, txs: Ar
 
     if path != "/ws" {
         serve_static(&mut stream, &path);
+        // The request bytes were only peeked, never read. A socket dropped
+        // with unread data in its receive buffer is reset (RST) by Windows
+        // instead of closing cleanly, which strict HTTP clients report as a
+        // broken response. Consume the request, then FIN the write side.
+        let mut drain = [0u8; 8192];
+        let _ = stream.read(&mut drain);
+        let _ = stream.shutdown(std::net::Shutdown::Both);
         return;
     }
 
@@ -314,7 +321,7 @@ fn handle_connection(stream: TcpStream, backend: Arc<dyn RemoteBackend>, txs: Ar
     let (tx, rx) = crossbeam_channel::unbounded::<String>();
 
     // Greet immediately, then register the sender for broadcaster pushes.
-    let greeting = json!({ "type": "welcome", "app": "inkue", "version": env!("CARGO_PKG_VERSION") }).to_string();
+    let greeting = json!({ "type": "welcome", "app": "lala-lai", "version": env!("CARGO_PKG_VERSION") }).to_string();
     let state = json!({ "type": "state", "state": backend.snapshot() }).to_string();
     txs.lock().unwrap().push(tx.clone());
     let _ = tx.send(greeting);
@@ -532,6 +539,29 @@ mod tests {
     }
 
     #[test]
+    fn static_requests_close_gracefully_after_response() {
+        let backend = Arc::new(MockBackend { actions: Mutex::new(Vec::new()) });
+        let allowed = Arc::new(|| vec!["*".to_string()]);
+        let port = free_port();
+        let server = WebRemoteServer::start(
+            WebRemoteConfig { enabled: true, port, bind: "127.0.0.1".into() },
+            backend,
+            allowed,
+        );
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("listener should accept");
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        stream.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").unwrap();
+        let mut response = Vec::new();
+        // The request bytes are peeked, never read. Dropping the socket with
+        // the request still unread makes the OS reset the connection, which
+        // strict HTTP clients surface as a failed transfer.
+        stream.read_to_end(&mut response).expect("static response should end with a clean EOF, not a reset");
+        let text = String::from_utf8_lossy(&response);
+        assert!(text.starts_with("HTTP/1.1 200 OK"), "got: {text}");
+        drop(server);
+    }
+
+    #[test]
     fn reconfigure_moves_and_stops_the_listener() {
         let backend = Arc::new(MockBackend { actions: Mutex::new(Vec::new()) });
         let allowed = Arc::new(|| vec!["*".to_string()]);
@@ -581,7 +611,7 @@ mod tests {
                 let mut reader = tungstenite::accept_hdr(stream, |_req: &tungstenite::handshake::server::Request, resp| Ok(resp)).unwrap();
                 let writer = tungstenite::WebSocket::from_raw_socket(writer_stream, Role::Server, None);
                 let mut writer = writer;
-                let _ = writer.send(Message::Text(json!({"type":"welcome","app":"inkue","version":"test"}).to_string().into()));
+                let _ = writer.send(Message::Text(json!({"type":"welcome","app":"lala-lai","version":"test"}).to_string().into()));
                 let _ = writer.send(Message::Text(json!({"type":"state","state":b2.snapshot()}).to_string().into()));
                 while let Ok(msg) = reader.read() {
                     let Ok(text) = msg.to_text() else { continue };

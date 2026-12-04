@@ -55,7 +55,7 @@ code{font-family:ui-monospace,monospace;font-size:.93em;overflow-wrap:anywhere}p
 @media print{body{background:white;font-size:10pt;color:black}.wrap{display:block;padding:0}nav{position:static;max-height:none;overflow:visible;border:0}section{break-before:page;border:0;margin:0;padding:0}.back{display:none}a{color:inherit}tr,pre{break-inside:avoid}thead{display:table-header-group}}
 '''
 out = args.output
-out.write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Inkue operator manual</title><style>'+css+'</style></head><body><div class="wrap"><nav id="contents" aria-label="Contents"><h2>Inkue operator manual</h2><ol>'+toc+'</ol></nav><main>'+''.join(contents)+'</main></div></body></html>')
+out.write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lala Lai operator manual</title><style>'+css+'</style></head><body><div class="wrap"><nav id="contents" aria-label="Contents"><h2>Lala Lai operator manual</h2><ol>'+toc+'</ol></nav><main>'+''.join(contents)+'</main></div></body></html>')
 class Check(HTMLParser):
     def __init__(self):
         super().__init__()

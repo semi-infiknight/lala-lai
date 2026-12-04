@@ -1,20 +1,20 @@
 [package]
-name = "inkue"
+name = "lala-lai"
 version = "1.4.2"
 edition = "2021"
 description = "Professional, cross-platform show-control application for live events"
-authors = ["Inkue contributors"]
+authors = ["Lala Lai contributors"]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/FonograF/Inkue"
-homepage = "https://github.com/FonograF/Inkue"
+repository = "https://github.com/semi-infiknight/lala-lai"
+homepage = "https://github.com/semi-infiknight/lala-lai"
 readme = "../README.md"
 
 [lib]
-name = "inkue_lib"
+name = "lala_lai_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "inkue"
+name = "lala-lai"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -25,7 +25,7 @@ tempfile = "3"
 sha2 = "0.10"
 httparse = "1"
 tiny_http = "0.12"
-inkue-control = { path = "../crates/control" }
+lala-lai-control = { path = "../crates/control" }
 tauri = { version = "2", features = ["macos-private-api"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"

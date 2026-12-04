@@ -85,7 +85,7 @@ export function OutputSplitEditor({ document, outputs, onApplied, onRefresh }: {
   function exportChart() {
     if (!validOverlap) return;
     void run(async () => {
-      const path = await save({ defaultPath: "Inkue alignment chart.png", filters: [{ name: "PNG", extensions: ["png"] }] });
+      const path = await save({ defaultPath: "Lala Lai alignment chart.png", filters: [{ name: "PNG", extensions: ["png"] }] });
       if (!path) return;
       await exportProjectionChart(path, direction, overlap);
       setMessage("Chart saved. Target this PNG from an Image cue on each output and choose Stretch in Geometry.");

@@ -208,7 +208,7 @@ pub struct CueList {
     pub number: Option<String>,
     /// Sequential (playhead-driven) or Cart (each tile fires independently).
     pub mode: CueListMode,
-    /// Older Inkue carts ran list GO and followed their cue chains.
+    /// Older Lala Lai carts ran list GO and followed their cue chains.
     pub chain_cart_cues: bool,
     pub cart_layout: Option<CartLayout>,
     /// Cues in their display/execution order.
@@ -1321,7 +1321,7 @@ impl CueList {
 
     fn sequence_destination(&self, current: Option<usize>, forward: bool) -> Option<usize> {
         // A QLab cue sequence is a run of Auto-Continue/Auto-Follow links.
-        // Only armed cues participate in Inkue's continuation path.
+        // Only armed cues participate in Lala Lai's continuation path.
         let mut head = true;
         let mut starts = Vec::new();
         for (index, cue) in self.cues.iter().enumerate().filter(|(_, cue)| !cue.is_disabled()) {

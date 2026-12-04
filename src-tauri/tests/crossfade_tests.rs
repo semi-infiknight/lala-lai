@@ -15,16 +15,16 @@ use common::{
     full_registry, recording_context, recording_context_with_crossfades,
     recording_context_with_video_audio, CallLog, CrossfadeSim, EngineCall,
 };
-use inkue_lib::cue::context::CueContext;
-use inkue_lib::cue::fade_cue::{FadeCue, RelativeGeometry};
-use inkue_lib::cue::group_cue::GroupCue;
-use inkue_lib::cue::registry::CueRegistry;
-use inkue_lib::cue::traits::Cue;
-use inkue_lib::cue::types::{ContinueMode, CueType, GroupMode};
-use inkue_lib::engine::output_engine::{LayerStyle, SilentSpeedOrigin, VideoGeometry, VideoGeometryUpdate, VideoTranslation};
-use inkue_lib::show::crossfade;
-use inkue_lib::show::cue_list::CueList;
-use inkue_lib::show::transport::{GoResult, Transport};
+use lala_lai_lib::cue::context::CueContext;
+use lala_lai_lib::cue::fade_cue::{FadeCue, RelativeGeometry};
+use lala_lai_lib::cue::group_cue::GroupCue;
+use lala_lai_lib::cue::registry::CueRegistry;
+use lala_lai_lib::cue::traits::Cue;
+use lala_lai_lib::cue::types::{ContinueMode, CueType, GroupMode};
+use lala_lai_lib::engine::output_engine::{LayerStyle, SilentSpeedOrigin, VideoGeometry, VideoGeometryUpdate, VideoTranslation};
+use lala_lai_lib::show::crossfade;
+use lala_lai_lib::show::cue_list::CueList;
+use lala_lai_lib::show::transport::{GoResult, Transport};
 use uuid::Uuid;
 
 // ---------------------------------------------------------------------------
@@ -544,7 +544,7 @@ fn saturation_only_fade_keeps_geometry_and_returns_to_saved_colour_on_fresh_go()
 
 #[test]
 fn picture_color_fade_can_revert_parameters_independently_after_live_edits() {
-    use inkue_lib::engine::output_engine::PictureColorParameter::{Contrast, Hue};
+    use lala_lai_lib::engine::output_engine::PictureColorParameter::{Contrast, Hue};
 
     let registry = full_registry();
     let (ctx, _rx, _) = recording_context();

@@ -17,12 +17,12 @@ scratch=$(mktemp -d)
 export XDG_RUNTIME_DIR="$scratch" XDG_DATA_HOME="$scratch/data" XDG_CONFIG_HOME="$scratch/config"
 export XDG_CACHE_HOME="$scratch/cache" XDG_STATE_HOME="$scratch/state"
 unset PIPEWIRE_RUNTIME_DIR PIPEWIRE_REMOTE
-export INKUE_REHEARSAL_PRIVATE_RUNTIME="$scratch"
+export LALA_LAI_REHEARSAL_PRIVATE_RUNTIME="$scratch"
 export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
 trap 'rm -rf -- "$scratch"' EXIT
-graph_quantum=${INKUE_REHEARSAL_QUANTUM:-}
+graph_quantum=${LALA_LAI_REHEARSAL_QUANTUM:-}
 case "$graph_quantum" in ''|64|128|256|512|1024|2048) ;; *) echo "Unsupported rehearsal quantum" >&2; exit 2;; esac
-app_buffer=${INKUE_REHEARSAL_APP_BUFFER:-}
+app_buffer=${LALA_LAI_REHEARSAL_APP_BUFFER:-}
 case "$app_buffer" in ''|64|128|256|512|1024|2048) ;; *) echo "Unsupported rehearsal audio buffer" >&2; exit 2;; esac
 export evidence seconds script_dir graph_quantum app_buffer
 dbus-run-session -- sh -eu <<'SESSION'
@@ -35,30 +35,30 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir -p "$XDG_CONFIG_HOME/Inkue" "$XDG_DATA_HOME"
-binary=$(command -v inkue)
-show=$(dpkg-query -L inkue | awk '/\/rehearsal\/Operator rehearsal\.inkue$/ {print;exit}')
+mkdir -p "$XDG_CONFIG_HOME/LalaLai" "$XDG_DATA_HOME"
+binary=$(command -v lala-lai)
+show=$(dpkg-query -L lala-lai | awk '/\/rehearsal\/Operator rehearsal.inkue$/ {print;exit}')
 test -f "$show"
-desktop=$(dpkg-query -L inkue | awk '/\/applications\/[^/]+\.desktop$/ {print;exit}')
+desktop=$(dpkg-query -L lala-lai | awk '/\/applications\/[^/]+\.desktop$/ {print;exit}')
 test -f "$desktop"
 grep -E '^(Exec|MimeType)=' "$desktop" >"$evidence/association.txt"
 grep -Eq '^Exec=.*%[fFuU]' "$desktop"
-grep -Fq 'application/x-inkue-workspace' "$desktop"
-test -f /usr/share/mime/packages/inkue-workspace.xml
+grep -Fq 'application/x-lala-lai-show' "$desktop"
+test -f /usr/share/mime/packages/lala-lai-workspace.xml
 gio info -a standard::content-type "$show" >>"$evidence/association.txt"
-grep -Fq 'standard::content-type: application/x-inkue-workspace' "$evidence/association.txt"
+grep -Fq 'standard::content-type: application/x-lala-lai-show' "$evidence/association.txt"
 {
-  cat /usr/share/doc/inkue/desk-build.json
-  dpkg-query -W -f='Package ${Package} ${Version} ${Architecture}\n' inkue
+  cat /usr/share/doc/lala-lai/desk-build.json
+  dpkg-query -W -f='Package ${Package} ${Version} ${Architecture}\n' lala-lai
   sha256sum "$binary" "$show" "$(dirname "$show")/standby.wav"
   uname -srmo
   date -u
 } > "$evidence/installation.txt"
 port=$(python3 -c 'import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-printf '{"enabled":true,"port":%s,"allowed_ips":["127.0.0.1"]}\n' "$port" >"$XDG_CONFIG_HOME/Inkue/osc.json"
+printf '{"enabled":true,"port":%s,"allowed_ips":["127.0.0.1"]}\n' "$port" >"$XDG_CONFIG_HOME/LalaLai/osc.json"
 if test -n "$app_buffer"; then
-  printf '{"buffer_size":%s}\n' "$app_buffer" > "$XDG_CONFIG_HOME/Inkue/audio.json"
-  cp "$XDG_CONFIG_HOME/Inkue/audio.json" "$evidence/audio-config.json"
+  printf '{"buffer_size":%s}\n' "$app_buffer" > "$XDG_CONFIG_HOME/LalaLai/audio.json"
+  cp "$XDG_CONFIG_HOME/LalaLai/audio.json" "$evidence/audio-config.json"
 fi
 if test -r /sys/fs/cgroup/cpu.stat; then cat /sys/fs/cgroup/cpu.stat > "$evidence/cpu-start.txt"; fi
 Xvfb -displayfd 1 -screen 0 1280x800x24 -nolisten tcp >"$XDG_RUNTIME_DIR/display" 2>"$evidence/display.log" &
@@ -90,7 +90,7 @@ grep -q 'node.name = "rehearsal"' "$evidence/sink.txt"
 wpctl set-volume @DEFAULT_AUDIO_SINK@ 1
 wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
 wpctl get-volume @DEFAULT_AUDIO_SINK@ >>"$evidence/sink.txt"
-if test "${INKUE_REHEARSAL_TRACE:-0}" = 1; then
+if test "${LALA_LAI_REHEARSAL_TRACE:-0}" = 1; then
   stdbuf -oL pw-top -b > "$evidence/graph.log" 2>&1 &
   children="$! $children"
 fi
@@ -110,8 +110,8 @@ done
 test "$(grep -Fc "Opened workspace: $show" "$evidence/desk.log")" -ge 2
 # Let the desk adopt the newly opened workspace before sending numbered OSC GO.
 sleep 2
-if test "${INKUE_REHEARSAL_SCREENSHOT:-0}" = 1; then
-  main=$(xdotool search --onlyvisible --name '^Inkue$' | head -1)
+if test "${LALA_LAI_REHEARSAL_SCREENSHOT:-0}" = 1; then
+  main=$(xdotool search --onlyvisible --name '^Lala Lai$' | head -1)
   xdotool windowfocus --sync "$main" key F5
   sleep .5
   xwd -silent -id "$main" -out "$evidence/show-mode.xwd"

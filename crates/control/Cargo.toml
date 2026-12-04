@@ -1,9 +1,9 @@
 [package]
-name = "inkue-control"
+name = "lala-lai-control"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Reviewable audio cue sheets for Inkue"
+description = "Reviewable audio cue sheets for Lala Lai"
 
 [dependencies]
 anyhow = "1"

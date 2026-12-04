@@ -1,4 +1,12 @@
-# Inkue — Project state as of 2026-12-04
+# Lala Lai — Project state as of 2026-12-04
+
+Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
+for) before the first release was ever published, so no installed client or
+published artifact carries the old name. The upstream project this codebase
+started from is [FonograF/Lala Lai](https://github.com/FonograF/Lala Lai); the rename
+is complete in identity and branding (product name, binary, bundle id
+`com.lalalai.show`, show extension `.lalalai`, OSC namespace `/lalalai/`,
+config dir `LalaLai`), and legacy `.lalalai`/`.wincue` documents still open.
 
 ## Current version: 1.4.2 — operator desk features (QLab 5/3 import depth, audio matrices and
 pitch-preserving rate, output regions and masks, fixture profiles, carts and cue-list windows,
@@ -34,7 +42,7 @@ three OS.
   The `asio-support` feature needs a real MSVC environment (`vcvarsall.bat`),
   so it is checked in CI instead — `ci.yml` `check-windows` now runs
   `cargo check --features asio-support` + `cargo clippy --all-targets`.
-- `.inkue` file association registered per platform (`tauri.windows.conf.json`
+- `.lalalai` file association registered per platform (`tauri.windows.conf.json`
   / `tauri.macos.conf.json` `bundle.fileAssociations`; Linux already had its own
   in `tauri.linux.conf.json`). Double-click opens the show: argv on
   Windows/Linux, Apple event (`RunEvent::Opened`) on macOS; a second launch
@@ -58,7 +66,7 @@ three OS.
   stream URLs are not blocked by ATS (desk UI loads only bundled local
   content); `Entitlements.plist` + `hardenedRuntime` (added with the
   installer batch) cover network/camera/mic for future notarization;
-  `RunEvent::Opened` handler + `.inkue` fileAssociation in
+  `RunEvent::Opened` handler + `.lalalai` fileAssociation in
   `tauri.macos.conf.json` make Finder double-click open shows in the running
   instance; universal DMG build is CI-only (intel runner builds the x86_64
   libmpv bundle, arm64 runner merges with `lipo`). Both apple targets pass
@@ -75,11 +83,11 @@ Run on the release-shaped installer (`--features asio-support`, pinned libmpv), 
 installed copy — not a dev build. Hybrid graphics: Intel Arc iGPU + RTX 4070.
 
 - **Install**: NSIS per-user, **no UAC prompt**, Start-menu shortcut, `uninstall.exe` and an
-  HKCU uninstall entry showing `DisplayVersion 1.4.2`; `inkue.exe`, `libmpv-2.dll` and the
-  rehearsal resources land under `%LOCALAPPDATA%\Inkue`.
-- **Associations**: `.inkue` → progid `Inkue Show` → `inkue.exe "%1"`; `.qlab5`, `.qlab4`
+  HKCU uninstall entry showing `DisplayVersion 1.4.2`; `lala-lai.exe`, `libmpv-2.dll` and the
+  rehearsal resources land under `%LOCALAPPDATA%\Lala Lai`.
+- **Associations**: `.lalalai` → progid `Lala Lai Show` → `lala-lai.exe "%1"`; `.qlab5`, `.qlab4`
   and `.wincue` deliberately unassociated.
-- **Launch**: opening a `.inkue` from argv shows it; a second launch while Inkue runs is
+- **Launch**: opening a `.lalalai` from argv shows it; a second launch while Lala Lai runs is
   forwarded to the same process (Task Manager stays at one) and opens the new show there.
 - **Font**: `DSEG7Classic-Regular.ttf` installed into `%LOCALAPPDATA%\Microsoft\Windows\Fonts`
   with the HKCU `Fonts` entry holding the full path.
@@ -110,7 +118,7 @@ Upstream 1.4.1 recorded 564 — the suite has nearly doubled with this branch's 
 564 on 2026-10-28, clippy clean on
 Windows and on Linux in WSL Ubuntu 24.04 with the native PipeWire host; 562 on 2026-10-23 on both; 539 on 2026-10-06;
 530 earlier that day on Windows and on Linux in WSL Ubuntu 24.04; 465 on 2026-10-05; run the full
-`cargo test` from `src-tauri/` after closing the dev server, which holds `inkue.exe` /
+`cargo test` from `src-tauri/` after closing the dev server, which holds `lala-lai.exe` /
 `libmpv-2.dll`. Never force-kill `cargo` mid-build — corrupts the incremental cache
 → `LNK anon.*.llvm.*`; if it happens, delete `target/debug/incremental`).
 DMX engine + sink, fixtures, groups, Light Cue; live input resampler + Mic Cue; TC
@@ -131,7 +139,7 @@ banners, screen ordering), QLab stages/surfaces → outputs**. Plus integration 
 (`cue_behavior_tests`, `transport_go_tests`, `crossfade_tests`, …): group completion
 end-to-end, fade drives every group child voice, logger flood guard, crossfade set-up
 (pre-waits, picture wait, pause/stop, abandon, groups, plain-fade fallback). Opt-in:
-`qlab_import_fixture` imports a real `.qlab5` (`INKUE_QLAB_FIXTURE`).
+`qlab_import_fixture` imports a real `.qlab5` (`LALA_LAI_QLAB_FIXTURE`).
 
 ---
 
@@ -147,7 +155,7 @@ end-to-end, fade drives every group child voice, logger flood guard, crossfade s
 | Group | ✅ **Functional** | Four QLab-parity modes: **Simultaneous** (all at once, incl. Timeline via child pre-waits), **Sequential** (start-first), **Playlist** (exclusive one-at-a-time + optional loop), **Start Random** (one random child per GO, shuffle-bag); holds playhead + GO absorption for the ordered modes; drag-into-group |
 | Wait  | ✅ **Functional** | Fixed duration delay cue; registered in CueRegistry |
 | Fade  | ✅ **Functional** | UUID-based multi-target (any subset of cues, incl. **Groups** and cues nested in a group — audio voices via `all_voice_ids()`, pictures via `visual_voice_ids()`, both recursive); audio fade of **volume and/or pan**; visual fade of each target's own layer opacity; rising/falling curves; **Stop at End** hard-stops the target *cues*; **Crossfade** (`crossfade_into`): exact dissolve into a Video/Image/Camera cue, clock on its first frame, sound with the picture, cross-output, plain-fade fallback; a running Fade survives inspector edits |
-| OSC   | ✅ **Functional** | Sends UDP OSC messages on GO; multiple messages per cue; QLab `#/cue/...#` OSC-query tokens in a message address/argument resolve against the live workspace at GO (typed for a whole-argument token); inspector Messages tab + Test send button; workspace-level patches; receive server with IP allowlist + dedup cache on UDP plus a SLIP-framed TCP listener on the same port (TCP peers pinned, replies on-connection, /update pushes delivered over TCP); /inkue/pause_toggle; /inkue/select/next\|previous; QLab-style receive aliases (`/go`, `/go/{number}`, `/auditionGo` and `/auditionGo/{number}` (audition preview of the standby/numbered cue on the configured audition output — Preferences → Audio → Audition Output — without starting it or moving standby; broadcasts `auditionGo`), `/alwaysAudition [bool]` workspace setting (persisted in the show; when on, `/go` and `/go/{n}` preview on the audition output instead of starting; no-arg reads it), `/stop`, `/hardStop`, `/panic`, `/pause`, `/resume`, `/reset`, `/playhead/...`, `/cue/{number|playhead|selected}/start|preview|stop|hardStop|pause|resume|togglePause|reset|devamp|load {secs}` (`preview` starts the cue without moving standby or chaining), workspace `/togglePause`/`/save`/`/undo`/`/redo`, `/cue_id/{uuid}/...`, `/thump`, cue-level `/panic [secs]` (fade-out stop; `0` or a repeated panic hard-stops) and `/cue/…/delete` (undoable removal), `/cue/{n}/move {position} [{target_group_id}]` (undoable 1-based reorder of a top-level cue, or move into a Group at the clamped position; playhead resets when the standby cue moves), `/new {qlab cue type} [{cue_ID} [{cart_row} {cart_col}]]` cue creation (allowlisted; replies with the new cue's `uniqueID` as reply `data`, optional cue_ID is adopted), workspace scoping, plain-text port); app queries `/version`, `/workspaces`, `/fontNames`, `/fontFamiliesAndStyles`, `/workingDirectory` (read any-access, write allowlisted, tilde expansion); cue property queries (`/cue/../{number|uniqueID|isRunning|isPaused|qName|armed|continueMode|preWait|duration|qType|notes|colorName|flagged}` + `/cueLists` as QLab cue-list dictionaries with nested cue dicts, `/cue/{n}/children`, `/cueList/{id}/playbackPosition`, `/cue/{n}/liveAverageLevel/{channel}` (per-voice block peak/RMS kept in atomics by the RT mixer, answered in dB; Video meters the paired soundtrack voice)) and writes (`preWait|postWait|duration|armed|qName|qNumber|continueMode|notes|colorName|flagged` (`qNumber` sets/clears the saved cue number; query alias of `number`) incl. `flagged toggle`/`/toggle` (`duration` applies to Wait/Fade cues), plus `tempCueTargetNumber {m}`/`tempCueTargetID {uuid}` live target overrides (cleared on reset, never saved; Fade cues included) and saved `cueTargetNumber {m}`/`cueTargetID {uuid}` writes with no-arg reads (Control/Fade cues; unresolvable targets leave the saved data unchanged) and `infiniteLoop` bool/toggle on media cues and QLab 5 slice markers (`sliceMarkers` query + `sliceMarker/{index}/playCount` read/write, `-1`/`0` = infinite vamp); media props `rate` and `level/{row}/{col}` in dB plus video props `opacity|layer|blendMode|saturation|scale|rotation|translateX|translateY`, all with `/live` forms that drive the running voice/on-screen layer without saving), QLab 5.5 increment/decrement (`/cue/{n}/preWait/+ 1` or `/cue/{n}/preWait/+/1`; `continueMode +/-` cycles with rollover; `duration +/-`), `*` wildcards; `/updates 1` push channel (`/update/workspace/...` incl. `/update/workspace/{id}/disconnect` on close/replace), `/alwaysReply 1` per-message `/reply{addr}` acks, `/replyFormat` custom reply payloads, `/udpReplyPort` reply redirection, `/disconnect` + `/forgetMeNot`/`/udpKeepAlive` session control (all any-access, 61 s keepalive, pin-aware); show-control broadcast `/listen`/`/ignore`/`/eventFormat` pushing `/qlab/event/workspace/{event}[/{detail}]` (`go`/`auditionGo`/`cue/start`/`cue/stop`/`playhead` with cue `number`/`name`/`uniqueID`/`type`, bare `pauseAll`/`resumeAll`/`panicAll`/`stopAll`/`hardStopAll`/`resetAll`); `/overrides/{key} [0|1]` global overrides (all 13 QLab paths incl. sysex + network local/external in/out, gated in the engines), `/overrideWindow [0|1]` + `/toggleOverrideWindow` panel visibility, `/fullScreen [bool]` desk window full screen (no-arg reads live state) |
+| OSC   | ✅ **Functional** | Sends UDP OSC messages on GO; multiple messages per cue; QLab `#/cue/...#` OSC-query tokens in a message address/argument resolve against the live workspace at GO (typed for a whole-argument token); inspector Messages tab + Test send button; workspace-level patches; receive server with IP allowlist + dedup cache on UDP plus a SLIP-framed TCP listener on the same port (TCP peers pinned, replies on-connection, /update pushes delivered over TCP); /lalalai/pause_toggle; /lalalai/select/next\|previous; QLab-style receive aliases (`/go`, `/go/{number}`, `/auditionGo` and `/auditionGo/{number}` (audition preview of the standby/numbered cue on the configured audition output — Preferences → Audio → Audition Output — without starting it or moving standby; broadcasts `auditionGo`), `/alwaysAudition [bool]` workspace setting (persisted in the show; when on, `/go` and `/go/{n}` preview on the audition output instead of starting; no-arg reads it), `/stop`, `/hardStop`, `/panic`, `/pause`, `/resume`, `/reset`, `/playhead/...`, `/cue/{number|playhead|selected}/start|preview|stop|hardStop|pause|resume|togglePause|reset|devamp|load {secs}` (`preview` starts the cue without moving standby or chaining), workspace `/togglePause`/`/save`/`/undo`/`/redo`, `/cue_id/{uuid}/...`, `/thump`, cue-level `/panic [secs]` (fade-out stop; `0` or a repeated panic hard-stops) and `/cue/…/delete` (undoable removal), `/cue/{n}/move {position} [{target_group_id}]` (undoable 1-based reorder of a top-level cue, or move into a Group at the clamped position; playhead resets when the standby cue moves), `/new {qlab cue type} [{cue_ID} [{cart_row} {cart_col}]]` cue creation (allowlisted; replies with the new cue's `uniqueID` as reply `data`, optional cue_ID is adopted), workspace scoping, plain-text port); app queries `/version`, `/workspaces`, `/fontNames`, `/fontFamiliesAndStyles`, `/workingDirectory` (read any-access, write allowlisted, tilde expansion); cue property queries (`/cue/../{number|uniqueID|isRunning|isPaused|qName|armed|continueMode|preWait|duration|qType|notes|colorName|flagged}` + `/cueLists` as QLab cue-list dictionaries with nested cue dicts, `/cue/{n}/children`, `/cueList/{id}/playbackPosition`, `/cue/{n}/liveAverageLevel/{channel}` (per-voice block peak/RMS kept in atomics by the RT mixer, answered in dB; Video meters the paired soundtrack voice)) and writes (`preWait|postWait|duration|armed|qName|qNumber|continueMode|notes|colorName|flagged` (`qNumber` sets/clears the saved cue number; query alias of `number`) incl. `flagged toggle`/`/toggle` (`duration` applies to Wait/Fade cues), plus `tempCueTargetNumber {m}`/`tempCueTargetID {uuid}` live target overrides (cleared on reset, never saved; Fade cues included) and saved `cueTargetNumber {m}`/`cueTargetID {uuid}` writes with no-arg reads (Control/Fade cues; unresolvable targets leave the saved data unchanged) and `infiniteLoop` bool/toggle on media cues and QLab 5 slice markers (`sliceMarkers` query + `sliceMarker/{index}/playCount` read/write, `-1`/`0` = infinite vamp); media props `rate` and `level/{row}/{col}` in dB plus video props `opacity|layer|blendMode|saturation|scale|rotation|translateX|translateY`, all with `/live` forms that drive the running voice/on-screen layer without saving), QLab 5.5 increment/decrement (`/cue/{n}/preWait/+ 1` or `/cue/{n}/preWait/+/1`; `continueMode +/-` cycles with rollover; `duration +/-`), `*` wildcards; `/updates 1` push channel (`/update/workspace/...` incl. `/update/workspace/{id}/disconnect` on close/replace), `/alwaysReply 1` per-message `/reply{addr}` acks, `/replyFormat` custom reply payloads, `/udpReplyPort` reply redirection, `/disconnect` + `/forgetMeNot`/`/udpKeepAlive` session control (all any-access, 61 s keepalive, pin-aware); show-control broadcast `/listen`/`/ignore`/`/eventFormat` pushing `/qlab/event/workspace/{event}[/{detail}]` (`go`/`auditionGo`/`cue/start`/`cue/stop`/`playhead` with cue `number`/`name`/`uniqueID`/`type`, bare `pauseAll`/`resumeAll`/`panicAll`/`stopAll`/`hardStopAll`/`resetAll`); `/overrides/{key} [0|1]` global overrides (all 13 QLab paths incl. sysex + network local/external in/out, gated in the engines), `/overrideWindow [0|1]` + `/toggleOverrideWindow` panel visibility, `/fullScreen [bool]` desk window full screen (no-arg reads live state) |
 | Web remote | ✅ **Functional** | Browser desk: HTTP + WebSocket server (`web-remote.json`, default 127.0.0.1:8090, enable/port/bind in Preferences → Network); serves a static client (cue lists, standby, states, per-cue live meters, GO/Stop/Panic/HardStop/Reset, select, addressed GO, audition) and a JSON WS protocol driving the same command path as the desk/OSC; state pushed on change, levels at 4 Hz; loopback always allowed, remote peers need an OSC allowlist entry (IP/CIDR/`*`); end-to-end WS test with a mock backend |
 | MIDI  | ✅ **Functional** | Sends Note On/Off, CC, Program Change on GO; multiple messages per cue; dynamic port enumeration (midir); inspector Messages tab + Test send button; cross-platform (WinMM/CoreMIDI); MSC show-control broadcast (per-workspace enable + destinations in Preferences → Network: GO→`MSC GO {cue number}`, Stop/HardStop/Panic All→`ALL_OFF`, Reset All→`RESET`, all-call device 127 allowed, gated by the `mscOutput` override; output override gates now key on message type — Sysex vs MSC — not wire bytes; MSC receive: Lighting/Sound/Video (General) at the configured device ID + all-call 127, numbered GO/STOP/RESUME/LOAD/RESET with q_list and Q-path (q_number + q_path → hierarchical cue number, unique match across nested cues)) |
 | MIDI File | ✅ **Functional** | Plays a `.mid` to one MIDI port (QLab parity: destination + playback-rate multiplier). Tempo-map-aware parsing (`midly`) so a mid-file Set Tempo moves everything after it; real duration → completes and Auto-Follows on its own; pause/resume and seek; 1 ms timer resolution on Windows; stop releases every note the player started and lifts the sustain pedal |
@@ -259,7 +267,7 @@ end-to-end, fade drives every group child voice, logger flood guard, crossfade s
 
 ### ✅ RESOLVED (0.9.26): Linux UI froze while a video cue plays — continuous UI animation
 
-**Symptom.** On the operator's Linux box (`pnpm tauri dev`), Inkue's WebKitGTK **UI** froze
+**Symptom.** On the operator's Linux box (`pnpm tauri dev`), Lala Lai's WebKitGTK **UI** froze
 to ~0 fps *while a video cue plays* — GO/Stop only registered after ~5 s. The **video itself
 stayed fluid**. Audio cues never caused it; only video. A **production build was fluid** with
 the same clip, which is what finally localised the cause.
@@ -283,7 +291,7 @@ Audio cues put no load on the GPU, so the same continuous repaints were free →
 lagged. Dev React (StrictMode double-render, unminified) widened the gap; a production build
 had just enough compositor headroom to stay fluid.
 
-**Confirmation.** Capping the output present rate (`INKUE_OUTPUT_FPS=10`) lifted the UI from
+**Confirmation.** Capping the output present rate (`LALA_LAI_OUTPUT_FPS=10`) lifted the UI from
 0 → ~20 fps (proves the output window was starving it); disabling the LED lifted it further
 (0 → 6 fps interactive). With both UI fixes below, **dev mode + a video cue went from 0 fps
 (frozen, GO/Stop after ~5 s) to 30+ fps (responsive)**.
@@ -298,7 +306,7 @@ had just enough compositor headroom to stay fluid.
   continuous `transition`**, so each timing update is one discrete cheap commit.
 
 No backend change was needed. The output render path is already cheap (mpv render call ~3 ms,
-swap ~0.6 ms). On Linux, `INKUE_OUTPUT_BACKEND=wayland` additionally renders a correct-size
+swap ~0.6 ms). On Linux, `LALA_LAI_OUTPUT_BACKEND=wayland` additionally renders a correct-size
 (smaller) output FBO instead of the XWayland-scaled one, for extra headroom on weak iGPUs if
 ever needed.
 
@@ -318,9 +326,17 @@ this drift.
 Condensed log — what each version changed and the key files. Bug entries keep the
 fix, not the full investigation.
 
-### 1.4.2 — the desk grew past the cue list (2026-12-04)
+### 1.4.2 — renamed to Lala Lai; the desk grew past the cue list (2026-12-04)
 
-The release that makes Inkue a full operator desk rather than a QLab-style cue player.
+**Renamed Lala Lai → Lala Lai before the first release.** New product name,
+binary `lala-lai` (crate `lala-lai`, lib `lala_lai_lib`), bundle identifier
+`com.lalalai.show`, show files `.lalalai` (legacy `.lalalai`/`.wincue` still
+open; `.lalalai-template`/`.lalalai-fixture`/`.lalalaisettings` follow), OSC
+namespace `/lalalai/`, config dir `%APPDATA%\LalaLai`, and a reskin: an
+art-deco spotlight-fan mark and a warm ink-teal / cream / gold palette
+inspired by jazz-age theatre poster art, with the wordmark set in Limelight.
+
+The release that makes Lala Lai a full operator desk rather than a QLab-style cue player.
 105 commits on top of 1.4.1; `src-tauri/src` 47.5k → 92k lines, `src` 23.7k → 34.4k.
 
 **QLab 5 import, deeper** — `qlab_import/{audio_matrix, cart, fixture_patch, lighting,
@@ -428,7 +444,7 @@ per-OS bundle configs, `Entitlements.plist`, `docs/RELEASING.md`, `resources/reh
 ### 1.4.1 (2026-10-28) — Linux audio: native PipeWire host (#10, #11)
 
 - `cpal/pipewire` on Linux only; `engine/audio_host.rs` picks the host (native PipeWire
-  when the daemon answers and libpipewire ≥ 0.3.53, else ALSA; `INKUE_AUDIO_HOST=alsa`)
+  when the daemon answers and libpipewire ≥ 0.3.53, else ALSA; `LALA_LAI_AUDIO_HOST=alsa`)
   and maps stored ids: `pw:<node.name>` = that node, `default`/`pipewire` = session
   default, raw `hw:` ids still open through ALSA. Main/aux output streams, Mic Cue input,
   the Preferences beep and device lists all resolve through it, so saved Output Patches
@@ -603,7 +619,7 @@ workspace rather than guessed: QLab stores a `FadeShapesFunction` with an
   direction is decided **per target** — one cue can bring some voices up while
   others go down, and each picks its own shape.
 - **`cue/curve.rs`** (new) — `CurveKind` (S-Curve, Linear/editable, Parametric,
-  plus Inkue's legacy Exponential), `CurvePoint`, `CurveShape`, `FadeShapes`.
+  plus Lala Lai's legacy Exponential), `CurvePoint`, `CurveShape`, `FadeShapes`.
   Endpoints (0,0) and (1,1) are implicit and unstorable, so a curve can never
   fail to reach its target.
 - **Adding a point makes a corner, not a curve.** The point-based kind draws
@@ -657,7 +673,7 @@ hard-coded to `s_curve`).
 QLab import is now **native and in-app**. No Python at runtime: the standalone
 `qlab2inkue` converter stays as the reference implementation and test bed (it
 decodes an unknown `.qlab5` offline, and `test_mapping.py` guards the mapping),
-but Inkue ships none of it — requiring an interpreter would be a runtime
+but Lala Lai ships none of it — requiring an interpreter would be a runtime
 dependency and would break the three-OS guarantee.
 
 - **`qlab_import/archive.rs`** (new) — NSKeyedArchiver graph resolution, the
@@ -682,12 +698,12 @@ As is the next step, Collect and Save makes it self-contained afterwards.
 
 **Frontend** — `File → Import QLab Workspace…`, and `QlabImportDialog.tsx`,
 which reports what needs hands rather than celebrating success: the cues QLab
-could describe and Inkue cannot, and any media that did not resolve.
+could describe and Lala Lai cannot, and any media that did not resolve.
 
 **Legal note** (also in the module header and About): reading a format to
 import work the *user already owns* is interoperability. No QLab code is
 involved and the container is Apple's, not Figure 53's. About now carries
-"QLab is a trademark of Figure 53, LLC. Inkue is not affiliated with…".
+"QLab is a trademark of Figure 53, LLC. Lala Lai is not affiliated with…".
 
 **Verified against a real workspace** holding one cue of every QLab 5 type: 24
 cues, **0 skipped on load**, 3/3 media resolved, the OSC patch built, and the
@@ -705,7 +721,7 @@ pull-down, group modes, media counting), 5 on the patch tables.
 ### 1.3.3 (2026-08-06) — Per-cue MIDI triggers
 
 Fires any cue from an incoming MIDI message. The last big gap for importing a
-QLab show faithfully: every QLab cue carries a `midiTrigger`, and Inkue had
+QLab show faithfully: every QLab cue carries a `midiTrigger`, and Lala Lai had
 **no** MIDI triggering at all — neither per-cue nor global (`WHATSNEXT.md`
 claimed otherwise; corrected).
 
@@ -734,7 +750,7 @@ claimed otherwise; corrected).
   guard — the message *is* the event, so pressing a key twice fires twice.
 
 - **Fixed while here: triggers outlived their cue.** `remove()` never cleaned
-  up `tc_triggers`, so deleted cues' triggers accumulated in the `.inkue`
+  up `tc_triggers`, so deleted cues' triggers accumulated in the `.lalalai`
   forever. Both maps are now filtered at `to_json` time against the live cue
   ids — the safe place, because several "remove" paths (ungroup,
   move-to-top-level) are really the first half of a move and purging there
@@ -773,7 +789,7 @@ Two defects, found because the Memo Cue could not be created from the UI at all.
   with the 📝 icon it already had everywhere else.
 
 - **`memo_text` was written and then never shown.** The field round-tripped
-  through the `.inkue` file and its doc comment said "text displayed in the cue
+  through the `.lalalai` file and its doc comment said "text displayed in the cue
   list target column", but a `grep` for it found hits in `memo_cue.rs` and
   nowhere else: not in `CueSummary`, not in any component. So the note was
   unreadable and uneditable in the app. That matters most for the importer,
@@ -794,7 +810,7 @@ serialize roundtrip carrying an importer-style placeholder, and no duration.
 ### 1.3.3 (2026-08-06) — MIDI File Cue
 
 Closes the last gap in QLab cue-type parity (`WHATSNEXT.md` bloc 1d): every
-QLab cue type now has an Inkue equivalent, so the importer no longer has a
+QLab cue type now has an Lala Lai equivalent, so the importer no longer has a
 reason to emit a Memo placeholder for a type it recognises.
 
 QLab's MIDI File cue has exactly two settings and so does this one: a
@@ -829,7 +845,7 @@ performance is written into the file.
 - **`cue/midi_file_cue.rs`** (new) — the cue. Parsed in `from_json`, so a row
   has its real duration the moment the workspace opens and completes /
   Auto-Follows on its own like an Audio Cue. `file_path` uses that exact key,
-  which is what makes the path relative in the `.inkue` for free. Soft and
+  which is what makes the path relative in the `.lalalai` for free. Soft and
   hard stop are the same cut (MIDI has no fade).
   **Editing a playing cue no longer silences it**: every `update_cue` rebuild
   drops the player thread, so `restore_runtime_state` restarts it at the
@@ -883,7 +899,7 @@ clean; frontend vitest 20 pass (the IPC contract test covers `set_midi_file`).
   Windows 11): libmpv failed to initialise d3d11 hardware decoding for one
   file (`Failed setup for format d3d11: hwaccel initialisation returned
   error.`) and did not recover — it retried per frame and handed the
-  compositor half-decoded frames. On a hwdec-init failure Inkue now latches
+  compositor half-decoded frames. On a hwdec-init failure Lala Lai now latches
   the whole session to software decoding: `hwdec=no` is applied live to every
   existing slot — which reinitialises the decoder in place, normally before
   the first frame is even revealed, since video loads start paused — and new
@@ -899,7 +915,7 @@ clean; frontend vitest 20 pass (the IPC contract test covers `set_midi_file`).
   request log messages, which they never did before — their `LOG_MESSAGE` arm
   was dead code.
 
-  `INKUE_HWDEC` pins the mode (`no`, `auto-copy`, `d3d11va-copy`, …) and
+  `LALA_LAI_HWDEC` pins the mode (`no`, `auto-copy`, `d3d11va-copy`, …) and
   disables the automatic fallback, so an explicit choice — reproducing a
   decoder bug, or working around a known-bad GPU path in the field — is never
   silently undone. The overlay context also stopped asking for hardware
@@ -913,7 +929,7 @@ clean; frontend vitest 20 pass (the IPC contract test covers `set_midi_file`).
   4:4:4 or 10-bit, all outside NVDEC's 8-bit 4:2:0-only H.264 support — makes
   any machine emit the failure. The *visual* artefact is narrower: it needs
   the d3d11 fallback path specifically (on NVIDIA, mpv tries vulkan/cuda and
-  falls back cleanly), which is what `INKUE_HWDEC=d3d11va-copy` is for.
+  falls back cleanly), which is what `LALA_LAI_HWDEC=d3d11va-copy` is for.
 
 ### 1.3.2 (2026-07-14) — OSC monitor matched flag comes from the parser
 
@@ -929,9 +945,9 @@ clean; frontend vitest 20 pass (the IPC contract test covers `set_midi_file`).
 ### 1.3.1 (2026-07-14) — OSC media-progress feedback + OSC seek
 
 - **OSC seek** (user request — navigate inside a playing audio/video cue):
-  `/inkue/cue/{n}/seek <s>` (absolute, clip-relative like the scrub bar),
-  `/inkue/cue/{n}/seek/relative <±s>` (from the current position),
-  `/inkue/cue/{n}/seek/percent <0..1>` (fader-friendly fraction of the clip —
+  `/lalalai/cue/{n}/seek <s>` (absolute, clip-relative like the scrub bar),
+  `/lalalai/cue/{n}/seek/relative <±s>` (from the current position),
+  `/lalalai/cue/{n}/seek/percent <0..1>` (fader-friendly fraction of the clip —
   one loop iteration when looping, else total duration). Parsed with the
   first numeric OSC arg (`numeric_arg`); dispatched through the existing
   `osc-command` → frontend `seekCue` path; clamped to the clip, no-op on
@@ -940,9 +956,9 @@ clean; frontend vitest 20 pass (the IPC contract test covers `set_midi_file`).
   missing-value + bad-mode rejection).
 
 - **OSC feedback now streams media progress** (user request): per running
-  cue, `/inkue/cue/{i}/progress` (float 0..1), `/elapsed` (s), `/remaining`
+  cue, `/lalalai/cue/{i}/progress` (float 0..1), `/elapsed` (s), `/remaining`
   (s, −1 = unknown) and `/duration` (s, −1 = unknown) — slot `i` = 0..7,
-  same ordering as the existing `/inkue/cue/{i}/number|name` (slot 0 =
+  same ordering as the existing `/lalalai/cue/{i}/number|name` (slot 0 =
   topmost running cue), so an Open Stage Control "now playing" strip maps
   once and works for any simultaneous set. Vamps/∞ loops: progress follows
   the position within one file pass (media position for sliced cues via
@@ -1105,7 +1121,7 @@ projector (their workaround was Floating Window + manual placement).
   `is_synthetic` events.
 - **Inspector redesign** (readability at high parameter counts): the panel is
   now **resizable** (left-edge drag handle, 360 px default, 320–560 clamp,
-  width persisted in the `inkue_ui_layout` localStorage blob) and every cue
+  width persisted in the `lalaLai_ui_layout` localStorage blob) and every cue
   type gets a **dedicated main tab** instead of piling into Basics —
   `FadeCueTab` (targets / fade / audio / visual / on-complete), `StopTab`
   (targets + Soft/Hard segmented), `GroupTab` (mode + hint + playlist loop);
@@ -1129,7 +1145,7 @@ projector (their workaround was Floating Window + manual placement).
   (`engine/thumbnails.rs`) — one code path covers every video/image format
   the engine plays; raw-file fallback for browser-native formats mpv can't
   rasterise (SVG), capped at 10 MB. JPEGs cached in
-  `<config>/Inkue/thumbnails/` keyed by path+size+mtime hash, plus a
+  `<config>/Lala Lai/thumbnails/` keyed by path+size+mtime hash, plus a
   session-lifetime frontend cache (`MediaThumbnail.tsx`). Command
   `get_media_thumbnail` (async + `spawn_blocking` — decode takes ~100-300 ms).
 - Tests 264 → **270**: thumbnail cache-key stability/invalidations, data-URL
@@ -1640,7 +1656,7 @@ Three quality-of-life items for the first post-1.0 release. All three are cross-
 (Windows / macOS / Linux).
 
 **Network interface selection (Preferences → Network).** One machine-level choice pins
-*all* of Inkue's IP traffic — OSC receive, OSC send (cues + Test button), OSC feedback,
+*all* of Lala Lai's IP traffic — OSC receive, OSC send (cues + Test button), OSC feedback,
 sACN multicast and Art-Net — to a specific local interface. Default remains Automatic
 (bind `0.0.0.0`, OS routing picks egress), which is byte-identical to the old behaviour.
 
@@ -1694,7 +1710,7 @@ Now `Transport::hard_stop_all` adds an engine-level backstop after the per-cue p
 RT callback silences the *entire* voice pool without needing voice IDs, can't overflow
 the ring like N individual Stops) + `OutputEngine::panic_stop()` (unconditional
 `mpv stop` + black quad, no `current_voice` gate), then `reset()` on every cue to
-clear stale bookkeeping. Also reached via OSC `/inkue/hardstop` and hard Stop Cues
+clear stale bookkeeping. Also reached via OSC `/lalalai/hardstop` and hard Stop Cues
 targeting All.
 
 **Fix: video frozen on last frame at natural end (Windows + Linux, regression).**
@@ -1709,7 +1725,7 @@ videos are unaffected (`loop-file` does not emit END_FILE between iterations).
 
 ### 0.9.26 (2026-06-29) — Linux UI froze during video: continuous UI animation (frontend)
 
-The recurring "Inkue UI freezes while a video cue plays" on the weak Linux box (Intel HD 520,
+The recurring "Lala Lai UI freezes while a video cue plays" on the weak Linux box (Intel HD 520,
 `pnpm tauri dev`) is **fixed**. Root-caused by measuring the UI thread directly (an in-UI
 `requestAnimationFrame` meter): during the freeze the GTK main loop stayed responsive (~150 µs)
 but WebKitGTK's paint clock sat at 0 fps — i.e. **GPU/compositor contention**, not CPU and not
@@ -1742,7 +1758,7 @@ hardened the two frontend fixes that were genuinely too weak.
 **Can't drag the narrow window — real root cause + robust fix.** 0.9.24 only set
 `minWidth: 40` on the single-row drag region. With 14 cue-toolbar buttons at
 `flexShrink: 0`, the toolbar keeps full width and the flex algorithm collapses the
-drag region to that 40px minimum — so only the "Inkue" label is grabbable (exactly
+drag region to that 40px minimum — so only the "Lala Lai" label is grabbable (exactly
 the symptom). Fix: split the custom title bar into **two rows** — Row 1 = window
 controls + File/View menus + a full-width draggable title; Row 2 = the cue toolbar
 (`flexWrap: wrap`, so every button stays reachable when narrow). The drag area can no
@@ -1756,8 +1772,8 @@ restored state *after* the window maps. Fix: the mount effect now calls
 reliably winning the race and covering both maximized and fullscreen restore.
 `src/App.tsx`.
 
-**Video playback froze Inkue's UI to ~1 fps (clicks delayed by seconds) — REGRESSION
-REVERTED.** The operator clarified: the *video plays fine*, but Inkue's WebKitGTK UI
+**Video playback froze Lala Lai's UI to ~1 fps (clicks delayed by seconds) — REGRESSION
+REVERTED.** The operator clarified: the *video plays fine*, but Lala Lai's WebKitGTK UI
 drops to ~1 fps while it plays (front **or** behind the output window — so not occlusion),
 single screen, and "it worked fine a few days ago." File mtimes confirmed it: the
 known-good commit was 11:33, but `render.rs` was edited at 12:16 the same day with the
@@ -1788,7 +1804,7 @@ runs on a *native Wayland* EGL surface (winit defaults to Wayland on a Wayland s
 which is the lag. Fix (`engine/output_engine/render.rs`, `build_event_loop`): **force the
 X11/XWayland backend** on Linux (`with_x11()`) — XWayland's X11/DRI EGL path honours
 `SwapInterval::DontWait`, decoupling the two GL clients so the UI stays fluid during video.
-`INKUE_OUTPUT_BACKEND=wayland` is an opt-in escape hatch (logged at startup; glutin keeps
+`LALA_LAI_OUTPUT_BACKEND=wayland` is an opt-in escape hatch (logged at startup; glutin keeps
 the `wayland` feature so it links). Windows/macOS untouched (`build_event_loop` is
 per-`cfg`). `render.rs` otherwise equals the known-good baseline plus the `OUTPUT_VISIBLE`
 gate.
@@ -1800,7 +1816,7 @@ with the earlier cap freeing the UI). Two Linux levers: (1) `hwdec` `auto-copy` 
 (direct VAAPI↔GL interop, zero-copy) so the decoded surface is imported as a DMA-BUF/
 EGLImage instead of round-tripping GPU→RAM→GPU — halves memory-bus traffic on the shared
 iGPU, no video-smoothness cost (`engine/output_engine/fade.rs`). (2) An **opt-in** output
-FPS cap `INKUE_OUTPUT_FPS` (default off/uncapped; `render.rs`) the operator can set to e.g.
+FPS cap `LALA_LAI_OUTPUT_FPS` (default off/uncapped; `render.rs`) the operator can set to e.g.
 30 if the UI still lags — it halves the output's present rate (UI headroom) at the cost of
 video smoothness, so it stays off by default. Windows/macOS unaffected (both `cfg(linux)`).
 
@@ -1957,7 +1973,7 @@ Two professional-readiness items toward 1.0.
 - **Frontend** — `PreflightModal` (issue list + per-file "Localiser…" relink), title-bar ⚠ badge (error count, opens the panel), `workspaceStore.refreshValidation` + `brokenCueIds`, debounced re-validate on `workspace-modified` (`useTauriEvents`). The existing per-row `is_broken`/`is_warning` indicators (media files) are unchanged. File menu → "Check Workspace…".
 
 **In-app log viewer.** Logs are now visible to the operator without a terminal.
-- **`logger.rs`** (new) — custom `log` backend fanning out to stderr + a size-rotated file (`%APPDATA%/Inkue/logs/inkue.log`, one backup) + a 2000-line in-memory ring buffer. Replaces `env_logger` (removed; `log` now carries the `std` feature). `RUST_LOG=debug/trace` still bumps the level.
+- **`logger.rs`** (new) — custom `log` backend fanning out to stderr + a size-rotated file (`%APPDATA%/Lala Lai/logs/inkue.log`, one backup) + a 2000-line in-memory ring buffer. Replaces `env_logger` (removed; `log` now carries the `std` feature). `RUST_LOG=debug/trace` still bumps the level.
 - **`commands/log_cmds.rs`** (new) — `get_recent_logs`, `clear_logs`, `open_logs_folder` (per-OS reveal). `lib.rs` spawns a `inkue-log-emitter` thread emitting a throttled `logs-updated` event (event-driven live tail, no frontend polling).
 - **Frontend** — `LogViewerModal` (level filter, follow/auto-scroll, copy, open folder, clear). File menu → "Logs…".
 
@@ -1967,10 +1983,10 @@ Two professional-readiness items toward 1.0.
 
 Continuous crash-recovery snapshot so an abnormal exit (crash / power loss) loses at most a few seconds of work — the first reliability item on the road to a professional 1.0.
 
-- **`recovery.rs`** (new) — snapshot lives at `%APPDATA%\Inkue\recovery.inkue` (per-OS config dir, reusing `machine_config::config_base_dir`, so dev writes never trip the source-tree file watcher). Atomic write (`.tmp` + rename) so a crash mid-write never corrupts it. `info()` parses the header for the restore prompt; `exists()/read()/delete()`.
+- **`recovery.rs`** (new) — snapshot lives at `%APPDATA%\Lala Lai\recovery.lalalai` (per-OS config dir, reusing `machine_config::config_base_dir`, so dev writes never trip the source-tree file watcher). Atomic write (`.tmp` + rename) so a crash mid-write never corrupts it. `info()` parses the header for the restore prompt; `exists()/read()/delete()`.
 - **`show/workspace.rs`** — `revision: u64` field bumped by `mark_modified` (the single mutation chokepoint) so the autosave thread only re-serialises when the show actually changed. `to_recovery_json()` keeps media paths **absolute** (the snapshot is not beside the media) and embeds `recovery_original_path`. `load()` refactored to share `from_json_str(content, base_dir, registry)` — `base_dir: None` parses the absolute-path recovery snapshot.
 - **`lib.rs`** — `inkue-autosave` thread (3 s tick): writes the snapshot while `is_modified`, deletes it once the show is saved/pristine. The `WindowEvent::Destroyed` handler deletes the snapshot on any deliberate close, so presence at startup ⇒ previous session crashed.
-- **`commands/recovery_cmds.rs`** (new) — `check_recovery` (→ `RecoveryInfo`), `restore_recovery` (loads the snapshot, re-targets the original `.inkue`, marks dirty), `discard_recovery`. `workspace_cmds::install_workspace` extracted from `load_workspace` and shared with restore. `save_workspace` now drops the snapshot on explicit save.
+- **`commands/recovery_cmds.rs`** (new) — `check_recovery` (→ `RecoveryInfo`), `restore_recovery` (loads the snapshot, re-targets the original `.lalalai`, marks dirty), `discard_recovery`. `workspace_cmds::install_workspace` extracted from `load_workspace` and shared with restore. `save_workspace` now drops the snapshot on explicit save.
 - **Frontend** — `App.tsx` one-time mount prompt via `ask()` (native dialog): restore or discard. `lib/commands.ts` + `lib/types.ts` (`RecoveryInfo`). `capabilities/default.json` gains `dialog:allow-ask`.
 - **mpv_sys.rs** unaffected; version bumped to 0.9.12 across `Cargo.toml`, `tauri.conf.json` (was drifting at 0.9.10), `package.json`.
 
@@ -2016,7 +2032,7 @@ Compact panel that auto-appears above the cue list whenever one or more cues are
 
 Per-cue-list mode property: **Sequential** (current behavior, playhead-driven) or **Cart** (QLab-style grid of trigger tiles).
 
-- **`show/cue_list.rs`** — `CueListMode` enum (`sequential` | `cart`, default sequential); `mode` field on `CueList`; serialized in `.inkue` (backward-compat default). `to_json` + `from_json` updated.
+- **`show/cue_list.rs`** — `CueListMode` enum (`sequential` | `cart`, default sequential); `mode` field on `CueList`; serialized in `.lalalai` (backward-compat default). `to_json` + `from_json` updated.
 - **`show/transport.rs`** — `Transport::go_by_id(cue_list, cue_id)`: parks the Playhead on the given cue and fires via the normal GO path, so Auto-Continue / Auto-Follow still work.
 - **`commands/cue_list_cmds.rs`** — `CueListInfo.mode` added; new `set_cue_list_mode(id, mode)` command.
 - **`commands/transport_cmds.rs`** — new `go_cue(cue_id)` command (same loading guard as `go`, calls `go_by_id`).
@@ -2094,7 +2110,7 @@ resolves the same bug cluster natively (no more vendored fork to maintain).
 - **`engine/ltc.rs`** — `LtcEncoder` / `LtcDecoder` biphase-mark : encode `TcPosition → [f32]`, decode `[f32] → TcPosition`. Sync word vérification. 3 tests.
 - **`engine/timecode_generator.rs`** — `MtcGenerator` (thread `inkue-tc-gen` : quarter-frames à 4×fps, full-frame jam-sync au démarrage). 3 tests.
 - **`cue/timecode_cue.rs`** — `TimecodeCue` : génère MTC sur GO (`MtcGenerator`), start/end frame (durée calculée), plusieurs flux simultanés, `CueType::Timecode`, registry. 3 tests.
-- **`show/cue_list.rs`** — `CueList.tc_config: CueListTcConfig` + `tc_triggers: HashMap<CueId, TcTrigger>` + garde monotone `tc_last_triggered_frame`. Sérialisé dans `.inkue`.
+- **`show/cue_list.rs`** — `CueList.tc_config: CueListTcConfig` + `tc_triggers: HashMap<CueId, TcTrigger>` + garde monotone `tc_last_triggered_frame`. Sérialisé dans `.lalalai`.
 - **Dispatcher** — `event_loop.rs` reçoit `TcEvent` via channel, franchissement monotone + ré-armement sur saut arrière, émet `timecode` event Tauri pour l'UI.
 - **`engine/timecode_receiver.rs`** — `TcReceiverConfig`, `TimecodeReceiver.reconfigure()` (comme `OscServer`). `machine_config.rs` : `TcMachineConfig` + `load/save_tc_config`.
 - **Commands** — `timecode_cmds.rs` : `get/set_tc_config`, `get_tc_position`, `list_tc_midi_input_ports`, `get/set_cue_tc_trigger`, `get/set_cuelist_tc_config`.
@@ -2106,7 +2122,7 @@ resolves the same bug cluster natively (no more vendored fork to maintain).
 
 ### 0.9.5 (2026-06-23) — Input Patches + Mic Cue (live audio input)
 
-Inkue can now route a **live audio input** through the engine — QLab's Mic Cue.
+Lala Lai can now route a **live audio input** through the engine — QLab's Mic Cue.
 Full design in `INPUT.md`.
 
 - **Live input capture** — `engine/audio_input.rs`: `InputPatch` (named device + channels, workspace-stored, mirror of `OutputPatch`), input-device enumeration, and a **persistent** cpal input stream per device (F32/I16/I32) → lock-free ring. The stream stays open so a Mic Cue GO is instant (no cold-start).
@@ -2125,7 +2141,7 @@ Full design in `INPUT.md`.
 macOS now joins the unified mpv OpenGL Render API path (`output_gl`, shared with
 Windows/Linux) instead of the previous cocoa-cb mpv-managed window (`vo=gpu`). This
 makes the dip-to-black fade work on macOS (it was a silent no-op before) and renders
-mpv into a framebuffer Inkue controls — the prerequisite for future video transforms /
+mpv into a framebuffer Lala Lai controls — the prerequisite for future video transforms /
 projection mapping on all three OS.
 
 - **New `engine/output_engine/macos_window.rs`** — borderless `NSWindow` created on the
@@ -2148,7 +2164,7 @@ projection mapping on all three OS.
 
 #### DMX lighting: fixture patch + Light Cue (M1–M4)
 
-Full design + status in `LIGHT.md`. Inkue is now a direct DMX-over-IP controller,
+Full design + status in `LIGHT.md`. Lala Lai is now a direct DMX-over-IP controller,
 not just a console trigger.
 
 - **DMX engine (M1/M2)** — `engine/dmx_sink.rs` (byte-exact sACN E1.31 + Art-Net encoders, UDP sink) and `engine/dmx_engine.rs` (`DmxState`: per-universe buffers, timed fades with **LTP + tracking + 8/16-bit**, blackout; `DmxEngine` handle + `inkue-dmx` thread at ~40 Hz, send-on-change + 800 ms keepalive). Live monitor via the `dmx-monitor` event. `AppState.dmx_engine`.
@@ -2181,7 +2197,7 @@ not just a console trigger.
 
 ### 0.9.2 (2026-06-20)
 
-- **Transport-bar Pause/Resume button** — light-blue PAUSE toggle next to GO/STOP; same semantics as OSC `/inkue/pause_toggle` (pause all running, else resume all paused; disabled when idle). `TransportBar.tsx`.
+- **Transport-bar Pause/Resume button** — light-blue PAUSE toggle next to GO/STOP; same semantics as OSC `/lalalai/pause_toggle` (pause all running, else resume all paused; disabled when idle). `TransportBar.tsx`.
 - **Floating timer drag + counter fixed** — the `float-timer` window had no Tauri v2 capability, so `startDragging` and `listen("float-timer-text")` were silently denied. Added `capabilities/float-timer.json` (`core:default` + `core:window:allow-start-dragging`); needs a rebuild.
 - **Floating timer Linux crash fixed** — `set_floating_timer_visible` called `WebviewWindow::show()/hide()` directly from a Tauri command thread; on Linux that touches GTK off the main thread → crash (it also fired in OSD mode because the prefs-apply path always hides the floating window). Now routed through `app_handle.run_on_main_thread()`, so show/hide is main-thread-safe on all 3 OS. `output_engine/mod.rs`.
 - **Windows output → winit/GL by default** — the GL Render API path (`render.rs`) is now the Windows default; the old Win32+D3D11+`wid`+layered-overlay path is gated behind `legacy-win32-output` (off). `build.rs` emits `output_winit` / `output_win32` cfg aliases. `build.rs`, `output_engine/{mod,fade,render,mpv_events,types}.rs`.
@@ -2236,11 +2252,11 @@ not just a console trigger.
 ### 0.6.1 (2026-06-09) — Pause/Resume + OSC
 
 - Elapsed time freezes on pause (`elapsed_before_pause` accumulators); progress bar freezes orange; seek allowed while paused.
-- OSC: `/inkue/pause_toggle`, `/inkue/select/next|previous`; 50 ms dedup cache; OSC Monitor; per-message Test-send; double-GO protection (`double_go_protection_ms`, default 500 ms).
+- OSC: `/lalalai/pause_toggle`, `/lalalai/select/next|previous`; 50 ms dedup cache; OSC Monitor; per-message Test-send; double-GO protection (`double_go_protection_ms`, default 500 ms).
 
 ### 0.6.0 (2026-06-09) — OSC Send Cue + receive server
 
-- OSC Send Cue (multiple messages per cue, workspace-level patches, inspector Messages tab) and a UDP receive server (IP allowlist, `/inkue/*` address scheme, activity dot). Design/implementation detail archived in `docs/archive/OSCPLAN.md`.
+- OSC Send Cue (multiple messages per cue, workspace-level patches, inspector Messages tab) and a UDP receive server (IP allowlist, `/lalalai/*` address scheme, activity dot). Design/implementation detail archived in `docs/archive/OSCPLAN.md`.
 
 ### 0.5.1 — Group Cue polish
 
@@ -2256,7 +2272,7 @@ not just a console trigger.
 
 ### 0.4.0 (2026-05-28) — Unified OutputEngine (Win32 + libmpv)
 
-- One persistent `WS_POPUP` window for all visual cues replaced the old two-window approach (Tauri WebviewWindow for images + Win32 for video) that caused windows to disappear/reposition between cues. libmpv renders both video and images; per-cue fade overlay; Hard Stop always cuts; first-GO freeze removed (mpv created at engine init); F9 toggles visibility. Old `.inkue` fields (`ImageStopMode`, per-cue `screen_index`) load silently via serde.
+- One persistent `WS_POPUP` window for all visual cues replaced the old two-window approach (Tauri WebviewWindow for images + Win32 for video) that caused windows to disappear/reposition between cues. libmpv renders both video and images; per-cue fade overlay; Hard Stop always cuts; first-GO freeze removed (mpv created at engine init); F9 toggles visibility. Old `.lalalai` fields (`ImageStopMode`, per-cue `screen_index`) load silently via serde.
 
 ### 0.3.2 (2026-04-28) — Unified output surface *(Tauri WebviewWindow era, superseded by 0.4.0)*
 

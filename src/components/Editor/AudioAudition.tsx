@@ -5,7 +5,7 @@ import {
 } from "../../lib/commands";
 import type { DeviceInfo, GroupTimelineOwner } from "../../lib/types";
 
-const outputKey = "inkue.audition.output";
+const outputKey = "lala-lai.audition.output";
 
 export function AudioAudition({ cueId, owner }: { cueId: string; owner?: GroupTimelineOwner }) {
   const [devices, setDevices] = useState<DeviceInfo[]>([]);

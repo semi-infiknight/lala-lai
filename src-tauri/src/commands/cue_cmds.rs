@@ -1858,7 +1858,7 @@ pub fn set_audio_file(
     let file_path_buf = std::path::PathBuf::from(&file_path);
 
     let worker = std::thread::Builder::new()
-        .name("inkue-preload".into())
+        .name("lala-lai-preload".into())
         .spawn(move || {
             // Run at below-normal OS priority so decoding never starves the
             // audio callback thread or causes fan spin-up on the host machine.
@@ -2065,7 +2065,7 @@ pub fn set_video_file(
     let loading_cues = state.loading_cues.clone();
     let handle = app_handle.clone();
     let worker = std::thread::Builder::new()
-        .name("inkue-video-load".into())
+        .name("lala-lai-video-load".into())
         .spawn(move || {
             let duration = output_engine
                 .try_mpv_lib()
@@ -2159,7 +2159,7 @@ pub fn identify_output_screen(
     engine.identify_screen(output, screen_index, &ass).map_err(|e| e.to_string())?;
 
     std::thread::Builder::new()
-        .name("inkue-identify-screen".into())
+        .name("lala-lai-identify-screen".into())
         .spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(2500));
             // A newer Identify owns the overlay now — let its cleanup handle it.

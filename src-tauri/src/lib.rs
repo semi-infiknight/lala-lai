@@ -1,7 +1,7 @@
-//! Inkue library root.  All modules are declared here and re-exported as needed.
+//! Lala Lai library root.  All modules are declared here and re-exported as needed.
 
 #[cfg(test)]
-extern crate self as inkue_lib;
+extern crate self as lala_lai_lib;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]
 mod test_support;
@@ -288,7 +288,7 @@ pub fn run() {
                 let monitor_handle = app.handle().clone();
                 let dmx = Arc::clone(&dmx_engine);
                 std::thread::Builder::new()
-                    .name("inkue-dmx-monitor".to_string())
+                    .name("lala-lai-dmx-monitor".to_string())
                     .spawn(move || {
                         use tauri::Emitter;
                         let mut last: Vec<commands::light_cmds::DmxUniverseSnapshot> = Vec::new();
@@ -327,7 +327,7 @@ pub fn run() {
             let midi_listener_for_loop = midi_listener.clone();
 
             std::thread::Builder::new()
-                .name("inkue-event-loop".to_string())
+                .name("lala-lai-event-loop".to_string())
                 .spawn(move || {
                     crate::show::event_loop::run(
                         handle, a_engine, o_engine, d_engine, workspace, tc_receiver, tc_dispatch,
@@ -344,7 +344,7 @@ pub fn run() {
                 let revision_snapshot = Arc::new(std::sync::Mutex::new(None));
                 crate::revisions::start_timed_revisions(ws.clone(), revision_snapshot.clone());
                 std::thread::Builder::new()
-                    .name("inkue-autosave".to_string())
+                    .name("lala-lai-autosave".to_string())
                     .spawn(move || {
                         enum Action { Write(crate::revisions::RecoveryRevision, bool), Clear, Idle }
                         // The owner only advances once the write it represents has
@@ -417,7 +417,7 @@ pub fn run() {
             {
                 let handle = app.handle().clone();
                 std::thread::Builder::new()
-                    .name("inkue-log-emitter".to_string())
+                    .name("lala-lai-log-emitter".to_string())
                     .spawn(move || {
                         use std::sync::atomic::Ordering;
                         use tauri::Emitter;
@@ -444,7 +444,7 @@ pub fn run() {
                 let handle = app.handle().clone();
                 let engine = app.state::<AppState>().audio_engine.clone();
                 std::thread::Builder::new()
-                    .name("inkue-device-watchdog".to_string())
+                    .name("lala-lai-device-watchdog".to_string())
                     .spawn(move || {
                         use std::sync::atomic::Ordering;
                         use tauri::Emitter;
@@ -830,7 +830,7 @@ pub fn run() {
             remove_fixture_group,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Inkue")
+        .expect("error while building Lala Lai")
         .run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) { media_usage::shutdown(); }
             #[cfg(not(target_os = "macos"))]
@@ -866,6 +866,6 @@ fn install_libmpv_hint() -> &'static str {
     }
     #[cfg(not(target_os = "linux"))]
     {
-        "reinstall Inkue to restore the bundled libmpv"
+        "reinstall Lala Lai to restore the bundled libmpv"
     }
 }

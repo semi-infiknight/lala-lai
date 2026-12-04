@@ -145,9 +145,12 @@ pub fn load_fixture_patch(workspace_id: Uuid, state: State<'_, AppState>) -> Res
 fn fixture_profile_path(path: &str) -> Result<&Path, String> {
     let path = Path::new(path);
     if !path.extension().and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("inkue-fixture"))
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("lalalai-fixture")
+                || extension.eq_ignore_ascii_case("lala-lai-fixture")
+        })
     {
-        return Err("Choose an Inkue profile ending in .inkue-fixture.".into());
+        return Err("Choose a Lala Lai profile ending in .lalalai-fixture.".into());
     }
     Ok(path)
 }

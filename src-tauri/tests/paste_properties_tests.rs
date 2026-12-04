@@ -1,6 +1,6 @@
 mod common;
 
-use inkue_lib::{
+use lala_lai_lib::{
     commands::cue_properties_cmds::{apply_pasted_properties, PastePropertiesRequest},
     cue::types::CueType,
     show::{undo_stack::UndoHistory, Workspace},
@@ -14,7 +14,7 @@ fn paste_refuses_paused_transport_in_another_cue_list() {
     let registry = common::full_registry();
     let (context, _, _) = common::recording_context();
     let mut workspace = Workspace::new("Practice");
-    let mut other = inkue_lib::show::cue_list::CueList::new("Running cart");
+    let mut other = lala_lai_lib::show::cue_list::CueList::new("Running cart");
     let mut wait = registry
         .from_json(json!({"type":"wait", "wait_duration_ms":10000}))
         .unwrap();

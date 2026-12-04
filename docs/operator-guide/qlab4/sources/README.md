@@ -1,6 +1,6 @@
 # QLab 4 source index
 
-The official QLab 4.7 manual is dated November 1, 2024. This index records the manual home, its eight section indexes, 56 reference articles and 30 tutorial articles. The migration questions below accompany the source pages. Use them with the operator’s actual show. The text on some tutorial pages introduces a downloadable example workspace or an embedded demonstration. Those materials need QLab or a separate viewing environment to run through the example. The migration checks here are original Inkue exercises. [QLab 4 manual](https://qlab.app/docs/v4/) · [Transition chapter](../README.md)
+The official QLab 4.7 manual is dated November 1, 2024. This index records the manual home, its eight section indexes, 56 reference articles and 30 tutorial articles. The migration questions below accompany the source pages. Use them with the operator’s actual show. The text on some tutorial pages introduces a downloadable example workspace or an embedded demonstration. Those materials need QLab or a separate viewing environment to run through the example. The migration checks here are original Lala Lai exercises. [QLab 4 manual](https://qlab.app/docs/v4/) · [Transition chapter](../README.md)
 
 ## Section indexes
 
@@ -27,7 +27,7 @@ The official QLab 4.7 manual is dated November 1, 2024. This index records the m
 | [Group Cues](https://qlab.app/docs/v4/general/group-cues/) | Observe how many GO presses each group consumes and which cue receives the next one. |
 | [Cue Lists](https://qlab.app/docs/v4/general/cue-lists/) | Switch lists while a cue is running and trace the next standby in each. |
 | [Cue Carts](https://qlab.app/docs/v4/general/cue-carts/) | Compare pad position, triggering and audition behavior on the operator’s screen. |
-| [Importing Go Button Shows](https://qlab.app/docs/v4/general/importing-go-button-shows/) | The Inkue QLab importer accepts .qlab4 and .qlab5. A Go Button source needs its own conversion and media check. |
+| [Importing Go Button Shows](https://qlab.app/docs/v4/general/importing-go-button-shows/) | The Lala Lai QLab importer accepts .qlab4 and .qlab5. A Go Button source needs its own conversion and media check. |
 | [Keyboard Shortcuts](https://qlab.app/docs/v4/general/keyboard-shortcuts/) | Build a short card for the shortcuts the operator actually uses. |
 | [Licenses](https://qlab.app/docs/v4/general/licenses/) | Retain a working licensed QLab reference desk for the show comparison. |
 | [QLab 4 Features by License Type](https://qlab.app/docs/v4/general/features/) | Check the features the production uses across Audio, Video and Lighting licenses. |

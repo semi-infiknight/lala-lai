@@ -64,7 +64,7 @@ mod tests {
     /// QLab archive. Workspaces with a saved lighting template can exercise
     /// this even when their running list contains only audio/video cues.
     #[test]
-    #[ignore = "needs INKUE_QLAB_FIXTURE pointing at a QLab workspace with a LightCue or template"]
+    #[ignore = "needs LALA_LAI_QLAB_FIXTURE pointing at a QLab workspace with a LightCue or template"]
     fn archived_light_cue_roundtrip() {
         fn find(value: &Value) -> Option<&Value> {
             match value {
@@ -74,7 +74,7 @@ mod tests {
                 _ => None,
             }
         }
-        let path = std::env::var_os("INKUE_QLAB_FIXTURE").expect("provide a QLab archive");
+        let path = std::env::var_os("LALA_LAI_QLAB_FIXTURE").expect("provide a QLab archive");
         let bytes = std::fs::read(path).unwrap();
         let outer = super::super::archive::resolve(&bytes).unwrap();
         let nested = outer.get("cueLists").and_then(super::super::archive::nested_data).unwrap();

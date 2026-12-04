@@ -9,7 +9,7 @@ use crate::engine::fixture::{decode_fixture_profile, encode_fixture_profile, Fix
 const MAX_PROFILE_BYTES: usize = 512 * 1024;
 
 pub(crate) fn folder() -> PathBuf {
-    crate::machine_config::config_base_dir().join("Inkue").join("fixture-library")
+    crate::machine_config::config_base_dir().join("LalaLai").join("fixture-library")
 }
 
 #[derive(Serialize)]
@@ -76,7 +76,7 @@ fn entry_path(folder: &Path, id: &str) -> Result<PathBuf, String> {
     if id.len() != 64 || !id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
         return Err("Invalid fixture library profile ID.".into());
     }
-    Ok(folder.join(format!("{id}.inkue-fixture")))
+    Ok(folder.join(format!("{id}.lalalai-fixture")))
 }
 
 pub(crate) fn save(folder: &Path, profile: FixtureType) -> Result<FixtureLibraryEntry, String> {
@@ -127,7 +127,10 @@ pub(crate) fn list(folder: &Path) -> Result<FixtureLibrary, String> {
             continue;
         };
         let path = file.path();
-        if path.extension().and_then(|ext| ext.to_str()) != Some("inkue-fixture") {
+        if !matches!(
+            path.extension().and_then(|ext| ext.to_str()),
+            Some("lalalai-fixture") | Some("lala-lai-fixture")
+        ) {
             continue;
         }
         if let Some((id, profile)) = path.file_stem().and_then(|stem| stem.to_str())

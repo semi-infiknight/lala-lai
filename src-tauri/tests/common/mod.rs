@@ -1,7 +1,7 @@
-//! Shared helpers for Inkue integration tests.
+//! Shared helpers for Lala Lai integration tests.
 //!
 //! This module is dev-only test infrastructure. It touches no production code
-//! and pulls in no dependency beyond what `inkue_lib` already links.
+//! and pulls in no dependency beyond what `lala_lai_lib` already links.
 //!
 //! Provided helpers:
 //! - dependency-free WAV fixture generation (PCM16 + IEEE float32),
@@ -25,17 +25,17 @@ use ringbuf::traits::Split;
 use ringbuf::HeapRb;
 use uuid::Uuid;
 
-use inkue_lib::cue::context::{CueContext, CueEvent};
-use inkue_lib::cue::registry::CueRegistry;
-use inkue_lib::cue::types::CueType;
-use inkue_lib::engine::dmx_engine::{DmxChannelLevel, PatchedChannel};
-use inkue_lib::engine::engine_traits::{AudioEngineApi, DmxEngineApi, OutputEngineApi};
-use inkue_lib::engine::output_engine::{
+use lala_lai_lib::cue::context::{CueContext, CueEvent};
+use lala_lai_lib::cue::registry::CueRegistry;
+use lala_lai_lib::cue::types::CueType;
+use lala_lai_lib::engine::dmx_engine::{DmxChannelLevel, PatchedChannel};
+use lala_lai_lib::engine::engine_traits::{AudioEngineApi, DmxEngineApi, OutputEngineApi};
+use lala_lai_lib::engine::output_engine::{
     ContentRequest, CrossfadePhase, CrossfadeRequest, SilentSpeedOrigin, VideoGeometry,
     VideoGeometryUpdate,
 };
-use inkue_lib::engine::ring_command::{FadeCurve, VoiceId};
-use inkue_lib::engine::voice::Voice;
+use lala_lai_lib::engine::ring_command::{FadeCurve, VoiceId};
+use lala_lai_lib::engine::voice::Voice;
 
 // ---------------------------------------------------------------------------
 // Temp directories
@@ -51,7 +51,7 @@ pub fn temp_dir(tag: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("inkue_test_{tag}_{nanos}_{n}"));
+    let dir = std::env::temp_dir().join(format!("lala_lai_test_{tag}_{nanos}_{n}"));
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }
@@ -167,21 +167,21 @@ pub fn write_wav_float32(path: &Path, samples: &[f32], channels: u16, sample_rat
 /// path. Kept in sync manually; the registry-contract test asserts all 15
 /// types are present so drift is caught.
 pub fn full_registry() -> CueRegistry {
-    use inkue_lib::cue::audio_cue::AudioCueFactory;
-    use inkue_lib::cue::devamp_cue::DevampCueFactory;
-    use inkue_lib::cue::fade_cue::FadeCueFactory;
-    use inkue_lib::cue::group_cue::GroupCueFactory;
-    use inkue_lib::cue::image_cue::ImageCueFactory;
-    use inkue_lib::cue::light_cue::LightCueFactory;
-    use inkue_lib::cue::memo_cue::MemoCueFactory;
-    use inkue_lib::cue::mic_cue::MicCueFactory;
-    use inkue_lib::cue::midi_cue::MidiCueFactory;
-    use inkue_lib::cue::osc_cue::OscCueFactory;
-    use inkue_lib::cue::stop_cue::StopCueFactory;
-    use inkue_lib::cue::text_cue::TextCueFactory;
-    use inkue_lib::cue::timecode_cue::TimecodeCueFactory;
-    use inkue_lib::cue::video_cue::VideoCueFactory;
-    use inkue_lib::cue::wait_cue::WaitCueFactory;
+    use lala_lai_lib::cue::audio_cue::AudioCueFactory;
+    use lala_lai_lib::cue::devamp_cue::DevampCueFactory;
+    use lala_lai_lib::cue::fade_cue::FadeCueFactory;
+    use lala_lai_lib::cue::group_cue::GroupCueFactory;
+    use lala_lai_lib::cue::image_cue::ImageCueFactory;
+    use lala_lai_lib::cue::light_cue::LightCueFactory;
+    use lala_lai_lib::cue::memo_cue::MemoCueFactory;
+    use lala_lai_lib::cue::mic_cue::MicCueFactory;
+    use lala_lai_lib::cue::midi_cue::MidiCueFactory;
+    use lala_lai_lib::cue::osc_cue::OscCueFactory;
+    use lala_lai_lib::cue::stop_cue::StopCueFactory;
+    use lala_lai_lib::cue::text_cue::TextCueFactory;
+    use lala_lai_lib::cue::timecode_cue::TimecodeCueFactory;
+    use lala_lai_lib::cue::video_cue::VideoCueFactory;
+    use lala_lai_lib::cue::wait_cue::WaitCueFactory;
 
     let mut r = CueRegistry::new();
     r.register(CueType::Audio, Box::new(AudioCueFactory));
@@ -199,13 +199,13 @@ pub fn full_registry() -> CueRegistry {
     r.register(CueType::Timecode, Box::new(TimecodeCueFactory));
     r.register(CueType::Text, Box::new(TextCueFactory));
     r.register(CueType::Wait, Box::new(WaitCueFactory));
-    r.register(CueType::Camera, Box::new(inkue_lib::cue::camera_cue::CameraCueFactory));
-    r.register(CueType::Script, Box::new(inkue_lib::cue::script_cue::ScriptCueFactory));
-    r.register(CueType::MidiFile, Box::new(inkue_lib::cue::midi_file_cue::MidiFileCueFactory));
-    for action in inkue_lib::cue::control_cue::ALL_CONTROL_ACTIONS {
+    r.register(CueType::Camera, Box::new(lala_lai_lib::cue::camera_cue::CameraCueFactory));
+    r.register(CueType::Script, Box::new(lala_lai_lib::cue::script_cue::ScriptCueFactory));
+    r.register(CueType::MidiFile, Box::new(lala_lai_lib::cue::midi_file_cue::MidiFileCueFactory));
+    for action in lala_lai_lib::cue::control_cue::ALL_CONTROL_ACTIONS {
         r.register(
             action.cue_type(),
-            Box::new(inkue_lib::cue::control_cue::ControlCueFactory(action)),
+            Box::new(lala_lai_lib::cue::control_cue::ControlCueFactory(action)),
         );
     }
     r
@@ -330,31 +330,31 @@ fn record(log: &CallLog, call: EngineCall) {
 
 struct RecAudio(
     CallLog,
-    inkue_lib::engine::patch_fader::PatchFaders,
-    Mutex<std::collections::HashMap<VoiceId, inkue_lib::engine::device_manager::NamedOutput>>,
+    lala_lai_lib::engine::patch_fader::PatchFaders,
+    Mutex<std::collections::HashMap<VoiceId, lala_lai_lib::engine::device_manager::NamedOutput>>,
     Arc<Mutex<Vec<u64>>>,
 );
 impl AudioEngineApi for RecAudio {
     fn set_voice_trim(&self, voice: VoiceId, gain: f32) {
         record(&self.0, EngineCall::AudioSetTrim { voice, gain });
     }
-    fn set_voice_output_trims(&self, voice: VoiceId, route: &inkue_lib::engine::device_manager::NamedOutput, gains: &[f32]) -> bool {
+    fn set_voice_output_trims(&self, voice: VoiceId, route: &lala_lai_lib::engine::device_manager::NamedOutput, gains: &[f32]) -> bool {
         record(&self.0, EngineCall::AudioSetOutputTrims { voice, device: route.device_id.clone(), gains: gains.to_vec() });
         true
     }
-    fn named_voice_output(&self, voice: VoiceId) -> Option<inkue_lib::engine::device_manager::NamedOutput> {
+    fn named_voice_output(&self, voice: VoiceId) -> Option<lala_lai_lib::engine::device_manager::NamedOutput> {
         self.2.lock().unwrap().get(&voice).cloned()
     }
-    fn check_named_output_ready(&self, route: &inkue_lib::engine::device_manager::NamedOutput) -> Result<()> {
+    fn check_named_output_ready(&self, route: &lala_lai_lib::engine::device_manager::NamedOutput) -> Result<()> {
         record(&self.0, EngineCall::AudioCheckNamedOutput { device: route.device_id.clone() });
         Ok(())
     }
-    fn patch_faders(&self) -> &inkue_lib::engine::patch_fader::PatchFaders { &self.1 }
-    fn claim_map_motion(&self, voice: VoiceId, device: &str, _: Uuid, _: &inkue_lib::engine::voice::LevelMatrix) -> bool {
+    fn patch_faders(&self) -> &lala_lai_lib::engine::patch_fader::PatchFaders { &self.1 }
+    fn claim_map_motion(&self, voice: VoiceId, device: &str, _: Uuid, _: &lala_lai_lib::engine::voice::LevelMatrix) -> bool {
         record(&self.0, EngineCall::AudioMapMotionStart { voice, device: device.into() });
         true
     }
-    fn update_map_motion(&self, voice: VoiceId, _: &str, _: Uuid, _: inkue_lib::engine::voice::LevelMatrix) -> bool {
+    fn update_map_motion(&self, voice: VoiceId, _: &str, _: Uuid, _: lala_lai_lib::engine::voice::LevelMatrix) -> bool {
         record(&self.0, EngineCall::AudioMapMotionUpdate { voice });
         true
     }
@@ -405,15 +405,15 @@ impl AudioEngineApi for RecAudio {
         record(&self.0, EngineCall::AudioSetPan { pan });
         Ok(())
     }
-    fn voice_cutoff_fader(&self, voice: VoiceId, filter_id: Uuid) -> Option<Arc<inkue_lib::engine::rate_fader::ScalarFader>> {
+    fn voice_cutoff_fader(&self, voice: VoiceId, filter_id: Uuid) -> Option<Arc<lala_lai_lib::engine::rate_fader::ScalarFader>> {
         record(&self.0, EngineCall::AudioReadFilter { voice, filter_id });
-        let fader = Arc::new(inkue_lib::engine::rate_fader::ScalarFader::default());
+        let fader = Arc::new(lala_lai_lib::engine::rate_fader::ScalarFader::default());
         fader.initialize(600.0);
         Some(fader)
     }
-    fn voice_eq_gain_fader(&self, voice: VoiceId, filter_id: Uuid) -> Option<Arc<inkue_lib::engine::rate_fader::ScalarFader>> {
+    fn voice_eq_gain_fader(&self, voice: VoiceId, filter_id: Uuid) -> Option<Arc<lala_lai_lib::engine::rate_fader::ScalarFader>> {
         record(&self.0, EngineCall::AudioReadEqGain { voice, filter_id });
-        let fader = Arc::new(inkue_lib::engine::rate_fader::ScalarFader::default());
+        let fader = Arc::new(lala_lai_lib::engine::rate_fader::ScalarFader::default());
         fader.initialize(0.0);
         Some(fader)
     }
@@ -421,7 +421,7 @@ impl AudioEngineApi for RecAudio {
     fn set_voice_level_matrix(
         &self,
         _v: VoiceId,
-        matrix: Option<&inkue_lib::engine::voice::LevelMatrix>,
+        matrix: Option<&lala_lai_lib::engine::voice::LevelMatrix>,
     ) -> Result<()> {
         record(&self.0, EngineCall::AudioSetLevelMatrix { present: matrix.is_some() });
         Ok(())
@@ -435,7 +435,7 @@ impl AudioEngineApi for RecAudio {
         let (prod, _cons) = HeapRb::<f32>::new(ch.max(1) * 64).split();
         Ok((Uuid::new_v4(), prod))
     }
-    fn play_mic_voice(&self, _request: inkue_lib::engine::audio_engine::LiveVoiceRequest) -> Result<VoiceId> {
+    fn play_mic_voice(&self, _request: lala_lai_lib::engine::audio_engine::LiveVoiceRequest) -> Result<VoiceId> {
         record(&self.0, EngineCall::AudioPlayMicVoice);
         Ok(Uuid::new_v4())
     }
@@ -505,7 +505,7 @@ impl OutputEngineApi for RecOutput {
             positioned: req.require_positioned_frame,
         });
         if self.headless {
-            anyhow::bail!("{}", inkue_lib::engine::output_engine::NO_VIDEO_OUTPUT);
+            anyhow::bail!("{}", lala_lai_lib::engine::output_engine::NO_VIDEO_OUTPUT);
         }
         let voice = Uuid::new_v4();
         self.geometry.lock().unwrap().insert(voice, (req.geometry, None));
@@ -597,7 +597,7 @@ impl OutputEngineApi for RecOutput {
             true
         })
     }
-    fn set_layer_props(&self, voice: VoiceId, style: &inkue_lib::engine::output_engine::LayerStyle, edits: [bool; 4]) {
+    fn set_layer_props(&self, voice: VoiceId, style: &lala_lai_lib::engine::output_engine::LayerStyle, edits: [bool; 4]) {
         let mut values = self.picture_color.lock().unwrap();
         if let Some(color) = values.get_mut(&voice) {
             let source = [style.saturation, style.picture_brightness, style.contrast, style.hue_degrees];
@@ -684,9 +684,9 @@ impl DmxEngineApi for RecDmx {
 /// `fixtures` / `osc_patches` / `input_patches` are injected so cues that
 /// resolve workspace tables (Light, OSC, Mic) can be exercised.
 pub fn recording_context_with(
-    osc_patches: Vec<inkue_lib::engine::osc_patch::OscPatch>,
-    fixtures: Vec<inkue_lib::engine::fixture::PatchedFixture>,
-    input_patches: Vec<inkue_lib::engine::audio_input::InputPatch>,
+    osc_patches: Vec<lala_lai_lib::engine::osc_patch::OscPatch>,
+    fixtures: Vec<lala_lai_lib::engine::fixture::PatchedFixture>,
+    input_patches: Vec<lala_lai_lib::engine::audio_input::InputPatch>,
 ) -> (CueContext, Receiver<CueEvent>, CallLog) {
     let (ctx, rx, log, _) = build_recording_context(osc_patches, fixtures, input_patches, None, false, false);
     (ctx, rx, log)
@@ -718,9 +718,9 @@ pub fn recording_context_headless() -> (CueContext, Receiver<CueEvent>, CallLog)
 }
 
 fn build_recording_context(
-    osc_patches: Vec<inkue_lib::engine::osc_patch::OscPatch>,
-    fixtures: Vec<inkue_lib::engine::fixture::PatchedFixture>,
-    input_patches: Vec<inkue_lib::engine::audio_input::InputPatch>,
+    osc_patches: Vec<lala_lai_lib::engine::osc_patch::OscPatch>,
+    fixtures: Vec<lala_lai_lib::engine::fixture::PatchedFixture>,
+    input_patches: Vec<lala_lai_lib::engine::audio_input::InputPatch>,
     video_audio: Option<VoiceId>,
     headless: bool,
     picture_waits: bool,

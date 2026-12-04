@@ -1,8 +1,8 @@
 //! Secondary carts address a particular open show and exact top-level pad.
 mod common;
 
-use inkue_lib::cue::{traits::Cue, types::ContinueMode, wait_cue::WaitCue};
-use inkue_lib::show::{
+use lala_lai_lib::cue::{traits::Cue, types::ContinueMode, wait_cue::WaitCue};
+use lala_lai_lib::show::{
     cart_layout::{CartCell, CartEdit},
     cue_list::{CueList, CueListMode},
     cue_list_window::{CueListWindowKind, CueListWindowTarget},

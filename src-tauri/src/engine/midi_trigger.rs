@@ -182,7 +182,7 @@ impl MidiTrigger {
 
 /// Names of the MIDI **input** ports on this machine.
 pub fn list_midi_input_ports() -> Vec<String> {
-    match midir::MidiInput::new("Inkue-trigger-list") {
+    match midir::MidiInput::new("Lala Lai-trigger-list") {
         Ok(input) => input
             .ports()
             .iter()
@@ -253,7 +253,7 @@ impl MidiTriggerListener {
         let thread_shutdown = Arc::clone(&shutdown);
         let thread_gate = Arc::clone(&gate);
         let _ = std::thread::Builder::new()
-            .name("inkue-midi-trigger".into())
+            .name("lala-lai-midi-trigger".into())
             .spawn(move || listen(config, sender, thread_last, thread_shutdown, thread_gate));
 
         Some(Arc::new(Self { receiver, gate, last_message, shutdown }))
@@ -293,7 +293,7 @@ fn listen(
     shutdown: Arc<AtomicBool>,
     gate: Arc<MidiTriggerGate>,
 ) {
-    let Ok(mut midi_in) = midir::MidiInput::new("Inkue-trigger") else {
+    let Ok(mut midi_in) = midir::MidiInput::new("Lala Lai-trigger") else {
         log::error!("[midi-trigger] failed to create MIDI input");
         return;
     };
@@ -326,7 +326,7 @@ fn listen(
     let callback_shutdown = Arc::clone(&shutdown);
     let conn = midi_in.connect(
         port,
-        "inkue-trigger",
+        "lala-lai-trigger",
         move |_stamp, message, _| {
             if callback_shutdown.load(Ordering::Relaxed) {
                 return;

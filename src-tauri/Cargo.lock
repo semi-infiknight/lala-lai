@@ -2377,68 +2377,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "inkue"
-version = "1.4.2"
-dependencies = [
- "anyhow",
- "arc-swap",
- "base64 0.22.1",
- "block2 0.5.1",
- "chrono",
- "cpal",
- "crossbeam-channel",
- "glow",
- "glutin",
- "hound",
- "httparse",
- "iana-time-zone",
- "if-addrs",
- "inkue-control",
- "libc",
- "libloading 0.8.9",
- "log",
- "midir",
- "midly",
- "objc2 0.5.2",
- "objc2-foundation 0.2.2",
- "plist",
- "png 0.17.16",
- "raw-window-handle",
- "ringbuf",
- "rosc",
- "serde",
- "serde_json",
- "sha2",
- "socket2",
- "symphonia",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-opener",
- "tauri-plugin-process",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "tempfile",
- "thiserror 2.0.18",
- "tiny_http",
- "tungstenite",
- "uuid",
- "windows-sys 0.52.0",
- "winit",
- "winreg 0.52.0",
-]
-
-[[package]]
-name = "inkue-control"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "serde",
- "uuid",
-]
-
-[[package]]
 name = "ipnet"
 version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2679,6 +2617,68 @@ dependencies = [
  "html5ever 0.29.1",
  "indexmap 2.13.1",
  "selectors 0.24.0",
+]
+
+[[package]]
+name = "lala-lai"
+version = "1.4.2"
+dependencies = [
+ "anyhow",
+ "arc-swap",
+ "base64 0.22.1",
+ "block2 0.5.1",
+ "chrono",
+ "cpal",
+ "crossbeam-channel",
+ "glow",
+ "glutin",
+ "hound",
+ "httparse",
+ "iana-time-zone",
+ "if-addrs",
+ "lala-lai-control",
+ "libc",
+ "libloading 0.8.9",
+ "log",
+ "midir",
+ "midly",
+ "objc2 0.5.2",
+ "objc2-foundation 0.2.2",
+ "plist",
+ "png 0.17.16",
+ "raw-window-handle",
+ "ringbuf",
+ "rosc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "socket2",
+ "symphonia",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-opener",
+ "tauri-plugin-process",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tiny_http",
+ "tungstenite",
+ "uuid",
+ "windows-sys 0.52.0",
+ "winit",
+ "winreg 0.52.0",
+]
+
+[[package]]
+name = "lala-lai-control"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "uuid",
 ]
 
 [[package]]

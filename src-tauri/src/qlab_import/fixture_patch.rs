@@ -316,9 +316,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs INKUE_QTABLETOP_FIXTURE pointing to the public QTableTop.qlab4"]
+    #[ignore = "needs LALA_LAI_QTABLETOP_FIXTURE pointing to the public QTableTop.qlab4"]
     fn archived_qtabletop_sixpar_maps_to_six_addressable_channels() {
-        let path = std::env::var_os("INKUE_QTABLETOP_FIXTURE").unwrap();
+        let path = std::env::var_os("LALA_LAI_QTABLETOP_FIXTURE").unwrap();
         let archive = archive::resolve(&std::fs::read(path).unwrap()).unwrap();
         let patch = from_settings(&archive["settings"]);
         assert_eq!(patch.fixtures.len(), 1, "{:?}", patch.notes);

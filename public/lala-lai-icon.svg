@@ -1,0 +1,15 @@
+<svg width="32" height="32" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Lala Lai favicon — simplified: teal square, gold ray, GO triangle, dot. -->
+  <defs>
+    <clipPath id="sq"><rect x="0" y="0" width="1024" height="1024" rx="204.8"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="204.8" fill="#12343D"/>
+  <g clip-path="url(#sq)">
+    <polygon points="512,512 -412,1152 -596,968" fill="#E9B44C"/>
+    <polygon points="512,512 434,1224 358,1010" fill="#E9B44C"/>
+    <polygon points="512,512 1216,872 1360,726" fill="#E9B44C"/>
+  </g>
+  <polygon points="452,338 452,742 764,540" fill="#E8672E"/>
+  <polygon points="428,314 428,718 740,516" fill="#F5EAD3"/>
+  <circle cx="330" cy="300" r="52" fill="#E9B44C"/>
+</svg>

@@ -9,7 +9,7 @@ Use the bundled **Operator rehearsal** show for these exercises. Cue 1 starts a 
 3. Click cue 2. Its row is selected for editing and the playhead stays at cue 1. Press **Enter** on the row to open its inspector. Press **F2** on a focused row to rename the cue in place. Double-click a cue number to edit it. **Enter** commits an inline edit. **Escape** cancels it.
 4. Right-click the cue you want to call next and choose **Set Playhead Here**. Read the playhead marker before pressing **Space** to GO. To move the playhead between top-level cues with the keyboard, use **Ctrl+Up/Down** on Linux or **Command+Up/Down** on macOS.
 
-QLab also distinguishes selection from playback position. Operators who use QLab shortcuts by memory should check the Inkue bindings before calling the show. [QLab cue lists](https://qlab.app/docs/v5/fundamentals/cue-lists/) · [QLab keyboard shortcuts](https://qlab.app/docs/v5/general/keyboard-shortcuts/)
+QLab also distinguishes selection from playback position. Operators who use QLab shortcuts by memory should check the Lala Lai bindings before calling the show. [QLab cue lists](https://qlab.app/docs/v5/fundamentals/cue-lists/) · [QLab keyboard shortcuts](https://qlab.app/docs/v5/general/keyboard-shortcuts/)
 
 ## Renumber cues around occupied numbers
 
@@ -29,7 +29,7 @@ A keyboard trigger starts the addressed cue in the active list. A sequential lis
 4. Try assigning **Shift+J** to the other cue in the same list. The inspector identifies the existing assignment. To move it, choose **Unassigned** on its original cue first.
 5. If your keypad or button controller sends keyboard events, set one button to **F13**, capture it in the inspector, then press it once with the cue list focused. The picker includes **F2–F4**, **F6–F8**, and **F13–F24**. Rehearse with the controller attached to the performance machine.
 
-Assign keys to top-level cues or to direct children of a top-level Sequential group or Playlist. To start a Simultaneous or Start Random group, assign its group row. Moving a bound cue into an ineligible position leaves its assignment inactive. Keyboard triggers work in the focused main desk. Recreate QLab hotkeys in the Inkue inspector after import. [QLab 5 Hotkey Trigger](https://qlab.app/docs/v5/fundamentals/inspector/#hotkey-trigger)
+Assign keys to top-level cues or to direct children of a top-level Sequential group or Playlist. To start a Simultaneous or Start Random group, assign its group row. Moving a bound cue into an ineligible position leaves its assignment inactive. Keyboard triggers work in the focused main desk. Recreate QLab hotkeys in the Lala Lai inspector after import. [QLab 5 Hotkey Trigger](https://qlab.app/docs/v5/fundamentals/inspector/#hotkey-trigger)
 
 ### Record a number-pad cue trigger
 
@@ -49,7 +49,7 @@ Each cue and scheduled time starts at most once per local calendar date. Large c
 
 ## Find a recent workspace
 
-Open **View → Workspace Launcher…** in programming mode. Search by show name or folder, then choose the matching row. Press **Enter** when the search has one match. Use **Browse…** to open a show from another folder, **New Workspace** to begin an empty show, or **New from Template…** to start from saved programming. Inkue asks what to do with unsaved edits before replacing the workspace. [Inkue template exercise](../settings/README.md) · [QLab Launcher workflow](https://qlab.app/docs/v5/tools/launcher-window/)
+Open **View → Workspace Launcher…** in programming mode. Search by show name or folder, then choose the matching row. Press **Enter** when the search has one match. Use **Browse…** to open a show from another folder, **New Workspace** to begin an empty show, or **New from Template…** to start from saved programming. Lala Lai asks what to do with unsaved edits before replacing the workspace. [Lala Lai template exercise](../settings/README.md) · [QLab Launcher workflow](https://qlab.app/docs/v5/tools/launcher-window/)
 
 ## Navigate and edit a group
 
@@ -82,7 +82,7 @@ When the Load cue is immediately followed by the target Audio cue, use **Auto-co
 2. Drag Call B’s entrance marker to the right. Its bar moves with it. Release to save, then use **Undo** once to return it to zero. Focus Call B’s **Pre-Wait** field, enter **1.250** seconds, and press **Enter** for an exact entrance. **Escape** cancels a keyboard edit.
 3. Set the playhead on the group and give **GO**. Call A’s countdown starts first. Call B starts 1.25 seconds into the group. Stop the group before editing again. Save and reopen the rehearsal to confirm Call B’s Pre-Wait.
 
-The Timeline displays each direct child in cue-list order. An entrance marker shows the child’s Pre-Wait and a bar shows its known duration. A row labeled **No timed entrance** is view-only. Put cue-targeted Fades in the main list, where the transport can resolve their destinations. Undo and Redo restore only the edited Pre-Wait and preserve the current standby and wall-clock arming. Imported QLab Timeline groups open in Inkue as Simultaneous groups. [QLab Timeline tab](https://qlab.app/docs/v5/fundamentals/group-cues/#the-timeline-tab)
+The Timeline displays each direct child in cue-list order. An entrance marker shows the child’s Pre-Wait and a bar shows its known duration. A row labeled **No timed entrance** is view-only. Put cue-targeted Fades in the main list, where the transport can resolve their destinations. Undo and Redo restore only the edited Pre-Wait and preserve the current standby and wall-clock arming. Imported QLab Timeline groups open in Lala Lai as Simultaneous groups. [QLab Timeline tab](https://qlab.app/docs/v5/fundamentals/group-cues/#the-timeline-tab)
 
 To align two cues, drag an entrance near the start or visible end of another armed cue. A guide appears across the lanes and shows the resulting time. Hold **Ctrl** on Linux or **Command** on macOS while dragging to position the entrance freely. Type a value in the Pre-Wait field for millisecond precision.
 
@@ -98,7 +98,7 @@ In a rehearsal group with several direct Wait children, find an early timing ref
 
 Run the group with Timeline open. The vertical line follows the time since the group’s action began, so you can see when it crosses each programmed entrance. Pause to hold the line and resume to continue from the same point. Stop the group to edit its entrances again.
 
-To align a cue with an Audio or Video slice, add the sliced media and a Wait as direct children of a Simultaneous group. Give the media a known clip end, then open **Timeline → Slice guides**. Drag the Wait entrance to a dotted marker. Inkue projects each boundary from the cue’s saved clip window, rate and finite repeat counts. A vamp keeps later times open until it releases, so guides stop at its entrance. [QLab Timeline](https://qlab.app/docs/v5/fundamentals/group-cues/#the-timeline-tab)
+To align a cue with an Audio or Video slice, add the sliced media and a Wait as direct children of a Simultaneous group. Give the media a known clip end, then open **Timeline → Slice guides**. Drag the Wait entrance to a dotted marker. Lala Lai projects each boundary from the cue’s saved clip window, rate and finite repeat counts. A vamp keeps later times open until it releases, so guides stop at its entrance. [QLab Timeline](https://qlab.app/docs/v5/fundamentals/group-cues/#the-timeline-tab)
 
 ### Rotate through alternate cues with Start Random
 
@@ -106,7 +106,7 @@ To align a cue with an Audio or Video slice, add the sliced media and a Wait as 
 2. Set the playhead on the Group and press **GO**. Check which Wait started and confirm that the Memo is standing by. Let the Wait finish, then use **Set Playhead Here** on the Group and try again. Across three starts, each Wait runs once.
 3. Run the Group again and press **Pause** while the Wait is running. Set the playhead on the Group and press **GO** again. The first Wait stays paused while another available child starts. A paused child that has yet to run in the current rotation remains eligible once it is available.
 
-New Groups and converted QLab 4 or 5 Start Random groups advance standby by default. Existing Inkue Start Random groups retain their saved standby behavior. **Advance playhead after GO** lets you choose either behavior. Reopening the workspace starts a fresh rotation. [QLab 5 Start Random](https://qlab.app/docs/v5/fundamentals/group-cues/#start-random) · [QLab 4 Group Cues](https://qlab.app/docs/v4/general/group-cues/)
+New Groups and converted QLab 4 or 5 Start Random groups advance standby by default. Existing Lala Lai Start Random groups retain their saved standby behavior. **Advance playhead after GO** lets you choose either behavior. Reopening the workspace starts a fresh rotation. [QLab 5 Start Random](https://qlab.app/docs/v5/fundamentals/group-cues/#start-random) · [QLab 4 Group Cues](https://qlab.app/docs/v4/general/group-cues/)
 
 ## Find a cue by its content
 
@@ -121,7 +121,7 @@ Find checks cue names, numbers, notes, media filenames, Memo and Text content, N
 1. Select a cue and choose **Inspector → Basics → Flag for review**. A solid flag appears beside the cue name or on its cart pad. A hollow flag on a group points to flagged cues inside it.
 2. Open **File → Check Workspace**. Find the cue with the warning **Flagged for operator review**. The flag leaves the cue's timing, routing, and armed state as programmed.
 3. After you review the cue, clear **Flag for review**. Save the workspace to retain the remaining flags. With playback stopped, move standby to another cue and Undo the flag edit. Redo applies the flag edit again. Both leave standby and any armed wall-clock triggers in place.
-4. After importing a QLab 4 or 5 show, compare the marks with the original cue list. Copying a flagged cue or group in Inkue carries its flags to the new cues.
+4. After importing a QLab 4 or 5 show, compare the marks with the original cue list. Copying a flagged cue or group in Lala Lai carries its flags to the new cues.
 
 [QLab reference on cue flags](https://qlab.app/docs/v5/fundamentals/inspector/#flagged)
 
@@ -201,11 +201,11 @@ The curve choice carries both shapes, their control points and bends, and the lo
 
 New carts and QLab-imported carts open as **Independent pads**. Their pads ignore Auto-Continue and Auto-Follow, including post-waits. A pad can still explicitly start, stop or fade its targets. The cart has no next-GO playhead.
 
-An older saved Inkue cart opens with **Legacy chained pads** shown above the grid. To migrate it, save a rehearsal copy, right-click its tab, choose **Use independent pads** and run through any pads that used to start a sequence. To restore the old behavior, choose **Use legacy chained pads**. Save the show to remember your choice. [QLab list and cart mode values](https://qlab.app/docs/v5/scripting/osc-dictionary-v5/)
+An older saved Lala Lai cart opens with **Legacy chained pads** shown above the grid. To migrate it, save a rehearsal copy, right-click its tab, choose **Use independent pads** and run through any pads that used to start a sequence. To restore the old behavior, choose **Use legacy chained pads**. Save the show to remember your choice. [QLab list and cart mode values](https://qlab.app/docs/v5/scripting/osc-dictionary-v5/)
 
 ## Lay out a cart for the operator’s hands
 
-1. Start with a copy of the show. Open a cart and select **Edit pads**. Choose **Rows** and **Columns**, then **Use fixed grid**. For this drill use 2 rows and 3 columns with two cues. Each dimension supports 1 through 64. Inkue fills the first available cells in cue order. Your saved compact carts keep their original layout until you choose a fixed grid.
+1. Start with a copy of the show. Open a cart and select **Edit pads**. Choose **Rows** and **Columns**, then **Use fixed grid**. For this drill use 2 rows and 3 columns with two cues. Each dimension supports 1 through 64. Lala Lai fills the first available cells in cue order. Your saved compact carts keep their original layout until you choose a fixed grid.
 2. Select the first pad, choose **Move selected pad**, then choose **Row 2, column 3**. The first cell becomes empty. Repeat with an occupied destination to swap two pads. Press **Escape** or choose **Cancel placement** to leave the pads where they are. You can also drag a pad in **Edit pads**. Selecting, placing and resizing send no GO.
 3. Choose **Trigger pads** or enter **Show Mode**. Check that the vacant cells occupy the same physical positions. With a pad focused, use the arrow keys to visit another pad in its row or column. Narrow the window and confirm that pads keep their assigned column. Fire the bottom-right pad and identify the output.
 4. In **Edit pads**, set the grid to one row and choose **Resize grid**. A pad beyond that row appears under **Outside grid**. Restore the second row and verify it returns to its original cell. A new cue added to a full grid also appears in **Outside grid**. Select it and use **Move selected pad** to exchange it with a visible pad.

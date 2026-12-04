@@ -27,7 +27,7 @@ import { newWorkspaceFromTemplate, saveWorkspaceTemplate } from "./lib/commands"
 import { AboutDialog } from "./components/About/AboutDialog";
 import { UpdateDialog } from "./components/Update/UpdateDialog";
 import { useUpdateStore } from "./stores/updateStore";
-import { InkueMark } from "./components/common/InkueMark";
+import { LalaLaiMark } from "./components/common/LalaLaiMark";
 import { PreflightModal } from "./components/Preflight/PreflightModal";
 import { LogViewerModal } from "./components/Logs/LogViewerModal";
 import { HealthBanner } from "./components/Health/HealthBanner";
@@ -49,7 +49,7 @@ import { COMMAND_CUE_TYPES, CUE_TYPE_COLORS } from "./lib/types";
 // ---------------------------------------------------------------------------
 
 const OperatorManual = lazy(() => import("./components/Operator/OperatorManual"));
-const RECENT_FILES_KEY = "inkue_recent_files";
+const RECENT_FILES_KEY = "lalaLai_recent_files";
 const MAX_RECENT = 8;
 
 function loadRecentFiles(): string[] {
@@ -225,7 +225,7 @@ function RecoveryDialog({
           Recover Unsaved Work
         </div>
         <div style={{ fontSize: 13, color: "var(--wc-text-secondary)", marginBottom: 6 }}>
-          Inkue did not close properly.
+          Lala Lai did not close properly.
         </div>
         <div style={{ fontSize: 13, color: "var(--wc-text)", marginBottom: 24 }}>
           Recover unsaved work from{" "}
@@ -521,7 +521,7 @@ function FileMenu({
     { type: "separator" },
     { type: "item", label: "Preferences",     shortcut: `${modifierLabel}+,`,          action: act(onPreferences) },
     { type: "separator" },
-    { type: "item", label: "About Inkue",                                 action: act(onAbout) },
+    { type: "item", label: "About Lala Lai",                                 action: act(onAbout) },
     { type: "separator" },
     { type: "item", label: "Quit",                                         action: handleQuit },
   ];
@@ -660,7 +660,7 @@ function ViewMenu({ items }: { items: ViewMenuItem[] }) {
 // Persisted UI layout (panel visibility) — mirrors the column-config pattern.
 // ---------------------------------------------------------------------------
 
-const LS_LAYOUT_KEY = "inkue_ui_layout";
+const LS_LAYOUT_KEY = "lalaLai_ui_layout";
 
 interface UiLayout {
   showCueListTabs: boolean;
@@ -926,11 +926,11 @@ export default function App() {
     const owner = workspaceInfo;
     if (!owner) return false;
     const path = await saveDialog({
-      filters: [{ name: "Inkue Workspace", extensions: ["inkue"] }],
-      defaultPath: owner.name + ".inkue",
+      filters: [{ name: "Lala Lai Workspace", extensions: ["lalalai"] }],
+      defaultPath: owner.name + ".lalalai",
     });
     if (typeof path !== "string") return false;
-    return saveOwnedWorkspace(path.endsWith(".inkue") ? path : path + ".inkue", owner);
+    return saveOwnedWorkspace(path.endsWith(".lalalai") ? path : path + ".lalalai", owner);
   }, [workspaceInfo, saveOwnedWorkspace]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
@@ -1044,7 +1044,7 @@ export default function App() {
   const handleOpen = useCallback(async () => {
     const path = await openDialog({
       multiple: false,
-      filters: [{ name: "Inkue Workspace", extensions: ["inkue", "wincue"] }],
+      filters: [{ name: "Lala Lai Workspace", extensions: ["lalalai", "wincue"] }],
     });
     if (typeof path === "string") {
       guardUnsaved(() => void openWorkspacePath(path));
@@ -1382,7 +1382,7 @@ export default function App() {
   const dispatchCueDrag = (cueType: CueType, e: React.MouseEvent) => {
     if (e.button !== 0) return;
     document.dispatchEvent(
-      new CustomEvent("inkue:cue-drag-start", {
+      new CustomEvent("lala-lai:cue-drag-start", {
         detail: { cueType, startX: e.clientX, startY: e.clientY },
       }),
     );
@@ -1390,7 +1390,7 @@ export default function App() {
 
   const titleBarName = workspaceInfo
     ? `${workspaceInfo.name}${workspaceInfo.is_modified ? " •" : ""}`
-    : "Inkue";
+    : "Lala Lai";
 
   return (
     <div
@@ -1557,7 +1557,7 @@ export default function App() {
           full-width drag area; Row 2 holds the cue toolbar.  Splitting them means
           the toolbar can never squeeze the drag area down to an ungrabbable sliver
           when the window is narrow (the previous single-row layout collapsed it to
-          ~40px, so only the "Inkue" label was draggable).  No drag-region on the
+          ~40px, so only the "Lala Lai" label was draggable).  No drag-region on the
           row containers so menus/buttons keep working on Linux/WebKitGTK. */}
       <div
         style={{
@@ -1612,13 +1612,19 @@ export default function App() {
           style={{ flex: 1, minWidth: 40, display: "flex", alignItems: "center", gap: 8, overflow: "hidden" }}
         >
           <div data-tauri-drag-region style={{ flexShrink: 0, pointerEvents: "none", display: "flex" }}>
-            <InkueMark size={18} />
+            <LalaLaiMark size={18} />
           </div>
           <span
             data-tauri-drag-region
-            style={{ fontWeight: 700, fontSize: 13, color: "var(--wc-text-bright)", flexShrink: 0, letterSpacing: "-0.01em" }}
+            style={{
+              fontFamily: "'Limelight', 'Space Grotesk', system-ui",
+              fontSize: 13,
+              color: "var(--wc-text-bright)",
+              flexShrink: 0,
+              letterSpacing: "0.02em",
+            }}
           >
-            Inkue
+            Lala Lai
           </span>
           <span
             data-tauri-drag-region

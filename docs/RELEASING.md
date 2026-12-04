@@ -1,12 +1,12 @@
-# Releasing Inkue (Windows / macOS / Linux)
+# Releasing Lala Lai (Windows / macOS / Linux)
 
 All release engineering lives in this repo and runs on GitHub-hosted runners —
 no local Windows or macOS machine is needed to produce installers. This page is
 the runbook; the authoritative details are in the workflow files themselves.
 
-Releases are cut from **`semi-infiknight/lucky-cyan`** (`main` is canonical).
+Releases are cut from **`semi-infiknight/lala-lai`** (`main` is canonical).
 The in-app updater polls
-`https://github.com/semi-infiknight/lucky-cyan/releases/latest/download/latest.json`
+`https://github.com/semi-infiknight/lala-lai/releases/latest/download/latest.json`
 (`src-tauri/tauri.conf.json` → `plugins.updater.endpoints`), so publishing a
 release on this repo is what makes updates go live.
 
@@ -78,13 +78,13 @@ Optional (enable OS code signing / notarization later):
 
 ## Install-time behavior per platform
 
-- `.inkue` show files are associated with Inkue (`bundle.fileAssociations`):
+- `.lalalai` show files are associated with Lala Lai (`bundle.fileAssociations`; legacy `.inkue` still opens positionally):
   double-click opens the show. macOS delivers this as an Apple event
   (`RunEvent::Opened`, handled in `lib.rs`); Windows/Linux via argv, and a
-  second launch while Inkue is running is forwarded to the existing instance
-  (`tauri-plugin-single-instance` on both). Only `.inkue` is associated —
+  second launch while Lala Lai is running is forwarded to the existing instance
+  (`tauri-plugin-single-instance` on both). Only `.lalalai` is associated —
   `.qlab4`/`.qlab5`/`.wincue` are deliberately left to QLab; import them from
-  inside Inkue instead.
+  inside Lala Lai instead.
 - macOS: not sandboxed; `NSLocalNetworkUsageDescription` etc. in
   `src-tauri/Info.plist`. Until signing is configured, Gatekeeper will block
   the download — right-click → Open, or `xattr -dr com.apple.quarantine`.
@@ -99,11 +99,11 @@ SmartScreen "Windows protected your PC" prompt; More info → Run anyway):
 1. Install per-user (no admin prompt expected with `installMode: currentUser`),
    Start-menu shortcut + desktop icon if offered, uninstall cleanly from
    Settings → Apps.
-2. Launch from the shortcut; double-click a `.inkue` file in Explorer → the
-   show opens; with Inkue already running, double-clicking another `.inkue`
+2. Launch from the shortcut; double-click a `.lalalai` file in Explorer → the
+   show opens; with Lala Lai already running, double-clicking another `.lalalai`
    focuses the running instance and opens the show there (single-instance
-   forwarding) — no second Inkue process in Task Manager.
-3. `.qlab5`/`.qlab4` files must NOT open in Inkue by default (import from
+   forwarding) — no second Lala Lai process in Task Manager.
+3. `.qlab5`/`.qlab4` files must NOT open in Lala Lai by default (import from
    inside the app instead).
 4. Preferences → Audio: WASAPI devices listed; with the release build (ASIO
    enabled) ASIO drivers registered under `HKLM\SOFTWARE\ASIO` appear too —
@@ -121,13 +121,13 @@ SmartScreen "Windows protected your PC" prompt; More info → Run anyway):
 
 Use a `test-build.yml` `macos-dmg` artifact (arm64) or the universal DMG from
 a release draft. Unsigned/notarized builds are blocked by Gatekeeper:
-right-click → Open, or `xattr -dr com.apple.quarantine Inkue.app`.
+right-click → Open, or `xattr -dr com.apple.quarantine Lala Lai.app`.
 
 1. Mount the DMG, drag to Applications, launch. First run asks for Local
    Network (OSC/Art-Net/sACN) — allow; Camera and Microphone prompts appear
    only when those cue types are used.
-2. Double-click a `.inkue` file in Finder → the show opens in the running
-   instance (macOS Apple-event open; no second Inkue process in Activity
+2. Double-click a `.lalalai` file in Finder → the show opens in the running
+   instance (macOS Apple-event open; no second Lala Lai process in Activity
    Monitor). `.qlab5`/`.qlab4` stay with QLab.
 3. Preferences → Audio: CoreAudio devices listed; GO a sound cue, confirm on
    the interface; unplug/replug the interface and confirm recovery.
@@ -140,7 +140,7 @@ right-click → Open, or `xattr -dr com.apple.quarantine Inkue.app`.
    per-user install); survives reboot.
 7. Web remote (Preferences → Network) reachable from a phone on the LAN;
    OSC allowlist enforced for non-loopback peers.
-8. Universal build: `lipo -info` on `Contents/MacOS/Inkue` shows both
+8. Universal build: `lipo -info` on `Contents/MacOS/Lala Lai` shows both
    x86_64 and arm64; `Contents/Resources/libmpv.dylib` is universal and the
    app plays video on both archs.
 9. Updater: with a newer published release, the app offers the update
@@ -149,7 +149,7 @@ right-click → Open, or `xattr -dr com.apple.quarantine Inkue.app`.
 ## What CI cannot verify (needs real machines — do not claim from CI green)
 
 - Actually installing and launching on Windows 10/11 and macOS 12+ (Gatekeeper,
-  SmartScreen, per-user install paths, double-click `.inkue` open).
+  SmartScreen, per-user install paths, double-click `.lalalai` open).
 - ASIO/WASAPI/CoreAudio device enumeration and a rehearsal on a real audio
   interface; the Linux release gate (installed-binary endurance run) is the
   production-approval bar — see `docs/operator-guide/qualification/README.md`.

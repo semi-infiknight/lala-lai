@@ -3,7 +3,7 @@ mod common;
 use std::{sync::Arc, time::Duration};
 
 use common::{recording_context, EngineCall};
-use inkue_lib::{
+use lala_lai_lib::{
     cue::{
         audio_cue::AudioCue,
         fade_cue::FadeCue,

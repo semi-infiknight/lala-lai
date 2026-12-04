@@ -1,9 +1,9 @@
-//! Import a QLab workspace (`.qlab4`, `.qlab5`, or a verified legacy `.cues`) as an Inkue workspace.
+//! Import a QLab workspace (`.qlab4`, `.qlab5`, or a verified legacy `.cues`) as an Lala Lai workspace.
 //!
 //! Reading someone else's file format to import work the **user already owns**
 //! is interoperability, not appropriation: no QLab code is involved, and the
 //! container is Apple's `NSKeyedArchiver`, not a Figure 53 format. QLab is a
-//! trademark of Figure 53, LLC; Inkue is not affiliated with or endorsed by
+//! trademark of Figure 53, LLC; Lala Lai is not affiliated with or endorsed by
 //! them.
 //!
 //! Three layers:
@@ -11,8 +11,8 @@
 //! - [`archive`] resolves the NSKeyedArchiver object graph (the only genuinely
 //!   novel code — everything else is mapping).
 //! - [`patches`] reads the workspace's destination tables.
-//! - [`outputs`] turns QLab's video stages / surfaces into Inkue outputs.
-//! - [`cues`] maps one QLab cue to one Inkue cue.
+//! - [`outputs`] turns QLab's video stages / surfaces into Lala Lai outputs.
+//! - [`cues`] maps one QLab cue to one Lala Lai cue.
 //!
 //! The reference implementation is the standalone Python converter in
 //! `qlab2inkue/`, which can decode an unknown `.qlab5` offline and whose
@@ -54,8 +54,8 @@ pub struct ImportedCue {
     pub qlab_class: String,
     pub cue_number: Option<String>,
     pub cue_name: String,
-    /// Inkue cue type it became.
-    pub inkue_type: String,
+    /// Lala Lai cue type it became.
+    pub lala_lai_type: String,
     /// Set when the cue could not be represented faithfully.
     pub note: Option<String>,
 }
@@ -67,7 +67,7 @@ pub struct ImportReport {
     pub cue_count: usize,
     pub cue_list_count: usize,
     /// Cues the operator has to look at: Memo placeholders for types with no
-    /// Inkue counterpart, plus ones imported deliberately incomplete (a Script
+    /// Lala Lai counterpart, plus ones imported deliberately incomplete (a Script
     /// cue arrives disarmed). Not the same as "failed" — nothing is lost.
     pub needs_attention: usize,
     pub media_found: usize,
@@ -82,7 +82,7 @@ pub struct ImportReport {
     pub cues: Vec<ImportedCue>,
 }
 
-/// QLab class → Inkue control cue type. Inkue's `resume` has no QLab
+/// QLab class → Lala Lai control cue type. Lala Lai's `resume` has no QLab
 /// counterpart. Target cues also carry a replacement number.
 const CONTROL_CLASSES: [(&str, &str); 6] = [
     ("StartCue", "start"),
@@ -93,7 +93,7 @@ const CONTROL_CLASSES: [(&str, &str); 6] = [
     ("DisarmCue", "disarm"),
 ];
 
-/// Decode `path` and build an Inkue workspace document plus a report.
+/// Decode `path` and build an Lala Lai workspace document plus a report.
 ///
 /// Returns `(workspace_json, report)`. The JSON carries bundle-relative media
 /// paths; load it with the file's parent directory as the base.
@@ -199,7 +199,7 @@ fn object_audio_review(path: &Path) -> Vec<String> {
     if !path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("qlab5")) {
         return Vec::new();
     }
-    vec!["If the source show uses object audio, review those cues before the first GO. The importer converts supported channel routes. Recreate stationary mixes with Inkue audio maps, and rehearse cues that depend on QLab maps, objects or motion separately.".into()]
+    vec!["If the source show uses object audio, review those cues before the first GO. The importer converts supported channel routes. Recreate stationary mixes with Lala Lai audio maps, and rehearse cues that depend on QLab maps, objects or motion separately.".into()]
 }
 
 /// Everything the per-cue mapping needs beyond the cue itself.
@@ -207,7 +207,7 @@ struct MapContext<'a> {
     legacy_v3: bool,
     modern_group_modes: bool,
     patches: &'a Patches,
-    /// QLab stage / surface → Inkue output.
+    /// QLab stage / surface → Lala Lai output.
     outputs: &'a VideoOutputs,
     /// Target cue id → the pan a following pan fade starts from.
     pan_starts: &'a std::collections::HashMap<String, f64>,
@@ -222,7 +222,7 @@ struct CueMetadata {
 fn map_cue_list(list: &Value, ctx: &mut MapContext, report: &mut Vec<ImportedCue>) -> Value {
     let mut metadata = CueMetadata::default();
 
-    // QLab cue *carts* are a distinct kind of list and Inkue has the same
+    // QLab cue *carts* are a distinct kind of list and Lala Lai has the same
     // concept — flattening them to sequential would change how the show runs.
     // QLab 4/5 stores a cart as a GroupCue with groupMode 5. Its "cart"
     // dictionary holds cell assignments and is present even in sequential lists.
@@ -331,7 +331,7 @@ fn map_cue(
                     let qualified = direct_manual_group && source_tail.is_some() && same_entrances && plain_settings;
                     if qualified {
                         // QLab includes the child's duration as its Playlist
-                        // Post-Wait. Inkue already waits for natural completion.
+                        // Post-Wait. Lala Lai already waits for natural completion.
                         for child in &mut children {
                             child["post_wait_ms"] = json!(0);
                         }
@@ -411,7 +411,7 @@ fn map_cue(
             if let Some((_, cue_type)) = CONTROL_CLASSES.iter().find(|(c, _)| *c == other) {
                 cues::control(cue, cue_type)
             } else {
-                note = Some("no Inkue equivalent".into());
+                note = Some("no Lala Lai equivalent".into());
                 cues::unconvertible(cue, &format!("Unconverted QLab {other}"), "")
             }
         }
@@ -470,7 +470,7 @@ fn map_cue(
         } else {
             let warning = match cue["secondColorName"].as_str().filter(|name| !name.trim().is_empty()) {
                 Some(name) => format!(
-                    "Review the configured QLab second color. Inkue has no equivalent for {:?}.",
+                    "Review the configured QLab second color. Lala Lai has no equivalent for {:?}.",
                     name.chars().take(80).collect::<String>(),
                 ),
                 None => "Review the configured QLab second color. The archive has no valid color name.".into(),
@@ -498,7 +498,7 @@ fn map_cue(
         qlab_class: class,
         cue_number: number,
         cue_name: name,
-        inkue_type: mapped["cue_type"].as_str().unwrap_or("?").to_string(),
+        lala_lai_type: mapped["cue_type"].as_str().unwrap_or("?").to_string(),
         note,
     });
     mapped
@@ -850,7 +850,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs INKUE_QLAB_ENTER_FIXTURE pointing to the tabletop QLab 4 archive"]
+    #[ignore = "needs LALA_LAI_QLAB_ENTER_FIXTURE pointing to the tabletop QLab 4 archive"]
     fn leaves_the_nested_start_first_group_disarmed_in_the_tabletop_archive() {
         fn find_group(rows: &[Value]) -> Option<&Value> {
             rows.iter().find_map(|row| {
@@ -861,7 +861,7 @@ mod tests {
             })
         }
 
-        let fixture = std::env::var_os("INKUE_QLAB_ENTER_FIXTURE").expect("set INKUE_QLAB_ENTER_FIXTURE");
+        let fixture = std::env::var_os("LALA_LAI_QLAB_ENTER_FIXTURE").expect("set LALA_LAI_QLAB_ENTER_FIXTURE");
         let (programming, report) = import_workspace(std::path::Path::new(&fixture)).unwrap();
         let document: Value = serde_json::from_str(&programming).unwrap();
         let group = document["cue_lists"].as_array().unwrap().iter()
@@ -878,9 +878,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs INKUE_QLAB_ENTER_FIXTURE pointing to the tabletop QLab 4 archive"]
+    #[ignore = "needs LALA_LAI_QLAB_ENTER_FIXTURE pointing to the tabletop QLab 4 archive"]
     fn preserves_the_enter_mode_and_disarms_changed_children_in_the_tabletop_archive() {
-        let fixture = std::env::var_os("INKUE_QLAB_ENTER_FIXTURE").expect("set INKUE_QLAB_ENTER_FIXTURE");
+        let fixture = std::env::var_os("LALA_LAI_QLAB_ENTER_FIXTURE").expect("set LALA_LAI_QLAB_ENTER_FIXTURE");
         let (programming, report) = import_workspace(std::path::Path::new(&fixture)).unwrap();
         let document: Value = serde_json::from_str(&programming).unwrap();
         let group = document["cue_lists"].as_array().unwrap().iter()
@@ -1091,9 +1091,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs INKUE_QLAB_REDUNDANCY_FIXTURE pointing to the published QLab 5 archive"]
+    #[ignore = "needs LALA_LAI_QLAB_REDUNDANCY_FIXTURE pointing to the published QLab 5 archive"]
     fn preserves_both_enabled_second_colors_in_the_published_redundancy_workspace() {
-        let path = std::env::var_os("INKUE_QLAB_REDUNDANCY_FIXTURE").expect("set INKUE_QLAB_REDUNDANCY_FIXTURE");
+        let path = std::env::var_os("LALA_LAI_QLAB_REDUNDANCY_FIXTURE").expect("set LALA_LAI_QLAB_REDUNDANCY_FIXTURE");
         let (document, _) = import_workspace(Path::new(&path)).unwrap();
         let document: Value = serde_json::from_str(&document).unwrap();
         let colors: BTreeMap<_, _> = document["cue_lists"].as_array().unwrap().iter()

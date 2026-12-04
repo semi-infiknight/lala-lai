@@ -2,7 +2,7 @@
 //! opens a new workspace. The external client only returns proposal text.
 use crate::{commands::workspace_cmds::install_workspace, show::Workspace, state::AppState};
 use anyhow::{ensure, Context, Result};
-use inkue_control::CueSheet;
+use lala_lai_control::CueSheet;
 use serde_json::json;
 use std::path::Path;
 use tauri::State;

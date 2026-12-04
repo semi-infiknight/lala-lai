@@ -48,7 +48,7 @@ static LAYER_SEQ: AtomicU64 = AtomicU64::new(1);
 /// From then on every slot decodes in software — see [`fall_back_to_software`].
 static SOFTWARE_DECODE_ONLY: AtomicBool = AtomicBool::new(false);
 
-/// Operator override for the `hwdec` mode, from the `INKUE_HWDEC` environment
+/// Operator override for the `hwdec` mode, from the `LALA_LAI_HWDEC` environment
 /// variable (any value libmpv accepts: `no`, `auto-copy`, `d3d11va-copy`, …).
 ///
 /// An explicit choice is **pinned**: it also disables the automatic fallback
@@ -59,12 +59,12 @@ static HWDEC_OVERRIDE: OnceLock<Option<String>> = OnceLock::new();
 fn hwdec_override() -> Option<&'static str> {
     HWDEC_OVERRIDE
         .get_or_init(|| {
-            let mode = std::env::var("INKUE_HWDEC")
+            let mode = std::env::var("LALA_LAI_HWDEC")
                 .ok()
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty());
             if let Some(m) = &mode {
-                log::info!("[slot] INKUE_HWDEC={m} — hwdec pinned, automatic fallback disabled");
+                log::info!("[slot] LALA_LAI_HWDEC={m} — hwdec pinned, automatic fallback disabled");
             }
             mode
         })
@@ -967,7 +967,7 @@ fn create_slot(
     {
         let event_slot = Arc::clone(&slot);
         let handle = std::thread::Builder::new()
-            .name(format!("inkue-slot-{}-{index}-events", output.name()))
+            .name(format!("lala-lai-slot-{}-{index}-events", output.name()))
             .spawn(move || slot_event_loop(event_slot))
             .map_err(|e| anyhow!("spawn slot event thread: {e}"))?;
         if let Ok(mut thread) = slot.event_thread.lock() {
@@ -2166,7 +2166,7 @@ fn vacate_after_end(slot: &Arc<VideoSlot>, playback: EndedPlayback) -> Option<Vo
 ///
 /// `origin` names the context that saw the message, for the log line only —
 /// the failure is a property of the machine, not of one slot.  Skipped when
-/// the operator pinned a mode with `INKUE_HWDEC`.
+/// the operator pinned a mode with `LALA_LAI_HWDEC`.
 pub(super) fn fall_back_to_software(origin: &str) {
     if hwdec_override().is_some() {
         return;
@@ -2759,7 +2759,7 @@ mod tests {
 
     #[test]
     fn an_operator_pin_outranks_the_automatic_fallback() {
-        // INKUE_HWDEC is set on purpose (bug repro, or a known-bad GPU path):
+        // LALA_LAI_HWDEC is set on purpose (bug repro, or a known-bad GPU path):
         // the automatic fallback must not silently undo it.
         assert_eq!(resolve_hwdec_mode(Some("d3d11va-copy"), true), "d3d11va-copy");
         assert_eq!(resolve_hwdec_mode(Some("no"), false), "no");

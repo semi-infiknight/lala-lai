@@ -39,18 +39,18 @@ export function SavedRevisionsDialog({ currentPath, onClose }: { currentPath?: s
     setResult("");
     try {
       const destination = await save({
-        defaultPath: source.replace(/\.inkue$/i, "") + " restored.inkue",
-        filters: [{ name: "Inkue workspace", extensions: ["inkue"] }],
+        defaultPath: source.replace(/\.lalalai$/i, "") + " restored.lalalai",
+        filters: [{ name: "Lala Lai workspace", extensions: ["lalalai"] }],
       });
       if (!destination) return;
-      const path = /\.inkue$/i.test(destination) ? destination : destination + ".inkue";
+      const path = /\.lalalai$/i.test(destination) ? destination : destination + ".lalalai";
       await invoke("restore_revision_copy", { source, revision: version, destination: path });
       setResult("Created " + path);
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   }
 
   return <OperatorDialog title="Saved revisions" onClose={onClose}>
-    <p>Restore an earlier revision as a separate .inkue file. Use File → Open Workspace when you are ready to switch shows.</p>
+    <p>Restore an earlier revision as a separate .lalalai file. Use File → Open Workspace when you are ready to switch shows.</p>
     {sources === null && !error && <p role="status">Loading saved workspaces…</p>}
     {sources?.length === 0 && <p>No saved revisions yet. Save a workspace to start its local history.</p>}
     {!!sources?.length && <>

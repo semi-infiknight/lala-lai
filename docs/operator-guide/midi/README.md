@@ -16,7 +16,7 @@ The override follows the running desk across workspace changes until you restore
 2. Under **Workspace MIDI transport**, select **GO**, choose **Capture MIDI**, and press the pedal. Check the captured message and value. For a Control Change pedal that releases at zero, choose **Above** with a value of `0` if its press value varies. Choose **Save binding** and turn on **Enable workspace transport bindings**.
 3. Choose **Restore MIDI input** in the transport bar. Press and release the pedal. Check that the press starts the first Wait and the release leaves the second Wait on standby. Press again to start the second Wait.
 
-You can also enter a binding manually. Inkue accepts Note On, Note Off, Control Change and Program Change on a specific channel or any channel. Where the message has a second value, you can match any value, an exact value, or values above or below a threshold. Bindings must match distinct messages. A workspace binding takes priority when the same message also matches a cue trigger. GO and standby or sequence navigation use the active list. Pause, Resume, Stop and Hard Stop apply across lists. The bindings travel with the saved workspace. Select the input port on each machine. [QLab Workspace MIDI Control](https://reference.qlab.app/docs/v5/networking/using-midi-and-msc/#workspace-midi-control)
+You can also enter a binding manually. Lala Lai accepts Note On, Note Off, Control Change and Program Change on a specific channel or any channel. Where the message has a second value, you can match any value, an exact value, or values above or below a threshold. Bindings must match distinct messages. A workspace binding takes priority when the same message also matches a cue trigger. GO and standby or sequence navigation use the active list. Pause, Resume, Stop and Hard Stop apply across lists. The bindings travel with the saved workspace. Select the input port on each machine. [QLab Workspace MIDI Control](https://reference.qlab.app/docs/v5/networking/using-midi-and-msc/#workspace-midi-control)
 
 ## Fade an external fader
 
@@ -28,7 +28,7 @@ You can also enter a binding manually. Inkue accepts Note On, Note Off, Control 
 
 Key Pressure, Channel Pressure and Pitch Bend can also fade. Controller and pressure values use **0–127**. Pitch Bend uses **−8192–8191** with **0** at center. Control Change controllers **120–127** are channel-mode commands and are available only as single messages. Each row starts with a linear curve. The longest fade row defines the cue duration. Use the receiver's MIDI monitor to verify the channel, destination and exact values.
 
-A timed cue requires every row's output port to be present and uniquely named. Inkue opens the ports before sending the first message. It samples the fade on the show clock, skips repeated values and sends the final value on the first tick at or after the deadline. If the operating system reports a send failure, that port stops sending for the rest of the run and the desk reports the error. Resume continues the same run. Restarting after Stop begins at the authored start value.
+A timed cue requires every row's output port to be present and uniquely named. Lala Lai opens the ports before sending the first message. It samples the fade on the show clock, skips repeated values and sends the final value on the first tick at or after the deadline. If the operating system reports a send failure, that port stops sending for the rest of the run and the desk reports the error. Resume continues the same run. Restarting after Stop begins at the authored start value.
 
 ## Shape a MIDI fade and reuse the curve
 
@@ -71,7 +71,7 @@ Message framing and operand examples follow the MSC specification and QLab's com
 3. Stop the rehearsal. Send **STANDBY_+** or **STANDBY_-** and confirm that standby moves one armed row without starting a cue. Send an unnumbered **GO** to start the current standby. Send **ALL_OFF** to stop playback across lists.
 4. Suspend incoming MIDI in Preferences. Send a rehearsal command and confirm the desk stays idle. Choose **Restore MIDI input** in the transport bar and send a fresh command.
 
-Inkue accepts Lighting (General), Sound (General) and Video (General) at the configured device ID and the standard all-call ID 127. Numbered GO, STOP, RESUME, LOAD and RESET use an exact, unique cue number in the addressed list. With no Q list, they use the active list. LOAD prepares supported media for a separate start. Unnumbered RESUME resumes paused playback across lists while held Load media awaits Start. Q path addressing (q_number + q_path, slashes or dots) resolves hierarchical cue numbers such as `3.2.1`, matched uniquely across the whole list including group children. [QLab MIDI and MSC](https://reference.qlab.app/docs/v5/networking/using-midi-and-msc/)
+Lala Lai accepts Lighting (General), Sound (General) and Video (General) at the configured device ID and the standard all-call ID 127. Numbered GO, STOP, RESUME, LOAD and RESET use an exact, unique cue number in the addressed list. With no Q list, they use the active list. LOAD prepares supported media for a separate start. Unnumbered RESUME resumes paused playback across lists while held Load media awaits Start. Q path addressing (q_number + q_path, slashes or dots) resolves hierarchical cue numbers such as `3.2.1`, matched uniquely across the whole list including group children. [QLab MIDI and MSC](https://reference.qlab.app/docs/v5/networking/using-midi-and-msc/)
 
 ### Pause or load the highlighted cues
 
@@ -106,7 +106,7 @@ Choose a **Timecode** cue to generate outgoing timecode. Select **MTC (MIDI Time
 
 ## Read a migrated cue
 
-Inkue supports individual Note On, Note Off, Control Change, Program Change, Key Pressure, Channel Pressure and Pitch Bend messages. When an imported route has no resolved port, the cue retains its messages and starts disabled. Select the Linux output port that reaches your receiver, rehearse the route and arm the cue.
+Lala Lai supports individual Note On, Note Off, Control Change, Program Change, Key Pressure, Channel Pressure and Pitch Bend messages. When an imported route has no resolved port, the cue retains its messages and starts disabled. Select the Linux output port that reaches your receiver, rehearse the route and arm the cue.
 
 Imported timed MIDI fades open disabled with their decoded source fields in the cue notes. Open the original show in QLab and read its start value, end value, duration and curve. Rebuild the values and the envelope in the MIDI inspector, then compare a capture from the original show with the new run before arming it. QLab SysEx rows also open disabled for review. Read the original bytes from QLab and rebuild the message and route before arming. Use the same review for other MSC commands, group or all-call addresses, unknown commands and incomplete messages.
 

@@ -4,7 +4,7 @@
 //! this repository.  Run it with
 //!
 //! ```text
-//! INKUE_QLAB_FIXTURE="C:/qlab2inkue/samples/All Cue Types.qlab5" \
+//! LALA_LAI_QLAB_FIXTURE="C:/qlab2inkue/samples/All Cue Types.qlab5" \
 //!     cargo test --test qlab_import_fixture -- --ignored
 //! ```
 
@@ -12,17 +12,17 @@ mod common;
 
 use std::path::Path;
 
-use inkue_lib::show::Workspace;
+use lala_lai_lib::show::Workspace;
 
 fn fixture() -> Option<std::path::PathBuf> {
-    std::env::var_os("INKUE_QLAB_FIXTURE").map(Into::into)
+    std::env::var_os("LALA_LAI_QLAB_FIXTURE").map(Into::into)
 }
 
 #[test]
-#[ignore = "needs INKUE_QLAB_FIXTURE pointing at a .qlab4 / .qlab5 file"]
+#[ignore = "needs LALA_LAI_QLAB_FIXTURE pointing at a .qlab4 / .qlab5 file"]
 fn a_real_workspace_imports_and_loads_every_cue() {
-    let path = fixture().expect("set INKUE_QLAB_FIXTURE");
-    let (json, report) = inkue_lib::qlab_import::import_workspace(&path).expect("import");
+    let path = fixture().expect("set LALA_LAI_QLAB_FIXTURE");
+    let (json, report) = lala_lai_lib::qlab_import::import_workspace(&path).expect("import");
     assert!(report.cue_count > 0, "the fixture holds cues");
 
     let registry = common::full_registry();
@@ -32,10 +32,10 @@ fn a_real_workspace_imports_and_loads_every_cue() {
 }
 
 #[test]
-#[ignore = "needs INKUE_QLAB_FIXTURE pointing at a .qlab4 / .qlab5 file"]
+#[ignore = "needs LALA_LAI_QLAB_FIXTURE pointing at a .qlab4 / .qlab5 file"]
 fn every_picture_plays_on_a_declared_output() {
-    let path = fixture().expect("set INKUE_QLAB_FIXTURE");
-    let (json, report) = inkue_lib::qlab_import::import_workspace(Path::new(&path)).expect("import");
+    let path = fixture().expect("set LALA_LAI_QLAB_FIXTURE");
+    let (json, report) = lala_lai_lib::qlab_import::import_workspace(Path::new(&path)).expect("import");
     let document: serde_json::Value = serde_json::from_str(&json).unwrap();
     let declared: Vec<String> = document["video_outputs"]
         .as_array()
@@ -60,10 +60,10 @@ fn every_picture_plays_on_a_declared_output() {
 
 /// Impossible Wall Portal.qlab5, SHA-256 a147920332f257e1eb72f93d869bf54bf23b0e7ed3bf27204b45c2f612075ac3.
 #[test]
-#[ignore = "needs INKUE_QLAB_FIXTURE pointing at the Impossible Wall Portal QLab 5 workspace"]
+#[ignore = "needs LALA_LAI_QLAB_FIXTURE pointing at the Impossible Wall Portal QLab 5 workspace"]
 fn portal_import_retains_its_three_continuous_video_loops() {
-    let path = fixture().expect("set INKUE_QLAB_FIXTURE");
-    let (json, _) = inkue_lib::qlab_import::import_workspace(&path).expect("import");
+    let path = fixture().expect("set LALA_LAI_QLAB_FIXTURE");
+    let (json, _) = lala_lai_lib::qlab_import::import_workspace(&path).expect("import");
     let document: serde_json::Value = serde_json::from_str(&json).unwrap();
     let workspace = Workspace::from_json_str(&json, path.parent(), &common::full_registry()).expect("load");
     let expected = [("00.1", 0), ("60.1", u32::MAX), ("70.1", u32::MAX), ("80.1", u32::MAX)];
@@ -80,7 +80,7 @@ fn portal_import_retains_its_three_continuous_video_loops() {
     assert_eq!(found.len(), expected.len());
 }
 
-fn count(cues: &[Box<dyn inkue_lib::cue::traits::Cue>]) -> usize {
+fn count(cues: &[Box<dyn lala_lai_lib::cue::traits::Cue>]) -> usize {
     cues.iter().map(|c| 1 + c.child_cues().map(count).unwrap_or(0)).sum()
 }
 
@@ -104,11 +104,11 @@ fn walk(value: &serde_json::Value, visit: &mut dyn FnMut(&serde_json::Value)) {
 /// Real QTableTop.qlab4, SHA-256 b2ba2eefcac198e9eb5cd889d573eebc4f35dafc72245f1bdc4fd013540c7dae.
 /// The directional cues distinguish row × column from a transposed square grid.
 #[test]
-#[ignore = "needs INKUE_QTABLETOP_FIXTURE pointing at the QTableTop QLab 4 workspace"]
+#[ignore = "needs LALA_LAI_QTABLETOP_FIXTURE pointing at the QTableTop QLab 4 workspace"]
 fn qtabletop_import_keeps_directional_pad_positions_and_the_empty_cell() {
-    let path = std::env::var_os("INKUE_QTABLETOP_FIXTURE").expect("set INKUE_QTABLETOP_FIXTURE");
+    let path = std::env::var_os("LALA_LAI_QTABLETOP_FIXTURE").expect("set LALA_LAI_QTABLETOP_FIXTURE");
     let path = Path::new(&path);
-    let (json, report) = inkue_lib::qlab_import::import_workspace(path).unwrap();
+    let (json, report) = lala_lai_lib::qlab_import::import_workspace(path).unwrap();
     let ws = Workspace::from_json_str(&json, path.parent(), &common::full_registry()).unwrap();
     let cart = ws.cue_lists.iter().find(|list| list.name == "QTableTop - Cart").unwrap();
     let layout = cart.cart_layout.as_ref().unwrap();
@@ -132,11 +132,11 @@ fn qtabletop_import_keeps_directional_pad_positions_and_the_empty_cell() {
 
 /// QTableTop saves several Full Surface checkboxes as plist integers.
 #[test]
-#[ignore = "needs INKUE_QTABLETOP_FIXTURE pointing to QTableTop.qlab4"]
+#[ignore = "needs LALA_LAI_QTABLETOP_FIXTURE pointing to QTableTop.qlab4"]
 fn qtabletop_keeps_the_archived_full_surface_stretch() {
-    let path = std::env::var_os("INKUE_QTABLETOP_FIXTURE").expect("set INKUE_QTABLETOP_FIXTURE");
+    let path = std::env::var_os("LALA_LAI_QTABLETOP_FIXTURE").expect("set LALA_LAI_QTABLETOP_FIXTURE");
     let path = Path::new(&path);
-    let (json, _) = inkue_lib::qlab_import::import_workspace(path).unwrap();
+    let (json, _) = lala_lai_lib::qlab_import::import_workspace(path).unwrap();
     let show: serde_json::Value = serde_json::from_str(&json).unwrap();
     let mut stretches = 0;
     walk(&show["cue_lists"], &mut |cue| {
@@ -157,10 +157,10 @@ fn qtabletop_keeps_the_archived_full_surface_stretch() {
 
 /// Same real QTableTop archive as the cart test above.
 #[test]
-#[ignore = "needs INKUE_QTABLETOP_FIXTURE pointing to QTableTop.qlab4"]
+#[ignore = "needs LALA_LAI_QTABLETOP_FIXTURE pointing to QTableTop.qlab4"]
 fn qtabletop_reports_its_archived_audio_master_trim_without_rewriting_playback() {
-    let path = std::env::var_os("INKUE_QTABLETOP_FIXTURE").expect("set INKUE_QTABLETOP_FIXTURE");
-    let (json, report) = inkue_lib::qlab_import::import_workspace(Path::new(&path)).unwrap();
+    let path = std::env::var_os("LALA_LAI_QTABLETOP_FIXTURE").expect("set LALA_LAI_QTABLETOP_FIXTURE");
+    let (json, report) = lala_lai_lib::qlab_import::import_workspace(Path::new(&path)).unwrap();
     let trimmed = report.cues.iter().filter(|cue| cue.qlab_class == "AudioCue"
         && cue.note.as_deref().is_some_and(|note| note.contains("Review QLab main trim")));
     assert_eq!(trimmed.count(), 51);

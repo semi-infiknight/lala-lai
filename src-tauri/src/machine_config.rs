@@ -1,6 +1,6 @@
-//! Persistence for machine-level configs in `%APPDATA%\Inkue\`.
+//! Persistence for machine-level configs in `%APPDATA%\Lala Lai\`.
 //!
-//! These files are intentionally separate from the workspace (`.inkue`)
+//! These files are intentionally separate from the workspace (`.lalalai`)
 //! because hardware settings are machine-specific — the workspace travels
 //! with the show while these stay on the machine.
 
@@ -47,7 +47,7 @@ struct WorkspaceTemplateConfig {
 }
 
 fn workspace_templates_path() -> PathBuf {
-    config_base_dir().join("Inkue").join("workspace-templates.json")
+    config_base_dir().join("LalaLai").join("workspace-templates.json")
 }
 
 /// The file to use for ordinary New Workspace on this machine.
@@ -73,7 +73,7 @@ pub(crate) fn save_default_workspace_template(default_template: Option<PathBuf>)
 
 fn write_workspace_template_config(path: &Path, default_template: Option<PathBuf>) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).context("Could not create the Inkue settings folder")?;
+        std::fs::create_dir_all(parent).context("Could not create the Lala Lai settings folder")?;
     }
     let bytes = serde_json::to_vec_pretty(&WorkspaceTemplateConfig { default_template })?;
     crate::recovery::write_document(path, &bytes).context("Could not save the default workspace template setting")
@@ -86,8 +86,8 @@ mod workspace_template_config_tests {
     #[test]
     fn selecting_and_clearing_the_default_changes_only_the_local_reference() {
         let directory = tempfile::tempdir().unwrap();
-        let config = directory.path().join("Inkue").join("workspace-templates.json");
-        let starter = directory.path().join("House start.inkue-template");
+        let config = directory.path().join("LalaLai").join("workspace-templates.json");
+        let starter = directory.path().join("House start.lalalai-template");
         std::fs::write(&starter, b"template contents").unwrap();
 
         assert_eq!(read_workspace_template_config(&config).unwrap(), None);
@@ -105,7 +105,7 @@ mod workspace_template_config_tests {
 
 /// Absolute path to the machine audio config file.
 fn config_path() -> PathBuf {
-    config_base_dir().join("Inkue").join("audio.json")
+    config_base_dir().join("LalaLai").join("audio.json")
 }
 
 /// Load the machine audio config from disk.  Returns [`MachineAudioConfig::default`]
@@ -123,7 +123,7 @@ pub fn load() -> MachineAudioConfig {
     config
 }
 
-/// Persist the machine audio config to disk, creating `%APPDATA%\Inkue\` if needed.
+/// Persist the machine audio config to disk, creating `%APPDATA%\Lala Lai\` if needed.
 pub fn save(config: &MachineAudioConfig) -> anyhow::Result<()> {
     let path = config_path();
     if let Some(dir) = path.parent() {
@@ -139,7 +139,7 @@ pub fn save(config: &MachineAudioConfig) -> anyhow::Result<()> {
 // ---------------------------------------------------------------------------
 
 fn osc_config_path() -> PathBuf {
-    config_base_dir().join("Inkue").join("osc.json")
+    config_base_dir().join("LalaLai").join("osc.json")
 }
 
 /// Load the OSC receive config from disk.  Returns the default config on first
@@ -157,7 +157,7 @@ pub fn load_osc() -> OscReceiveConfig {
 // ---------------------------------------------------------------------------
 
 fn web_remote_config_path() -> PathBuf {
-    config_base_dir().join("Inkue").join("web-remote.json")
+    config_base_dir().join("LalaLai").join("web-remote.json")
 }
 
 /// Load the web remote config from disk; defaults on first run or bad file.
@@ -179,7 +179,7 @@ pub fn save_web_remote(config: &crate::engine::web_remote::WebRemoteConfig) -> a
     Ok(())
 }
 
-/// Persist the OSC receive config to disk, creating `%APPDATA%\Inkue\` if needed.
+/// Persist the OSC receive config to disk, creating `%APPDATA%\Lala Lai\` if needed.
 pub fn save_osc(config: &OscReceiveConfig) -> anyhow::Result<()> {
     let path = osc_config_path();
     if let Some(dir) = path.parent() {
@@ -195,7 +195,7 @@ pub fn save_osc(config: &OscReceiveConfig) -> anyhow::Result<()> {
 // ---------------------------------------------------------------------------
 
 fn network_config_path() -> PathBuf {
-    config_base_dir().join("Inkue").join("network.json")
+    config_base_dir().join("LalaLai").join("network.json")
 }
 
 /// Load the network interface config from disk.  Returns the default
@@ -265,7 +265,7 @@ impl MidiTriggerMachineConfig {
 }
 
 fn midi_trigger_config_path() -> std::path::PathBuf {
-    config_base_dir().join("Inkue").join("midi_triggers.json")
+    config_base_dir().join("LalaLai").join("midi_triggers.json")
 }
 
 pub fn load_midi_trigger_config() -> MidiTriggerMachineConfig {
@@ -285,7 +285,7 @@ pub fn save_midi_trigger_config(config: &MidiTriggerMachineConfig) -> anyhow::Re
 }
 
 fn tc_config_path() -> std::path::PathBuf {
-    config_base_dir().join("Inkue").join("timecode.json")
+    config_base_dir().join("LalaLai").join("timecode.json")
 }
 
 pub fn load_tc_config() -> TcMachineConfig {

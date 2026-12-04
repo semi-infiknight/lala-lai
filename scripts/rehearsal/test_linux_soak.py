@@ -75,7 +75,7 @@ class LoopbackTests(unittest.TestCase):
                     graph.assert_not_called()
 
     def test_device_loss_is_bound_to_the_private_rehearsal_graph_and_virtual_sink(self):
-        env = {"XDG_RUNTIME_DIR": "/tmp/rehearsal", "INKUE_REHEARSAL_PRIVATE_RUNTIME": "/tmp/rehearsal"}
+        env = {"XDG_RUNTIME_DIR": "/tmp/rehearsal", "LALA_LAI_REHEARSAL_PRIVATE_RUNTIME": "/tmp/rehearsal"}
         with patch.dict(soak.os.environ, {**env, "PIPEWIRE_REMOTE": "outside"}, clear=True):
             with patch.object(soak, "pipewire_graph") as graph, self.assertRaises(RuntimeError):
                 soak.private_rehearsal_sink()

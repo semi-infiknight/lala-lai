@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Measure a native position or scale Fade on a private Linux X11 output.
 
-Run INKUE_BINARY=/absolute/path/to/inkue python3 check-position-fade.py NEW_EVIDENCE_DIRECTORY.
-Without INKUE_BINARY, the check uses the installed Inkue. It shares the X11
+Run LALA_LAI_BINARY=/absolute/path/to/lala-lai python3 check-position-fade.py NEW_EVIDENCE_DIRECTORY.
+Without LALA_LAI_BINARY, the check uses the installed Lala Lai. It shares the X11
 helpers and the synthetic red clip with check-installed-video.py.
 Requires Xvfb, xauth, xdotool, xwd, PipeWire, WirePlumber, and D-Bus.
 """
@@ -52,7 +52,7 @@ def prepare_show(evidence, waypoint=False, scale=False):
         fade.update(name="Grow the live picture", fade_duration_ms=PATH_DURATION_MS,
                     target_translation=None, target_scale=END_SCALE)
     cue_list["cues"] = [picture, fade]
-    show = evidence / "position-fade.inkue"
+    show = evidence / "position-fade.lalalai"
     show.write_text(json.dumps(document, indent=2) + "\n")
     shutil.copyfile(ROOT / "fixtures/stage-red.mp4", evidence / "stage-red.mp4")
     return show
@@ -126,11 +126,11 @@ def run(evidence, binary, waypoint, scale):
         wait_until(lambda: f"Opened workspace: {show}" in (evidence / "desk.log").read_text(),
                    "workspace to open")
         window = VIDEO["window"]
-        main = wait_until(lambda: window("^Inkue$"), "operator window")
-        stage = window("^Inkue Output")
+        main = wait_until(lambda: window("^Lala Lai$"), "operator window")
+        stage = window("^Lala Lai Output")
         if not stage:
             command("xdotool", "windowfocus", "--sync", main, "key", "F9")
-            stage = wait_until(lambda: window("^Inkue Output"), "stage window")
+            stage = wait_until(lambda: window("^Lala Lai Output"), "stage window")
         time.sleep(2)  # The operator window adopts the identity after native open.
         command("xdotool", "windowraise", stage)
         raw_geometry = command("xdotool", "getwindowgeometry", "--shell", stage)
@@ -186,7 +186,7 @@ def main():
     parser.add_argument("--session", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     evidence = args.evidence.resolve()
-    configured = os.environ.get("INKUE_BINARY", "inkue")
+    configured = os.environ.get("LALA_LAI_BINARY", "lala-lai")
     binary = shutil.which(configured)
     if not binary:
         parser.error(f"Unable to execute {configured!r}")
@@ -195,7 +195,7 @@ def main():
         return run(evidence, binary, args.waypoint, args.scale)
     evidence.mkdir()
     with tempfile.TemporaryDirectory() as runtime:
-        env = {**os.environ, "INKUE_BINARY": binary, "XDG_RUNTIME_DIR": runtime, "INKUE_HWDEC": "no",
+        env = {**os.environ, "LALA_LAI_BINARY": binary, "XDG_RUNTIME_DIR": runtime, "LALA_LAI_HWDEC": "no",
                "LIBGL_ALWAYS_SOFTWARE": "1", "GDK_BACKEND": "x11"}
         for key in ("CONFIG", "DATA", "CACHE", "STATE"):
             env[f"XDG_{key}_HOME"] = str(Path(runtime, key.lower()))

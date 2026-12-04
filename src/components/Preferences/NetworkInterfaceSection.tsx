@@ -1,5 +1,5 @@
 // Network Interface section shown in Preferences → Network.
-// Selects which local interface carries all of Inkue's network traffic
+// Selects which local interface carries all of Lala Lai's network traffic
 // (OSC receive/send, OSC feedback, sACN/Art-Net DMX).
 
 import { useEffect, useState } from "react";

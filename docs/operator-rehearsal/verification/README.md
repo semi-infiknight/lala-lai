@@ -13,15 +13,15 @@ Tested on Debian 13 amd64, using X11, WebKitGTK, libmpv and a native 48 kHz Pipe
 
 ## Installed Linux rehearsal
 
-The later Debian 13 package at source revision `d0a4425` upgraded a real Inkue 1.4.1 installation and opened the practice show through the file manager association. Its 17 measured cycles took 60.4 seconds. OSC follows arrived after 2.003–2.033 seconds, measured tone RMS stayed at 738.0–751.5 and each recorded tail was silent. Device removal held a fresh audio GO. The unrelated OSC cue still fired, the restored output stayed silent until another GO, and that GO reached the follow after 2.028 seconds. The log contained no xrun reports. Tests on this package covered the virtual host. The follow-on candidate adds live-edit and failed-start regressions that require their own installed run.
+The later Debian 13 package at source revision `d0a4425` upgraded a real Lala Lai 1.4.1 installation and opened the practice show through the file manager association. Its 17 measured cycles took 60.4 seconds. OSC follows arrived after 2.003–2.033 seconds, measured tone RMS stayed at 738.0–751.5 and each recorded tail was silent. Device removal held a fresh audio GO. The unrelated OSC cue still fired, the restored output stayed silent until another GO, and that GO reached the follow after 2.028 seconds. The log contained no xrun reports. Tests on this package covered the virtual host. The follow-on candidate adds live-edit and failed-start regressions that require their own installed run.
 
-The optimized baseline installer `inkue-operator-e6c2bf1-amd64.deb` has SHA-256 `86030f884c3d36d71a2a1e30632773fb6f8d508868f3103bff707f7d13c497dd`. On an otherwise idle virtual sink its installed binary completed 17 cycles in 60.8 seconds. The OSC follow arrived in 2.015–2.044 seconds and every recorded tail was silent. Removing and restoring the sink exposed a separate fault: a GO issued during the outage could start late and overlap the following GO. The updated desk checks the output heartbeat before accepting a start and expires a start that misses its first render.
+The optimized baseline installer `lala-lai-operator-e6c2bf1-amd64.deb` has SHA-256 `86030f884c3d36d71a2a1e30632773fb6f8d508868f3103bff707f7d13c497dd`. On an otherwise idle virtual sink its installed binary completed 17 cycles in 60.8 seconds. The OSC follow arrived in 2.015–2.044 seconds and every recorded tail was silent. Removing and restoring the sink exposed a separate fault: a GO issued during the outage could start late and overlap the following GO. The updated desk checks the output heartbeat before accepting a start and expires a start that misses its first render.
 
 To check an installed Debian candidate, use a fresh evidence directory. The host needs `dbus-run-session`, Xvfb, PipeWire, WirePlumber, their CLI tools and Python 3. The bundled show sends its OSC follow to localhost UDP 15391, which must be available.
 
 ```sh
-scripts/rehearsal/check-installed-linux.sh /tmp/inkue-release-check 60
-scripts/rehearsal/check-installed-linux.sh /tmp/inkue-overnight-check 28800
+scripts/rehearsal/check-installed-linux.sh /tmp/lala-lai-release-check 60
+scripts/rehearsal/check-installed-linux.sh /tmp/lala-lai-overnight-check 28800
 ```
 
 The check starts the desktop with its bundled workspace on an isolated D-Bus session, X11 display and PipeWire graph. It starts a tone, disconnects the virtual output, sends hard stop and a fresh audio GO, and fires an independent OSC cue during the outage. After recreating the output, it measures silence, sends one new GO and checks the tone and fade. Repeated cycles then run for the requested wall time. Review `installation.txt`, `device-loss.json`, `cycles.jsonl` and `completed.txt` in the evidence directory. A missing completion marker means the full run did not pass.
@@ -36,11 +36,11 @@ A synthetic PipeWire source carried a 440 Hz reference with observed RMS 848.532
 
 ## Follow-on installed candidate
 
-The installer at source revision `ef6a63f` passed 727 native unit and integration tests. Its retried installed short run on the default virtual graph passed all 17 cycles, the file association and the output-loss check. The first attempt captured a silent 10 ms block after reconnection. The first endurance pass then recorded a dropout in its tenth tone. Keep all of these results with the installer. A second endurance attempt used a private PipeWire graph at 48 kHz and a 1024-sample quantum. It stopped at cycle 6 after recording a completely silent 10 ms block. To isolate the host, a separate control drove the same kind of private graph from `pw-play` and measured it using `pw-record`. No Inkue process ran. The control recorded 10 low blocks out of 6,200, including complete silence. PipeWire's graph counters also reported errors on the sink, player and recorder. Both endurance attempts remain failures. Repeat the control and the desk run on the intended Linux rehearsal host with the venue audio interface.
+The installer at source revision `ef6a63f` passed 727 native unit and integration tests. Its retried installed short run on the default virtual graph passed all 17 cycles, the file association and the output-loss check. The first attempt captured a silent 10 ms block after reconnection. The first endurance pass then recorded a dropout in its tenth tone. Keep all of these results with the installer. A second endurance attempt used a private PipeWire graph at 48 kHz and a 1024-sample quantum. It stopped at cycle 6 after recording a completely silent 10 ms block. To isolate the host, a separate control drove the same kind of private graph from `pw-play` and measured it using `pw-record`. No Lala Lai process ran. The control recorded 10 low blocks out of 6,200, including complete silence. PipeWire's graph counters also reported errors on the sink, player and recorder. Both endurance attempts remain failures. Repeat the control and the desk run on the intended Linux rehearsal host with the venue audio interface.
 
 ```sh
-python3 scripts/rehearsal/check-pipewire-control.py /tmp/inkue-pipewire-control --quantum 1024
-INKUE_REHEARSAL_QUANTUM=1024 scripts/rehearsal/check-installed-linux.sh /tmp/inkue-overnight-1024 28800
+python3 scripts/rehearsal/check-pipewire-control.py /tmp/lala-lai-pipewire-control --quantum 1024
+LALA_LAI_REHEARSAL_QUANTUM=1024 scripts/rehearsal/check-installed-linux.sh /tmp/lala-lai-overnight-1024 28800
 ```
 
 The installed virtual-stage test used an explicitly manual fade fixture and an Xvfb display with MIT-SHM disabled. An 81-point capture confirmed black at zero opacity, red at 75% and full opacity, and black after hard stop. A separate direct full-opacity GO stayed black on one startup with this installer. The final show requires a physical projector check.
@@ -61,9 +61,9 @@ The control writes `host.json` with CPU affinity and cgroup limits, `startup.jso
 
 The installed Debian package passed 18 cycles in 63.3 seconds and 20 virtual-stage checks. Its virtual monitor recorded the first stereo transient on the same sample in both channels, confirmed each subsequent click, and measured the expected playback-rate change. A remote GO aimed at a disarmed cue left the monitor silent. The first eight-hour attempt passed device recovery and completed four cycles. The fifth steady tone contained a silent 10 ms block, so that attempt failed.
 
-The next standalone control used the same 48 kHz graph, 2048-sample quantum and CPU affinity as the failed endurance run. With Inkue closed it recorded 34 low 10 ms blocks out of 9,000, including complete silence. The cgroup recorded zero throttled periods in that run. An installed test raised Inkue’s request from 256 to 2048 samples and checked in the app log that both opens used the new size. It passed device recovery and 14 cycles. The recording of cycle 15 contained 4,096 consecutive zero samples during the steady tone. PipeWire graph errors were recorded on the sink, Inkue and the capture client. These results keep the virtual endurance gate open under both request sizes.
+The next standalone control used the same 48 kHz graph, 2048-sample quantum and CPU affinity as the failed endurance run. With Lala Lai closed it recorded 34 low 10 ms blocks out of 9,000, including complete silence. The cgroup recorded zero throttled periods in that run. An installed test raised Lala Lai’s request from 256 to 2048 samples and checked in the app log that both opens used the new size. It passed device recovery and 14 cycles. The recording of cycle 15 contained 4,096 consecutive zero samples during the steady tone. PipeWire graph errors were recorded on the sink, Lala Lai and the capture client. These results keep the virtual endurance gate open under both request sizes.
 
-The runner now saves `capture-failure.json` and up to six seconds of mono PCM in `failed-cycle.wav` on a failed repeat. For a continuity failure the JSON identifies the low blocks by capture frame. `INKUE_REHEARSAL_TRACE=1` saves a `pw-top` transcript for the private graph. `INKUE_REHEARSAL_APP_BUFFER` sets the application buffer request only in the isolated run. The application buffer request and `INKUE_REHEARSAL_QUANTUM` are separate settings. Keep them with the evidence and retain the same pass thresholds when comparing settings.
+The runner now saves `capture-failure.json` and up to six seconds of mono PCM in `failed-cycle.wav` on a failed repeat. For a continuity failure the JSON identifies the low blocks by capture frame. `LALA_LAI_REHEARSAL_TRACE=1` saves a `pw-top` transcript for the private graph. `LALA_LAI_REHEARSAL_APP_BUFFER` sets the application buffer request only in the isolated run. The application buffer request and `LALA_LAI_REHEARSAL_QUANTUM` are separate settings. Keep them with the evidence and retain the same pass thresholds when comparing settings.
 
 ## Installed rehearsal candidate `e82ae43`
 
@@ -81,7 +81,7 @@ The silent two-second video loop played through its final blue frame and cleared
 
 ## Installed candidate `3684d80`
 
-The Debian package installed and recovered after the virtual output disappeared. With both the graph and application set to 2,048 frames, the recovered output stayed silent until a fresh GO. Thirteen repeat cycles passed. The fourteenth captured three consecutive silent 10 ms blocks during a steady tone and failed the check. Earlier standalone PipeWire controls also recorded silence with Inkue closed on this host. The dropout’s cause remains undetermined, and `63e1613` is the latest rehearsal kit that passed the short run.
+The Debian package installed and recovered after the virtual output disappeared. With both the graph and application set to 2,048 frames, the recovered output stayed silent until a fresh GO. Thirteen repeat cycles passed. The fourteenth captured three consecutive silent 10 ms blocks during a steady tone and failed the check. Earlier standalone PipeWire controls also recorded silence with Lala Lai closed on this host. The dropout’s cause remains undetermined, and `63e1613` is the latest rehearsal kit that passed the short run.
 
 ## Qualification still required
 

@@ -46,7 +46,7 @@ export function MediaUsagePreferences() {
     </label>
     <p>Records file playback starts and releases across shows. CSV reports include local paths and UTC timestamps.</p>
     <button type="button" disabled={!status || busy} onClick={() => void act(async () => {
-      const path = await save({ defaultPath: "Inkue media usage.csv", filters: [{name: "CSV", extensions: ["csv"]}] });
+      const path = await save({ defaultPath: "Lala Lai media usage.csv", filters: [{name: "CSV", extensions: ["csv"]}] });
       if (!path) return "";
       await invoke("export_media_usage", { path });
       return "Exported media usage report.";

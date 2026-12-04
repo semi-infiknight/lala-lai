@@ -47,7 +47,7 @@ pub struct RelinkResult {
 
 /// Names of MIDI output ports currently available on this machine.
 fn available_midi_ports() -> Vec<String> {
-    match midir::MidiOutput::new("Inkue-preflight") {
+    match midir::MidiOutput::new("Lala Lai preflight") {
         Ok(out) => out
             .ports()
             .iter()
@@ -605,7 +605,7 @@ pub(crate) fn spawn_media_preload(
     let is_video = matches!(cue_type, CueType::Video);
 
     let worker = std::thread::Builder::new()
-        .name("inkue-relink-preload".into())
+        .name("lala-lai-relink-preload".into())
         .spawn(move || {
             let duration = if is_video {
                 output_engine
@@ -778,7 +778,7 @@ mod tests {
             std::fs::write(temp.join(file), b"test").unwrap();
         }
         let mut ws = Workspace::new("venue");
-        ws.file_path = Some(temp.join("show.inkue"));
+        ws.file_path = Some(temp.join("show.lalalai"));
         let cue = with_file("gone/file.wav".into());
         let id = cue.id();
         ws.active_cue_list_mut().unwrap().push(Box::new(cue));
