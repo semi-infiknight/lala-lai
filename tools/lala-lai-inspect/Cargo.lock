@@ -614,31 +614,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "inkue-control"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "schemars",
- "serde",
- "uuid",
-]
-
-[[package]]
-name = "inkue-inspect"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "inkue-control",
- "rmcp",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "ureq",
-]
-
-[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -659,6 +634,31 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "lala-lai-control"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "schemars",
+ "serde",
+ "uuid",
+]
+
+[[package]]
+name = "lala-lai-inspect"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "lala-lai-control",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "ureq",
 ]
 
 [[package]]

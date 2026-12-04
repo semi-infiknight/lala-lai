@@ -322,7 +322,7 @@ pub fn open_operator_rehearsal(
     app_handle: tauri::AppHandle,
 ) -> Result<(), String> {
     let path = app_handle.path()
-        .resolve("rehearsal/Operator rehearsal.inkue", tauri::path::BaseDirectory::Resource)
+        .resolve("rehearsal/Operator rehearsal.lalalai", tauri::path::BaseDirectory::Resource)
         .map_err(|e| e.to_string())?;
     let mut rehearsal = {
         let registry = state.registry.lock().map_err(|e| e.to_string())?;

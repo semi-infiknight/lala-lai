@@ -1,6 +1,6 @@
 use crate::live::{DeskResponseError, LiveDesk};
 use anyhow::Result;
-use lala-lai_control::{LiveCue, LiveRunState, LiveStatus};
+use lala_lai_control::{LiveCue, LiveRunState, LiveStatus};
 use std::{
     fmt::Write as _,
     io::{self, IsTerminal, Write as _},

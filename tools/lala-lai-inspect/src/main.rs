@@ -3,7 +3,7 @@ mod manifest;
 mod monitor;
 mod review;
 mod show;
-use lala-lai_control::{Action, Command as DeskCommand};
+use lala_lai_control::{Action, Command as DeskCommand};
 use live::LiveDesk;
 use rmcp::handler::server::router::tool::ToolRouter;
 
@@ -160,7 +160,7 @@ impl Inspector {
         &self,
         Parameters(args): Parameters<DraftArgs>,
     ) -> Result<String, ErrorData> {
-        let sheet = lala-lai_control::CueSheet::from_script(&args.title, &args.script)
+        let sheet = lala_lai_control::CueSheet::from_script(&args.title, &args.script)
             .map_err(|e| ErrorData::invalid_params(e.to_string(), None))?;
         serde_json::to_string_pretty(&sheet)
             .map_err(|e| ErrorData::internal_error(e.to_string(), None))
@@ -256,7 +256,7 @@ async fn main() -> Result<()> {
         Command::Cue { id } => show.query(Query::Cue(&id))?,
         Command::Draft { title, script } => {
             let text = std::fs::read_to_string(script)?;
-            serde_json::to_value(lala-lai_control::CueSheet::from_script(&title, &text)?)?
+            serde_json::to_value(lala_lai_control::CueSheet::from_script(&title, &text)?)?
         }
         Command::Transport {
             action,

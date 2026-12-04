@@ -37,7 +37,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir -p "$XDG_CONFIG_HOME/LalaLai" "$XDG_DATA_HOME"
 binary=$(command -v lala-lai)
-show=$(dpkg-query -L lala-lai | awk '/\/rehearsal\/Operator rehearsal.inkue$/ {print;exit}')
+show=$(dpkg-query -L lala-lai | awk '/\/rehearsal\/Operator rehearsal.lalalai$/ {print;exit}')
 test -f "$show"
 desktop=$(dpkg-query -L lala-lai | awk '/\/applications\/[^/]+\.desktop$/ {print;exit}')
 test -f "$desktop"

@@ -7,7 +7,7 @@ fn inspector() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_lala-lai-inspect"));
     command.arg(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../src-tauri/resources/rehearsal/Operator rehearsal.lala-lai"),
+            .join("../../src-tauri/resources/rehearsal/Operator rehearsal.lalalai"),
     );
     command
 }

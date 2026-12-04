@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use lala-lai_control::{Command, Credentials, LiveStatus};
+use lala_lai_control::{Command, Credentials, LiveStatus};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 use std::{fs::File, path::Path, time::Duration};
