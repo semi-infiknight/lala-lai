@@ -530,10 +530,10 @@ impl OutputEngine {
         Ok(receiver)
     }
 
-    pub(crate) fn start_stage_preview(&self, id: OutputId, owner: confidence::PreviewOwner) -> Result<(), String> {
+    pub(crate) fn start_stage_preview(&self, id: OutputId, owner: confidence::PreviewOwner, max_size: [u32; 2]) -> Result<(), String> {
         let output = self.live_output(id).filter(|out| out.is_visible())
             .ok_or("Show this video output before starting preview")?;
-        output.preview.start(owner, Instant::now())?;
+        output.preview.start(owner, max_size, Instant::now())?;
         output.wake();
         Ok(())
     }
@@ -1493,6 +1493,23 @@ impl OutputEngine {
     }
 
     /// Operator-facing name of an output (`None` = main).
+    /// Configured video outputs as JSON rows for the web remote's stage monitor.
+    pub fn outputs_summary(&self) -> Vec<serde_json::Value> {
+        let outputs = self.outputs.lock().unwrap();
+        let mut rows: Vec<serde_json::Value> = outputs
+            .iter()
+            .map(|(id, out)| {
+                serde_json::json!({
+                    "id": id.to_string(),
+                    "name": self.output_name(Some(*id)),
+                    "visible": out.is_visible(),
+                })
+            })
+            .collect();
+        rows.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        rows
+    }
+
     pub fn output_name(&self, output: Option<OutputId>) -> String {
         self.config
             .lock()

@@ -11,6 +11,7 @@
   <span class="brand">Lala Lai <b>web remote</b></span>
   <span id="conn" class="conn down">connecting…</span>
   <nav id="lists" aria-label="Cue lists"></nav>
+  <button id="tab-stage" class="tabbtn">Stage</button>
 </header>
 
 <div id="transport" role="toolbar" aria-label="Transport">
@@ -22,6 +23,14 @@
 </div>
 
 <main id="cues" aria-label="Cues"></main>
+
+<section id="stage" hidden aria-label="Stage monitor">
+  <div class="stage-bar">
+    <select id="stage-output"></select>
+    <span id="stage-status"></span>
+  </div>
+  <img id="stage-img" alt="Live stage output">
+</section>
 
 <footer>
   <span id="status"></span>

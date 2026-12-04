@@ -67,6 +67,25 @@ pub trait RemoteBackend: Send + Sync + 'static {
     fn snapshot(&self) -> Value;
     /// Live meter levels for `{"type":"levels"}` pushes.
     fn levels(&self) -> Value;
+    /// Video outputs the desk has configured (`{"id","name","visible"}`).
+    fn outputs(&self) -> Value {
+        json!([])
+    }
+    /// One stage frame as JPEG for the browser stage monitor. `start` opens a
+    /// preview lease for `session`; returns the new frame when its serial
+    /// differs from `after`.
+    fn stage_frame(
+        &self,
+        _output: &str,
+        _session: uuid::Uuid,
+        _after: u32,
+        _start: bool,
+        _quality: u8,
+    ) -> Result<Option<(u32, Vec<u8>)>, String> {
+        Err("stage preview unavailable".to_owned())
+    }
+    /// Close the preview lease a browser stage monitor opened.
+    fn stage_stop(&self, _output: &str, _session: uuid::Uuid) {}
 }
 
 /// Loopback is always allowed; remote peers must be allowlisted (exact IP,
@@ -293,6 +312,18 @@ fn handle_connection(stream: TcpStream, backend: Arc<dyn RemoteBackend>, txs: Ar
         return;
     }
     let path = req.path.unwrap_or("/").split('?').next().unwrap_or("/").to_string();
+    let query = req.path.unwrap_or("").split_once('?').map(|(_, q)| q.to_string());
+
+    if let Some(route) = dynamic_route(&path, query.as_deref()) {
+        let streaming = handle_dynamic(&mut stream, route, backend.as_ref());
+        if !streaming {
+            // Same graceful close as the static path (Windows RST on unread data).
+            let mut drain = [0u8; 8192];
+            let _ = stream.read(&mut drain);
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
+        return;
+    }
 
     if path != "/ws" {
         serve_static(&mut stream, &path);
@@ -351,8 +382,138 @@ fn handle_connection(stream: TcpStream, backend: Arc<dyn RemoteBackend>, txs: Ar
     // The broadcaster prunes dead senders on its next failed send.
 }
 
-fn serve_static(stream: &mut TcpStream, path: &str) {
-    let (content_type, body): (&str, &[u8]) = match path {
+/// Dynamic (non-static) routes served by the web remote: the stage monitor.
+enum DynamicRoute {
+    /// `GET /api/outputs` — the desk's configured video outputs as JSON.
+    Outputs,
+    /// `GET /stage.jpg?output=<uuid>&quality=<1..100>` — one JPEG stage frame.
+    StageJpg { output: String, quality: u8 },
+    /// `GET /stage.mjpeg?output=<uuid>&quality=<1..100>` — MJPEG stream.
+    StageMjpeg { output: String, quality: u8 },
+}
+
+fn query_param<'a>(query: Option<&'a str>, key: &str) -> Option<&'a str> {
+    query?.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        (k == key).then_some(v)
+    })
+}
+
+fn dynamic_route(path: &str, query: Option<&str>) -> Option<DynamicRoute> {
+    match path {
+        "/api/outputs" => Some(DynamicRoute::Outputs),
+        "/stage.jpg" | "/stage.mjpeg" => {
+            let output = query_param(query, "output")?.to_string();
+            if uuid::Uuid::parse_str(&output).is_err() {
+                return None;
+            }
+            let quality = query_param(query, "quality")
+                .and_then(|q| q.parse::<u8>().ok())
+                .filter(|q| (1..=100).contains(q))
+                .unwrap_or(80);
+            Some(if path == "/stage.mjpeg" {
+                DynamicRoute::StageMjpeg { output, quality }
+            } else {
+                DynamicRoute::StageJpg { output, quality }
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Serve one dynamic route. Returns true when the connection was a long-lived
+/// stream that ended on client disconnect (no graceful close afterwards).
+fn handle_dynamic(stream: &mut TcpStream, route: DynamicRoute, backend: &dyn RemoteBackend) -> bool {
+    match route {
+        DynamicRoute::Outputs => {
+            let body = backend.outputs().to_string();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(body.as_bytes());
+            false
+        }
+        DynamicRoute::StageJpg { output, quality } => {
+            let session = uuid::Uuid::new_v4();
+            match backend.stage_frame(&output, session, 0, true, quality) {
+                Ok(Some((_, jpeg))) => {
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\r\n",
+                        jpeg.len()
+                    );
+                    let _ = stream.write_all(head.as_bytes());
+                    let _ = stream.write_all(&jpeg);
+                }
+                Ok(None) => {
+                    let _ = stream.write_all(b"HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\n\r\n");
+                }
+                Err(message) => {
+                    let body = format!("{{\"error\":{}}}", serde_json::to_string(&message).unwrap_or_default());
+                    let head = format!(
+                        "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = stream.write_all(head.as_bytes());
+                    let _ = stream.write_all(body.as_bytes());
+                }
+            }
+            backend.stage_stop(&output, session);
+            false
+        }
+        DynamicRoute::StageMjpeg { output, quality } => {
+            serve_stage_mjpeg(stream, backend, &output, quality);
+            true
+        }
+    }
+}
+
+/// `multipart/x-mixed-replace` stream of the named output's stage frames.
+/// Requires the output's projector window to be showing (the capture reads
+/// back from its GL context). ~15 fps, one preview lease per connection.
+fn serve_stage_mjpeg(stream: &mut TcpStream, backend: &dyn RemoteBackend, output: &str, quality: u8) {
+    const BOUNDARY: &str = "lalalai-stage";
+    let session = uuid::Uuid::new_v4();
+    if let Err(message) = backend.stage_frame(output, session, 0, true, quality) {
+        let body = format!("{{\"error\":{}}}", serde_json::to_string(&message).unwrap_or_default());
+        let head = format!(
+            "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        let _ = stream.write_all(head.as_bytes());
+        let _ = stream.write_all(body.as_bytes());
+        return;
+    }
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary={BOUNDARY}\r\nCache-Control: no-store\r\n\r\n"
+    );
+    if stream.write_all(head.as_bytes()).is_err() {
+        backend.stage_stop(output, session);
+        return;
+    }
+    let mut after = 0u32;
+    loop {
+        match backend.stage_frame(output, session, after, false, quality) {
+            Ok(Some((serial, jpeg))) => {
+                after = serial;
+                let part = format!(
+                    "\r\n--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
+                    jpeg.len()
+                );
+                if stream.write_all(part.as_bytes()).is_err() || stream.write_all(&jpeg).is_err() {
+                    break;
+                }
+            }
+            Ok(None) => {}
+            Err(_) => break,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(66));
+    }
+    backend.stage_stop(output, session);
+}
+
+fn serve_static(stream: &mut TcpStream, path: &str) {    let (content_type, body): (&str, &[u8]) = match path {
         "/" | "/index.html" => ("text/html; charset=utf-8", include_bytes!("../../../web-remote/index.html").as_slice()),
         "/app.js" => ("text/javascript; charset=utf-8", include_bytes!("../../../web-remote/app.js").as_slice()),
         "/style.css" => ("text/css; charset=utf-8", include_bytes!("../../../web-remote/style.css").as_slice()),
@@ -469,6 +630,43 @@ impl RemoteBackend for TauriBackend {
         }
         json!({ "cues": cues })
     }
+
+    fn outputs(&self) -> Value {
+        let state = self.app.state::<crate::state::app_state::AppState>();
+        serde_json::Value::Array(state.output_engine.outputs_summary())
+    }
+
+    fn stage_frame(
+        &self,
+        output: &str,
+        session: uuid::Uuid,
+        after: u32,
+        start: bool,
+        quality: u8,
+    ) -> Result<Option<(u32, Vec<u8>)>, String> {
+        use crate::engine::output_engine::confidence::PreviewOwner;
+        let state = self.app.state::<crate::state::app_state::AppState>();
+        let output_id: uuid::Uuid = output.parse().map_err(|_| "bad output id".to_owned())?;
+        let workspace_id = state.workspace.lock().map_err(|e| e.to_string())?.instance_id();
+        let owner = PreviewOwner { workspace: workspace_id, session };
+        if start {
+            // Web clients get a bandwidth-sized cap; the desktop stage monitor
+            // window leases full resolution separately.
+            state.output_engine.start_stage_preview(output_id, owner, [1280, 720])?;
+        }
+        let frame = state.output_engine.read_stage_preview(output_id, owner, after)?;
+        frame
+            .map(|(serial, frame)| frame.encode_jpeg(quality).map(|jpeg| (serial, jpeg)))
+            .transpose()
+    }
+
+    fn stage_stop(&self, output: &str, session: uuid::Uuid) {
+        use crate::engine::output_engine::confidence::PreviewOwner;
+        let state = self.app.state::<crate::state::app_state::AppState>();
+        let Ok(output_id) = output.parse::<uuid::Uuid>() else { return };
+        let Some(workspace_id) = state.workspace.lock().ok().map(|ws| ws.instance_id()) else { return };
+        state.output_engine.stop_stage_preview(output_id, PreviewOwner { workspace: workspace_id, session });
+    }
 }
 
 #[cfg(test)]
@@ -488,6 +686,101 @@ mod tests {
         }
         fn snapshot(&self) -> Value { json!({ "lists": [], "playhead": null }) }
         fn levels(&self) -> Value { json!({ "peak_l": 0.0, "peak_r": 0.0 }) }
+    }
+
+    /// Backend that answers the stage-monitor routes with a fixed JPEG frame.
+    struct StageBackend;
+    impl RemoteBackend for StageBackend {
+        fn handle_action(&self, _action: &str, _cue_id: Option<&str>) -> Result<(), String> { Ok(()) }
+        fn snapshot(&self) -> Value { json!({}) }
+        fn levels(&self) -> Value { json!({}) }
+        fn outputs(&self) -> Value {
+            json!([{ "id": uuid::Uuid::nil().to_string(), "name": "Main", "visible": true }])
+        }
+        fn stage_frame(
+            &self,
+            _output: &str,
+            _session: uuid::Uuid,
+            after: u32,
+            start: bool,
+            _quality: u8,
+        ) -> Result<Option<(u32, Vec<u8>)>, String> {
+            if start {
+                return Ok(None);
+            }
+            // One frame, then nothing new (the client stops asking after serial 1).
+            Ok((after == 0).then(|| (1u32, vec![0xFF, 0xD8, 0x11, 0x22, 0xFF, 0xD9])))
+        }
+        fn stage_stop(&self, _output: &str, _session: uuid::Uuid) {}
+    }
+
+    #[test]
+    fn mjpeg_route_streams_multipart_jpeg_frames() {
+        let port = free_port();
+        let server = WebRemoteServer::start(
+            WebRemoteConfig { enabled: true, port, bind: "127.0.0.1".into() },
+            Arc::new(StageBackend),
+            Arc::new(|| vec!["*".to_string()]),
+        );
+        let output = uuid::Uuid::nil();
+        let mut stream = None;
+        for _ in 0..20 {
+            if let Ok(s) = TcpStream::connect(("127.0.0.1", port)) {
+                stream = Some(s);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let mut stream = stream.expect("listener should accept");
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        stream
+            .write_all(format!("GET /stage.mjpeg?output={output} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes())
+            .unwrap();
+        let mut received = Vec::new();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+        while received.len() < 200 && std::time::Instant::now() < deadline {
+            let mut buf = [0u8; 1024];
+            match stream.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => received.extend_from_slice(&buf[..n]),
+                Err(_) => break,
+            }
+        }
+        let text = String::from_utf8_lossy(&received);
+        assert!(text.starts_with("HTTP/1.1 200 OK"), "got: {text}");
+        assert!(text.contains("multipart/x-mixed-replace; boundary=lalalai-stage"));
+        assert!(text.contains("--lalalai-stage\r\nContent-Type: image/jpeg"));
+        assert!(received.windows(2).any(|w| w == [0xFF, 0xD8]), "frame SOI in stream");
+        assert!(received.windows(2).any(|w| w == [0xFF, 0xD9]), "frame EOI in stream");
+        drop(stream);
+        drop(server);
+    }
+
+    #[test]
+    fn outputs_route_returns_backend_json() {
+        let port = free_port();
+        let server = WebRemoteServer::start(
+            WebRemoteConfig { enabled: true, port, bind: "127.0.0.1".into() },
+            Arc::new(StageBackend),
+            Arc::new(|| vec!["*".to_string()]),
+        );
+        let mut stream = None;
+        for _ in 0..20 {
+            if let Ok(s) = TcpStream::connect(("127.0.0.1", port)) {
+                stream = Some(s);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let mut stream = stream.expect("listener should accept");
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        stream.write_all(b"GET /api/outputs HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        let mut response = Vec::new();
+        stream.read_to_end(&mut response).expect("clean EOF after response");
+        let text = String::from_utf8_lossy(&response);
+        assert!(text.starts_with("HTTP/1.1 200 OK"));
+        assert!(text.contains("\"name\":\"Main\""));
+        drop(server);
     }
 
     #[test]
@@ -519,6 +812,23 @@ mod tests {
         let state = handle_client_message(r#"{"type":"get_state"}"#, &backend);
         assert_eq!(state[0]["type"], "state");
         assert_eq!(backend.actions.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn dynamic_routes_parse_stage_and_outputs() {
+        assert!(matches!(dynamic_route("/api/outputs", None), Some(DynamicRoute::Outputs)));
+        let id = uuid::Uuid::new_v4();
+        assert!(matches!(
+            dynamic_route("/stage.mjpeg", Some(&format!("output={id}"))),
+            Some(DynamicRoute::StageMjpeg { .. })
+        ));
+        assert!(matches!(
+            dynamic_route("/stage.jpg", Some(&format!("output={id}&quality=10"))),
+            Some(DynamicRoute::StageJpg { quality: 10, .. })
+        ));
+        assert!(dynamic_route("/stage.mjpeg", Some("output=not-a-uuid")).is_none());
+        assert!(dynamic_route("/stage.mjpeg", Some("quality=10")).is_none());
+        assert!(dynamic_route("/nope", None).is_none());
     }
 
     fn free_port() -> u16 {

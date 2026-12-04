@@ -1,6 +1,6 @@
 [package]
 name = "lala-lai"
-version = "1.4.3"
+version = "1.4.4"
 edition = "2021"
 description = "Professional, cross-platform show-control application for live events"
 authors = ["Lala Lai contributors"]
@@ -58,6 +58,7 @@ arc-swap = "1"
 # Image encoding (base64 data URLs for image surface windows)
 base64 = "0.22"
 png = "0.17"
+jpeg-encoder = "0.6"
 
 # OSC
 rosc = "0.10"

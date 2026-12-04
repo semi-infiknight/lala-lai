@@ -64,3 +64,21 @@ footer {
   padding: 6px 12px; background: var(--surface); border-top: 1px solid var(--border);
   font-size: 12px; color: var(--muted);
 }
+
+.tabbtn {
+  background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+  border-radius: 4px; padding: 3px 10px; cursor: pointer;
+}
+.tabbtn.active { color: var(--text); border-color: var(--accent); }
+#stage { flex: 1; display: flex; flex-direction: column; background: #000; min-height: 0; }
+#stage[hidden] { display: none; }
+.stage-bar {
+  display: flex; gap: 8px; align-items: center; padding: 6px 10px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.stage-bar select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 4px; padding: 3px 8px;
+}
+#stage-status { color: var(--muted); font-size: 12px; }
+#stage-img { flex: 1; width: 100%; min-height: 0; object-fit: contain; }

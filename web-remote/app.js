@@ -156,5 +156,48 @@
     }
   }
 
+  // --- Stage monitor: MJPEG stream of a video output over plain HTTP ---
+  const stageTab = document.getElementById("tab-stage");
+  const stageEl = document.getElementById("stage");
+  const stageSelect = document.getElementById("stage-output");
+  const stageImg = document.getElementById("stage-img");
+  const stageStatus = document.getElementById("stage-status");
+  let stageOn = false;
+
+  function setStage(on) {
+    stageOn = on;
+    stageTab.classList.toggle("active", on);
+    stageEl.hidden = !on;
+    cuesEl.style.display = on ? "none" : "";
+    if (on) loadOutputs();
+    else { stageImg.removeAttribute("src"); stageStatus.textContent = ""; }
+  }
+
+  async function loadOutputs() {
+    try {
+      const rows = await (await fetch("/api/outputs")).json();
+      stageSelect.innerHTML = "";
+      for (const o of rows) {
+        const opt = document.createElement("option");
+        opt.value = o.id;
+        opt.textContent = o.name + (o.visible ? "" : " (window hidden)");
+        stageSelect.appendChild(opt);
+      }
+      if (rows.length) selectOutput(rows[0].id);
+      else stageStatus.textContent = "No video outputs configured";
+    } catch {
+      stageStatus.textContent = "outputs unavailable";
+    }
+  }
+
+  function selectOutput(id) {
+    stageStatus.textContent = "streaming…";
+    stageImg.src = `/stage.mjpeg?output=${encodeURIComponent(id)}&quality=75`;
+  }
+
+  stageTab.onclick = () => setStage(!stageOn);
+  stageSelect.onchange = () => selectOutput(stageSelect.value);
+  stageImg.onerror = () => { stageStatus.textContent = "stream ended — pick the output again to retry"; };
+
   connect();
 })();

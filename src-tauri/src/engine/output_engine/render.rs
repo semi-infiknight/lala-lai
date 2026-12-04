@@ -35,7 +35,7 @@ use crate::engine::mpv_sys::{
     MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, MPV_RENDER_UPDATE_FRAME,
 };
 use super::crossfade::{self, MixLink};
-use super::confidence::{CAPTURE_TIMEOUT, CaptureSender, PreviewOwner, RawStageFrame, preview_size, thumbnail_size};
+use super::confidence::{self, CAPTURE_TIMEOUT, CaptureSender, RawStageFrame, thumbnail_size};
 use super::output::Output;
 use super::slot;
 use super::source_placement::SourcePlacement;
@@ -656,8 +656,9 @@ fn render_thread_main(
             let now = Instant::now();
             let request = output.captures.take(now)
                 .map(|(deadline, reply)| (deadline, StageReply::Still(reply), thumbnail_size(w_px, h_px)))
-                .or_else(|| output.preview.reserve(now).map(|owner| {
-                    (now + CAPTURE_TIMEOUT, StageReply::Preview(owner), preview_size(w_px, h_px))
+                .or_else(|| output.preview.reserve(now).map(|cap| {
+                    let size = confidence::fit_frame(w_px, h_px, cap[0], cap[1]);
+                    (now + CAPTURE_TIMEOUT, StageReply::Preview, size)
                 }));
             if let Some((deadline, reply, size)) = request {
                 let submitted = if output.is_visible() && !output.shutdown.load(Ordering::Acquire) {
@@ -848,14 +849,14 @@ struct StageReadback {
 
 enum StageReply {
     Still(CaptureSender),
-    Preview(PreviewOwner),
+    Preview,
 }
 
 impl StageReply {
     fn finish(self, output: &Output, frame: Result<RawStageFrame, String>) {
         match self {
             Self::Still(reply) => { let _ = reply.try_send(frame); }
-            Self::Preview(owner) => output.preview.publish(owner, frame, Instant::now()),
+            Self::Preview => output.preview.publish(frame, Instant::now()),
         }
     }
 }

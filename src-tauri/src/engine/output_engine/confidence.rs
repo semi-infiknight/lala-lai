@@ -60,6 +60,52 @@ impl RawStageFrame {
         })
     }
 
+    /// JPEG bytes for the browser stage monitor (MJPEG). Alpha is dropped and
+    /// rows are flipped like the PNG path.
+    pub(crate) fn encode_jpeg(&self, quality: u8) -> Result<Vec<u8>, String> {
+        let [width, height] = self.size;
+        if width == 0 || height == 0 {
+            return Err("empty stage frame".to_owned());
+        }
+        let row_size = width as usize * 4;
+        let mut rgb = Vec::with_capacity(width as usize * height as usize * 3);
+        for row in self.rgba.chunks_exact(row_size).rev() {
+            for pixel in row.chunks_exact(4) {
+                rgb.extend_from_slice(&pixel[..3]);
+            }
+        }
+        let mut out = Vec::new();
+        let mut encoder = jpeg_encoder::Encoder::new(&mut out, quality.min(100));
+        encoder
+            .encode(&rgb, width as u16, height as u16, jpeg_encoder::ColorType::Rgb)
+            .map_err(|error| format!("Could not encode the stage frame as JPEG: {error}"))?;
+        Ok(out)
+    }
+
+    /// Downscale (never upscale) the RGBA frame to fit within `size`.
+    pub(crate) fn resized(&self, size: [u32; 2]) -> RawStageFrame {
+        let [target_w, target_h] = size;
+        let [src_w, src_h] = self.size;
+        if target_w == 0 || target_h == 0 || (target_w >= src_w && target_h >= src_h) {
+            return RawStageFrame {
+                source_size: self.source_size,
+                size: self.size,
+                rgba: self.rgba.clone(),
+            };
+        }
+        let mut rgba = vec![0u8; target_w as usize * target_h as usize * 4];
+        for y in 0..target_h as usize {
+            let src_y = y * src_h as usize / target_h as usize;
+            for x in 0..target_w as usize {
+                let src_x = x * src_w as usize / target_w as usize;
+                let src = (src_y * src_w as usize + src_x) * 4;
+                let dst = (y * target_w as usize + x) * 4;
+                rgba[dst..dst + 4].copy_from_slice(&self.rgba[src..src + 4]);
+            }
+        }
+        RawStageFrame { source_size: self.source_size, size, rgba }
+    }
+
     pub(crate) fn preview_bytes(&self, serial: u32) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(self.rgba.len() + 20);
         for word in [serial, self.size[0], self.size[1], self.source_size[0], self.source_size[1]] {
@@ -83,7 +129,7 @@ pub(super) fn preview_size(width: u32, height: u32) -> [u32; 2] {
     fit_frame(width, height, 320, 180)
 }
 
-fn fit_frame(width: u32, height: u32, max_width: u32, max_height: u32) -> [u32; 2] {
+pub(super) fn fit_frame(width: u32, height: u32, max_width: u32, max_height: u32) -> [u32; 2] {
     let width = f64::from(width.max(1));
     let height = f64::from(height.max(1));
     let scale = (f64::from(max_width) / width)
@@ -108,29 +154,33 @@ struct PreviewLease {
     serial: u32,
     latest: Option<Arc<RawStageFrame>>,
     error: Option<String>,
+    /// Capture size cap for this lease's consumers (cue monitor, stage
+    /// monitor window, web MJPEG stream each get their own).
+    max_size: [u32; 2],
 }
 
 #[derive(Default)]
 pub(super) struct PreviewQueue {
     active: AtomicBool,
-    lease: Mutex<Option<PreviewLease>>,
+    leases: Mutex<Vec<PreviewLease>>,
 }
 
 impl PreviewQueue {
-    pub(super) fn start(&self, owner: PreviewOwner, now: Instant) -> Result<(), String> {
-        let mut lease = self.lease.lock().map_err(|_| "Stage preview is unavailable")?;
-        *lease = Some(PreviewLease {
+    pub(super) fn start(&self, owner: PreviewOwner, max_size: [u32; 2], now: Instant) -> Result<(), String> {
+        let mut leases = self.leases.lock().map_err(|_| "Stage preview is unavailable")?;
+        leases.retain(|lease| lease.owner != owner);
+        leases.push(PreviewLease {
             owner, expires: now + PREVIEW_LEASE, next_capture: now, serial: 0,
-            latest: None, error: None,
+            latest: None, error: None, max_size,
         });
         self.active.store(true, Ordering::Release);
         Ok(())
     }
 
     pub(super) fn stop(&self, owner: PreviewOwner) {
-        if let Ok(mut lease) = self.lease.lock() {
-            if lease.as_ref().is_some_and(|lease| lease.owner == owner) {
-                *lease = None;
+        if let Ok(mut leases) = self.leases.lock() {
+            leases.retain(|lease| lease.owner != owner);
+            if leases.is_empty() {
                 self.active.store(false, Ordering::Release);
             }
         }
@@ -139,8 +189,8 @@ impl PreviewQueue {
     pub(super) fn latest(&self, owner: PreviewOwner, after: u32, now: Instant)
         -> Result<Option<(u32, Arc<RawStageFrame>)>, String>
     {
-        let mut lease = self.lease.lock().map_err(|_| "Stage preview is unavailable")?;
-        let lease = lease.as_mut().filter(|lease| lease.owner == owner && lease.expires > now)
+        let mut leases = self.leases.lock().map_err(|_| "Stage preview is unavailable")?;
+        let lease = leases.iter_mut().find(|lease| lease.owner == owner && lease.expires > now)
             .ok_or("The stage preview ended. Start it again.")?;
         if let Some(error) = &lease.error { return Err(error.clone()); }
         lease.expires = now + PREVIEW_LEASE;
@@ -148,40 +198,56 @@ impl PreviewQueue {
             .map(|frame| (lease.serial, Arc::clone(frame))))
     }
 
-    // The projector thread never waits for WebView IPC or a workspace command.
-    fn with_live_lease<T>(&self, now: Instant, inspect: impl FnOnce(&mut PreviewLease) -> T) -> Option<T> {
+    fn live_leases(&self, now: Instant) -> Option<std::sync::MutexGuard<'_, Vec<PreviewLease>>> {
         if !self.active.load(Ordering::Acquire) { return None; }
-        let mut slot = self.lease.try_lock().ok()?;
-        if slot.as_ref().is_some_and(|lease| lease.expires <= now) {
-            *slot = None;
+        let mut slot = self.leases.try_lock().ok()?;
+        slot.retain(|lease| lease.expires > now);
+        if slot.is_empty() {
             self.active.store(false, Ordering::Release);
+            return None;
         }
-        slot.as_mut().filter(|lease| lease.error.is_none()).map(inspect)
+        Some(slot)
     }
 
     pub(super) fn needs_first_frame(&self, now: Instant) -> bool {
-        self.with_live_lease(now, |lease| lease.latest.is_none() && lease.next_capture <= now).unwrap_or(false)
+        self.live_leases(now)
+            .is_some_and(|leases| leases.iter().any(|lease| lease.latest.is_none() && lease.next_capture <= now))
     }
 
-    pub(super) fn reserve(&self, now: Instant) -> Option<PreviewOwner> {
-        self.with_live_lease(now, |lease| {
-            if lease.next_capture > now { return None; }
+    /// Reserve one readback for all due leases, capturing at the largest
+    /// requested size; each lease downscales on publish.
+    pub(super) fn reserve(&self, now: Instant) -> Option<[u32; 2]> {
+        let mut leases = self.live_leases(now)?;
+        let mut size = [0u32, 2].map(|_| 0);
+        let mut any_due = false;
+        for lease in leases.iter_mut() {
+            if lease.next_capture > now { continue; }
+            any_due = true;
             lease.next_capture = now + PREVIEW_INTERVAL;
-            Some(lease.owner)
-        }).flatten()
+            let area = lease.max_size[0] as u64 * lease.max_size[1] as u64;
+            let best = size[0] as u64 * size[1] as u64;
+            if area > best { size = lease.max_size; }
+        }
+        any_due.then_some(size)
     }
 
-    pub(super) fn publish(&self, owner: PreviewOwner, frame: Result<RawStageFrame, String>, now: Instant) {
-        self.with_live_lease(now, |lease| {
-            if lease.owner != owner { return; }
-            match frame {
-                Ok(frame) => {
-                    lease.serial = lease.serial.wrapping_add(1).max(1);
-                    lease.latest = Some(Arc::new(frame));
+    /// Broadcast one captured frame to every live lease, each at its own size.
+    pub(super) fn publish(&self, frame: Result<RawStageFrame, String>, now: Instant) {
+        let Some(mut leases) = self.live_leases(now) else { return };
+        let frame = match frame {
+            Ok(frame) => frame,
+            Err(error) => {
+                for lease in leases.iter_mut() {
+                    if lease.error.is_none() { lease.error = Some(error.clone()); }
                 }
-                Err(error) => lease.error = Some(error),
+                return;
             }
-        });
+        };
+        for lease in leases.iter_mut() {
+            if lease.error.is_some() { continue; }
+            lease.serial = lease.serial.wrapping_add(1).max(1);
+            lease.latest = Some(Arc::new(frame.resized(lease.max_size)));
+        }
     }
 }
 
@@ -230,6 +296,54 @@ impl CaptureQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_queue_serves_multiple_leases_at_their_own_sizes() {
+        let queue = PreviewQueue::default();
+        let now = Instant::now();
+        let owner_a = PreviewOwner { workspace: Uuid::new_v4(), session: Uuid::new_v4() };
+        let owner_b = PreviewOwner { workspace: Uuid::new_v4(), session: Uuid::new_v4() };
+        queue.start(owner_a, [320, 180], now).unwrap();
+        queue.start(owner_b, [1920, 1080], now).unwrap();
+
+        // One readback is reserved at the largest requested size.
+        assert_eq!(queue.reserve(now), Some([1920, 1080]));
+
+        let frame = RawStageFrame {
+            source_size: [1920, 1080],
+            size: [1920, 1080],
+            rgba: vec![128u8; 1920 * 1080 * 4],
+        };
+        queue.publish(Ok(frame), now);
+
+        // Each lease received the frame downscaled to its own cap.
+        let (serial_a, frame_a) = queue.latest(owner_a, 0, now).unwrap().unwrap();
+        assert_eq!(frame_a.size, [320, 180]);
+        let (serial_b, frame_b) = queue.latest(owner_b, 0, now).unwrap().unwrap();
+        assert_eq!(frame_b.size, [1920, 1080]);
+        assert_eq!(serial_a, serial_b);
+        // An already-seen serial reads as "no new frame".
+        assert!(queue.latest(owner_a, serial_a, now).unwrap().is_none());
+
+        // Stopping one lease leaves the other streaming.
+        queue.stop(owner_a);
+        assert!(queue.latest(owner_a, 0, now).is_err());
+        assert!(queue.latest(owner_b, 0, now).is_ok());
+    }
+
+    #[test]
+    fn stage_frame_encodes_jpeg_and_resizes() {
+        let frame = RawStageFrame { source_size: [4, 2], size: [4, 2], rgba: vec![200u8; 4 * 2 * 4] };
+        let jpeg = frame.encode_jpeg(80).unwrap();
+        assert!(jpeg.starts_with(&[0xFF, 0xD8]), "JPEG SOI");
+        assert!(jpeg.ends_with(&[0xFF, 0xD9]), "JPEG EOI");
+
+        let small = frame.resized([2, 1]);
+        assert_eq!(small.size, [2, 1]);
+        assert_eq!(small.rgba.len(), 2 * 1 * 4);
+        let same = frame.resized([4, 2]);
+        assert_eq!(same.rgba.len(), frame.rgba.len());
+    }
 
     #[test]
     fn stage_thumbnail_keeps_aspect_without_upscaling() {
@@ -289,20 +403,21 @@ mod tests {
             size: [1, 2],
             rgba: vec![0, 0, 255, 0, 255, 0, 0, 128],
         };
-        queue.start(first, now).unwrap();
+        queue.start(first, [320, 180], now).unwrap();
         assert!(queue.needs_first_frame(now));
-        assert!(queue.reserve(now) == Some(first));
+        assert!(queue.reserve(now) == Some([320, 180]));
         assert!(queue.reserve(now + PREVIEW_INTERVAL / 2).is_none());
-        queue.publish(first, Ok(frame()), now);
+        queue.publish(Ok(frame()), now);
         let (id, picture) = queue.latest(first, 0, now).unwrap().unwrap();
         assert_eq!(&picture.preview_bytes(id)[20..], &[255, 0, 0, 255, 0, 0, 255, 255]);
         assert!(queue.latest(first, id, now).unwrap().is_none());
         assert!(!queue.needs_first_frame(now + PREVIEW_INTERVAL));
 
-        queue.start(second, now).unwrap();
-        queue.publish(first, Ok(frame()), now);
+        queue.start(second, [320, 180], now).unwrap();
+        queue.publish(Ok(frame()), now);
         queue.stop(first);
-        assert!(queue.latest(second, 0, now).unwrap().is_none());
+        // publish broadcasts to every live lease, so the second session has a frame.
+        assert!(queue.latest(second, 0, now).unwrap().is_some());
         assert!(queue.latest(first, 0, now).is_err());
         assert!(queue.reserve(now + PREVIEW_LEASE).is_none());
         assert!(queue.latest(second, 0, now + PREVIEW_LEASE).is_err());

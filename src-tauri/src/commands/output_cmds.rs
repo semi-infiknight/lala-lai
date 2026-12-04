@@ -197,7 +197,10 @@ pub(crate) fn set_stage_preview(
         }
         let ws = state.workspace.lock().map_err(|error| error.to_string())?;
         check_capture_owner(&ws, workspace_id, output_id)?;
-        state.output_engine.start_stage_preview(output_id, owner)
+        // The in-desk cue monitor keeps the small preview; a dedicated stage
+        // monitor window gets full resolution.
+        let max_size = if window.label() == "main" { [320, 180] } else { [1920, 1080] };
+        state.output_engine.start_stage_preview(output_id, owner, max_size)
     } else {
         state.output_engine.stop_stage_preview(output_id, owner);
         Ok(())
