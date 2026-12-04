@@ -71,7 +71,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU5MEI3MkI2RTFEMTdCNApSV1MwRngxdUs3ZVFCUVJLMDVVOTZROG42Q3JTdysrNWlZWUl5Tnk1ZG9qU3F5Y2FQQVZTTXJkKwo=",
+      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklFRXlPVU16TWpJME5EUkZRakl5TkRnS1VsZFNTVWwxZEVWS1JFdGpiMmhIY1haSmRqSlRSR2swVm1ZME5UVkNaVEJOVEcxWGREaHZTMVJYYW5aMlQzbG9SRFZ3ZVd0eVoxRUs=",
       "endpoints": [
         "https://github.com/semi-infiknight/lucky-cyan/releases/latest/download/latest.json"
       ],
