@@ -548,7 +548,18 @@ mod tests {
             backend,
             allowed,
         );
-        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("listener should accept");
+        // The listener binds asynchronously after start(); retry like ws_connect.
+        let mut stream = None;
+        for _ in 0..20 {
+            match TcpStream::connect(("127.0.0.1", port)) {
+                Ok(s) => {
+                    stream = Some(s);
+                    break;
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            }
+        }
+        let mut stream = stream.expect("listener should accept");
         stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
         stream.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").unwrap();
         let mut response = Vec::new();
