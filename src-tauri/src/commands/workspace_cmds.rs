@@ -170,12 +170,14 @@ pub(crate) fn save_current_workspace(state: &AppState) -> Result<(), String> {
 }
 
 pub(crate) fn save_workspace_to(state: &AppState, path: PathBuf, owner: SaveOwner) -> Result<(), String> {
-    let captured = {
+    let (captured, backup_folder) = {
         let ws = state.workspace.lock().map_err(|e| e.to_string())?;
-        CapturedSave::capture(&ws, owner, path)?
+        let captured = CapturedSave::capture(&ws, owner, path)?;
+        (captured, ws.preferences.general.backup_folder().map(str::to_owned))
     };
     let _order = crate::revisions::SAVE_ORDER.lock().unwrap_or_else(|e| e.into_inner());
     let origin = crate::revisions::absolute_target(&captured.target);
+    let backup_source = crate::revisions::absolute_target(&captured.target).ok();
     let previous = origin.as_ref().ok().map(|p| crate::revisions::previous(p));
     let saved = {
         let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
@@ -185,6 +187,7 @@ pub(crate) fn save_workspace_to(state: &AppState, path: PathBuf, owner: SaveOwne
     };
 
     // Only history storage happens below. The show is already safely saved.
+    let backup_document = saved.clone();
     let result = origin.and_then(|source| {
         let (prior, warning) = match previous.transpose() {
             Ok(prior) => (prior.flatten(), None),
@@ -200,6 +203,16 @@ pub(crate) fn save_workspace_to(state: &AppState, path: PathBuf, owner: SaveOwne
             "saved-revision-history", crate::health::HealthLevel::Warning,
             format!("Workspace saved. Revision history was incomplete: {error:#}"),
         )),
+    }
+    // Off-machine mirror: never fails the save, only raises a health alert.
+    if let (Some(folder), Some(source)) = (backup_folder, backup_source) {
+        match crate::revisions::mirror_backup(&folder, &source, &backup_document) {
+            Ok(()) => crate::health::clear("offsite-backup"),
+            Err(error) => crate::health::set(crate::health::HealthAlert::new(
+                "offsite-backup", crate::health::HealthLevel::Warning,
+                format!("Show saved, but the off-machine backup to {folder} failed: {error:#}"),
+            )),
+        }
     }
     Ok(())
 }

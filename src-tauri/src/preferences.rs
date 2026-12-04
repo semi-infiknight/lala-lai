@@ -244,11 +244,23 @@ pub struct GeneralPreferences {
     /// is then an explicit action (Action → Renumber All Cues).
     #[serde(default)]
     pub auto_renumber_on_reorder: bool,
+
+    /// Optional off-machine backup folder (network share, USB drive, synced
+    /// cloud folder). Every successful save and timed revision is mirrored
+    /// there as `<show>-<UTC timestamp>.lalalai`. Empty = off.
+    #[serde(default)]
+    pub backup_folder: String,
 }
 
 impl GeneralPreferences {
     fn default_double_go_protection_ms() -> u32 { 500 }
     fn default_auto_scroll_to_playhead() -> bool { true }
+
+    /// The configured backup folder, or None when unset or blank.
+    pub fn backup_folder(&self) -> Option<&str> {
+        let trimmed = self.backup_folder.trim();
+        (!trimmed.is_empty()).then_some(trimmed)
+    }
 }
 
 impl Default for GeneralPreferences {
@@ -262,6 +274,7 @@ impl Default for GeneralPreferences {
             always_audition: false,
             cue_row_height: CueRowHeight::default(),
             auto_renumber_on_reorder: false,
+            backup_folder: String::new(),
         }
     }
 }

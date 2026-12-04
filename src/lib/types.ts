@@ -1292,6 +1292,9 @@ export interface GeneralPreferences {
   /** When true, reordering cues rewrites all numbers to position; when false
    * (default), numbers are stable and resequencing is an explicit action. */
   auto_renumber_on_reorder: boolean;
+  /** Off-machine backup folder (network share, USB drive, synced cloud folder).
+   * Every save and timed revision is mirrored there. Empty = off. */
+  backup_folder: string;
 }
 
 export const DEFAULT_GENERAL_PREFS: GeneralPreferences = {
@@ -1303,6 +1306,7 @@ export const DEFAULT_GENERAL_PREFS: GeneralPreferences = {
   always_audition: false,
   cue_row_height: "normal",
   auto_renumber_on_reorder: false,
+  backup_folder: "",
 };
 
 export type TimerPosition = "center" | "top_left" | "top_right" | "bottom_left" | "bottom_right";

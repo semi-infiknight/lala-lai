@@ -11,6 +11,46 @@ use crate::{cue::traits::Cue, preferences::RevisionInterval, show::Workspace};
 const KEEP: usize = 12;
 const HISTORY_BYTES: usize = 64 * 1024 * 1024;
 const FORMAT: u8 = 1;
+/// How many timestamped mirrors of one show to keep in the backup folder.
+const BACKUP_KEEP: usize = 20;
+
+/// Mirror a saved show into the operator's off-machine backup folder (network
+/// share, USB drive, synced cloud folder). Best effort by design: callers turn
+/// a failure into a health alert instead of failing the save itself.
+pub(crate) fn mirror_backup(folder: &str, source: &Path, document: &str) -> Result<()> {
+    let folder = Path::new(folder);
+    fs::create_dir_all(folder).with_context(|| format!("Create backup folder {}", folder.display()))?;
+    let stem = source.file_stem().and_then(|s| s.to_str()).context("Unnamed show file")?;
+    let stamp = Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
+    let mut dest = folder.join(format!("{stem}-{stamp}.lalalai"));
+    let mut n = 0u32;
+    loop {
+        match crate::recovery::write_new_document(&dest, document.as_bytes()) {
+            Ok(()) => break,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists && n < 1000 => {
+                n += 1;
+                dest = folder.join(format!("{stem}-{stamp}-{n}.lalalai"));
+            }
+            Err(e) => return Err(e).with_context(|| format!("Write backup {}", dest.display())),
+        }
+    }
+    // UTC stamps in the file names sort lexicographically, oldest first.
+    let mut entries: Vec<PathBuf> = fs::read_dir(folder)?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension().is_some_and(|ext| ext == "lalalai")
+                && path.file_stem().and_then(|s| s.to_str())
+                    .is_some_and(|s| s == stem || s.starts_with(&format!("{stem}-")))
+        })
+        .collect();
+    entries.sort();
+    while entries.len() > BACKUP_KEEP {
+        let victim = entries.remove(0);
+        let _ = fs::remove_file(victim);
+    }
+    Ok(())
+}
 /// Order file captures and history commits for simultaneous Save requests.
 pub(crate) static SAVE_ORDER: Mutex<()> = Mutex::new(());
 
@@ -159,13 +199,20 @@ pub(crate) fn start_timed_revisions(
             let path = path.to_owned();
             let owner = (show.instance_id, show.revision);
             let interval = show.preferences.general.timed_revisions;
+            let backup_folder = show.preferences.general.backup_folder().map(str::to_owned);
             drop(show);
 
             let snapshot = recovery.lock().ok().and_then(|cached| cached.clone());
             let Some(snapshot) = snapshot.filter(|captured| captured.owner == owner) else { continue };
+            let mut backup_error: Option<anyhow::Error> = None;
             let result = (|| {
                 let source = absolute_target(&path)?;
                 let document = timed_document(&snapshot.json, &source)?;
+                if let Some(folder) = &backup_folder {
+                    if let Err(error) = mirror_backup(folder, &source, &document) {
+                        backup_error = Some(error);
+                    }
+                }
                 live_store().record_kind(&source, None, document, RevisionKind::Timed, snapshot.captured_at)
             })();
             timer.attempted(Instant::now(), duration, matches!(result, Ok(true)).then_some(owner.1));
@@ -175,7 +222,16 @@ pub(crate) fn start_timed_revisions(
                 continue;
             }
             match result {
-                Ok(true) => crate::health::clear("timed-revision-history"),
+                Ok(true) => {
+                    crate::health::clear("timed-revision-history");
+                    match backup_error {
+                        None => crate::health::clear("offsite-backup"),
+                        Some(error) => crate::health::set(crate::health::HealthAlert::new(
+                            "offsite-backup", crate::health::HealthLevel::Warning,
+                            format!("Timed revision recorded, but the off-machine backup failed: {error:#}"),
+                        )),
+                    }
+                }
                 Ok(false) => {}
                 Err(error) => crate::health::set(crate::health::HealthAlert::new(
                     "timed-revision-history", crate::health::HealthLevel::Warning,
@@ -513,5 +569,39 @@ mod tests {
             }
         });
         assert_eq!(store.list(&source).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn mirror_backup_writes_timestamped_copies_and_trims_to_the_newest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        let source = root.join("Tour.lalalai");
+        let folder = root.join("nas-backup");
+        for take in 0..25 {
+            mirror_backup(folder.to_str().unwrap(), &source, &document(take)).unwrap();
+            // Distinct file names keep the trim order deterministic even when
+            // several mirrors land inside one clock tick.
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let entries: Vec<PathBuf> = fs::read_dir(&folder).unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|e| e == "lalalai"))
+            .collect();
+        assert_eq!(entries.len(), BACKUP_KEEP);
+        assert!(entries.iter().all(|p| p.file_name().unwrap().to_str().unwrap().starts_with("Tour-")));
+        // The newest mirror holds the last document written.
+        let newest = entries.iter().max().unwrap();
+        let text = fs::read_to_string(newest).unwrap();
+        assert!(text.contains("\"take\": 24"));
+        // A different show whose name merely shares a prefix is never trimmed.
+        let other = root.join("Tour 2.lalalai");
+        mirror_backup(folder.to_str().unwrap(), &other, &document(99)).unwrap();
+        let still: Vec<PathBuf> = fs::read_dir(&folder).unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.file_stem().unwrap().to_str().unwrap().starts_with("Tour-"))
+            .collect();
+        assert_eq!(still.len(), BACKUP_KEEP);
+        assert!(fs::read_dir(&folder).unwrap()
+            .any(|e| e.unwrap().file_name().to_str().unwrap().starts_with("Tour 2-")));
     }
 }

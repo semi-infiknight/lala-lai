@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { AppPreferences, AudioPreferences, CueColorStyle, DeviceInfo, DisplayPreferences, GeneralPreferences, MachineAudioConfig, OscListenerStatus, OscReceiveConfig, ScreenInfo, TimerPosition, VideoOutputInfo } from "../../lib/types";
 import { DEFAULT_DISPLAY_PREFS, DEFAULT_MACHINE_AUDIO_CONFIG, MAIN_OUTPUT_ID } from "../../lib/types";
 import { CurveSelect } from "../common/CurveSelect";
@@ -428,6 +429,26 @@ function GeneralContent({ prefs, onChange }: {
           </Select>
           <span style={{ fontSize: 11, color: "var(--wc-text-faint)" }}>
             Archive unsaved edits to a saved show while playback is idle.
+          </span>
+        </Row>
+        <Row label="Off-machine backup">
+          <input
+            aria-label="Off-machine backup folder"
+            type="text"
+            style={{ ...inputStyle, width: 260 }}
+            placeholder="\\\\server\\shows or D:\\backups (empty = off)"
+            value={prefs.backup_folder}
+            onChange={e => onChange({ ...prefs, backup_folder: e.target.value })}
+          />
+          <button
+            style={selectStyle}
+            onClick={async () => {
+              const dir = await openDialog({ directory: true, title: "Choose the off-machine backup folder" });
+              if (typeof dir === "string") onChange({ ...prefs, backup_folder: dir });
+            }}
+          >Browse…</button>
+          <span style={{ fontSize: 11, color: "var(--wc-text-faint)" }}>
+            Every save and timed revision is copied here as a timestamped .lalalai (last 20 kept).
           </span>
         </Row>
       </Section>

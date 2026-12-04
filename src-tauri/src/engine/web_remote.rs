@@ -437,7 +437,16 @@ fn handle_dynamic(stream: &mut TcpStream, route: DynamicRoute, backend: &dyn Rem
         }
         DynamicRoute::StageJpg { output, quality } => {
             let session = uuid::Uuid::new_v4();
-            match backend.stage_frame(&output, session, 0, true, quality) {
+            // A fresh lease has no frame yet — the render thread publishes its
+            // first capture within ~100 ms, so wait briefly instead of forcing
+            // every caller into a 202-retry loop.
+            let mut result = backend.stage_frame(&output, session, 0, true, quality);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+            while matches!(result, Ok(None)) && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(66));
+                result = backend.stage_frame(&output, session, 0, false, quality);
+            }
+            match result {
                 Ok(Some((_, jpeg))) => {
                     let head = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\r\n",

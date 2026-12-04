@@ -813,7 +813,7 @@ export const getCueReviewHistory = (workspaceId: string) =>
 export const agentArm = (enabled: boolean) => invoke<AgentStatus>("agent_arm", { enabled });
 export const agentDecide = (id: string, approve: boolean) => invoke<AgentStatus>("agent_decide", { id, approve });
 
-export type TransferSettings = Omit<GeneralPreferences, "timed_revisions"> &
+export type TransferSettings = Omit<GeneralPreferences, "timed_revisions" | "backup_folder"> &
   Pick<AudioPreferences, "default_fade_out_ms"> & Pick<DisplayPreferences, "cue_color_style" | "theme">;
 
 export interface SettingsSnapshot {
