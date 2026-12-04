@@ -8,8 +8,13 @@ PipeWire audio on Linux, mono m4a speed, macOS permissions and data-loss/race fi
 
 ## cargo build result
 
-**Compiles without errors, zero warnings** on all three OS in CI (Windows, Linux,
-macOS). The macOS job runs `cargo clippy` + `cargo test`; Windows/Linux run
+**Compiles without errors on all three OS in CI** (Windows, Linux, macOS), and
+`cargo clippy --all-targets` passes with no errors — it had drifted red on
+Windows *and* macOS (`absurd_extreme_comparisons` in the WSOLA grain aligner,
+plus unused imports), fixed 2026-12-04. ~20 style-level clippy warnings remain
+(`too_many_arguments`, `chunks_exact` with a constant size, complex closures);
+clearing them is 1.4.3 work. The macOS job runs `cargo clippy` + `cargo test`;
+Windows/Linux run
 `cargo check`. The legacy Win32 output path (`legacy-win32-output` feature,
 `win32_window.rs`, the `cfg(output_win32)` / `cfg(output_gl)` split) was
 **removed 2026-07-11** — the GL Render API path is the only output path on all

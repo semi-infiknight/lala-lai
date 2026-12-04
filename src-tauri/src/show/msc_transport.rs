@@ -9,7 +9,7 @@ use crate::cue::{
 };
 use crate::engine::midi_transport::MidiTransportAction;
 
-use super::{cue_list::CueList, cue_list_window::set_list_paused, transport::Transport, Workspace};
+use super::{cue_list_window::set_list_paused, transport::Transport, Workspace};
 
 pub(super) fn apply_workspace_binding(
     transport: &mut Transport, show: &mut Workspace, action: MidiTransportAction, accept_go: impl FnOnce() -> bool,
@@ -166,6 +166,7 @@ fn resume(transport: &Transport, cue: &mut dyn Cue) -> Result<bool> {
 mod tests {
     use super::*;
     use crate::cue::{audio_cue::AudioCue, types::ContinueMode, wait_cue::WaitCue};
+    use crate::show::cue_list::CueList;
     use std::{sync::Arc, time::Duration};
 
     #[test]

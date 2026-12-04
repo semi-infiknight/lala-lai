@@ -40,10 +40,10 @@ const SOLA_SEARCH: i64 = 128;
 /// maximizing the normalized cross-correlation with the previous grain over
 /// their output overlap region.
 fn align_grain(input: &[f32], prev_out: usize, prev_in: f64, g_out: usize, pred: f64, grain: usize, hop: usize, stride: usize, offset: usize) -> f64 {
-    let overlap = grain - hop; // output frames shared with the previous grain
-    if overlap <= 0 || g_out <= prev_out {
+    if g_out <= prev_out || grain <= hop {
         return pred;
     }
+    let overlap = grain - hop; // output frames shared with the previous grain
     // Previous grain's input position at output frame o: prev_in + (o - prev_out).
     let ref_base = prev_in + (g_out - prev_out) as f64;
     let mut best_delta = 0i64;

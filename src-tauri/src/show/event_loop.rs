@@ -20,8 +20,7 @@ use crate::{
     cue::{
         context::{CueContext, CueEvent},
         group_cue::GroupCue,
-        traits::Cue,
-        types::{ContinueMode, CueId, CueState, CueType, GroupMode},
+        types::{ContinueMode, CueId, CueState, GroupMode},
     },
     engine::{
         midi_trigger::MidiDeskInput,
@@ -1690,6 +1689,7 @@ fn format_timer(ms: u64, show_ms: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cue::{traits::Cue, CueType};
     use crate::engine::timecode_receiver::TcObservation;
 
     fn enter_boundary_list(first: Option<WaitCue>) -> (CueList, CueId, CueId, CueId, CueId) {

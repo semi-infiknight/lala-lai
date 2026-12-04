@@ -453,7 +453,9 @@ pub fn list_system_fonts() -> Vec<String> {
 
 /// Parse `fc-list : family style` output (`Family,Alias:style=Regular`) into
 /// family → sorted style list. Pure so the QLab `/fontFamiliesAndStyles` query
-/// can be tested without fontconfig installed.
+/// can be tested without fontconfig installed. Only the Unix font path calls
+/// it, so the Windows lib build would otherwise flag it dead.
+#[cfg_attr(not(target_os = "unix"), allow(dead_code))]
 fn parse_fc_list_families_styles(output: &str) -> Vec<(String, Vec<String>)> {
     let mut map: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> = Default::default();
     for line in output.lines() {
