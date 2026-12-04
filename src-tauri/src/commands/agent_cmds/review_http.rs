@@ -13,6 +13,8 @@ use std::{
 const POLL: Duration = Duration::from_millis(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_millis(750);
 const RESPONSE_TIMEOUT: Duration = Duration::from_millis(250);
+/// How long a rejected connection is drained before closing (see `serve`).
+const DRAIN_TIMEOUT: Duration = Duration::from_millis(250);
 const MAX_HEADER_BYTES: usize = 4_096;
 const MAX_HEADER_COUNT: usize = 32;
 // Both 2,000-byte notes can expand to six JSON bytes per byte.
@@ -50,6 +52,22 @@ pub(super) fn serve(
                         Err(RequestError::Io(_)) => continue,
                     };
                     let _ = respond(&mut stream, open, result);
+                    // A rejection can leave request bytes unread (an early 403
+                    // or 413 never reads the body). Closing a socket that still
+                    // holds received data sends an RST on Windows and macOS,
+                    // which can destroy the response the client is reading.
+                    // Half-close, then drain up to the body cap so the close is
+                    // graceful; the drain deadline bounds a client that stalls.
+                    let _ = stream.shutdown(std::net::Shutdown::Write);
+                    let drain = Deadline::new(open, DRAIN_TIMEOUT);
+                    let mut sink = [0u8; 8192];
+                    let mut drained = 0usize;
+                    while drained < MAX_BODY_BYTES {
+                        match drain.io(|| stream.read(&mut sink)) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => drained += n,
+                        }
+                    }
                 }
             }
             Err(error)
