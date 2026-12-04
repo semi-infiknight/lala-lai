@@ -1,6 +1,10 @@
-# Inkue — Project state as of 2026-10-28
+# Inkue — Project state as of 2026-12-04
 
-## Current version: 1.4.1 — native PipeWire audio on Linux, mono m4a speed fix, macOS local-network/camera/mic permissions, data-loss and race fixes (1.4.0: multiple video outputs + exact crossfades, multi-cue editing from the right-click menu, scrubbing from the Active panel; 1.3.5: Linux AppImage `.DirIcon` fix)
+## Current version: 1.4.2 — operator desk features (QLab 5/3 import depth, audio matrices and
+pitch-preserving rate, output regions and masks, fixture profiles, carts and cue-list windows,
+MSC and OSC-over-TCP, reviewer collaboration and the browser web remote) plus the first
+Windows-hardware release fixes (see the 1.4.2 entry in the change history). 1.4.1 was native
+PipeWire audio on Linux, mono m4a speed, macOS permissions and data-loss/race fixes.
 
 ## cargo build result
 
@@ -60,9 +64,45 @@ three OS.
   rehearsal, signed+notarized macOS build, the Linux release gate —
   docs/RELEASING.md has a Windows tester smoke checklist for the first run.
 
+### Windows hardware verification (2026-12-04, Windows 11 laptop, installed 1.4.2)
+
+Run on the release-shaped installer (`--features asio-support`, pinned libmpv), from an
+installed copy — not a dev build. Hybrid graphics: Intel Arc iGPU + RTX 4070.
+
+- **Install**: NSIS per-user, **no UAC prompt**, Start-menu shortcut, `uninstall.exe` and an
+  HKCU uninstall entry showing `DisplayVersion 1.4.2`; `inkue.exe`, `libmpv-2.dll` and the
+  rehearsal resources land under `%LOCALAPPDATA%\Inkue`.
+- **Associations**: `.inkue` → progid `Inkue Show` → `inkue.exe "%1"`; `.qlab5`, `.qlab4`
+  and `.wincue` deliberately unassociated.
+- **Launch**: opening a `.inkue` from argv shows it; a second launch while Inkue runs is
+  forwarded to the same process (Task Manager stays at one) and opens the new show there.
+- **Font**: `DSEG7Classic-Regular.ttf` installed into `%LOCALAPPDATA%\Microsoft\Windows\Fonts`
+  with the HKCU `Fonts` entry holding the full path.
+- **Audio**: WASAPI shared opens at 48 kHz/2 ch; a File cue GO produced 340 OSC feedback
+  datagrams in 8 s with `elapsed`/`remaining`/`progress` advancing (the cue's clock is the
+  audio voice), so the engine really ran the cue.
+- **ASIO**: the machine's Realtek ASIO driver (24-bit int default — the case that used to
+  open no stream at all) now opens `backend=Asio rate=48000Hz channels=2`, and a File cue
+  GO on that stream produced 300 feedback datagrams in 7 s with `elapsed` advancing. What
+  remains for a real interface is listening to the outputs, not engine behaviour.
+- **Video**: a Video cue opened slot 0 on output `Main` and revealed its first frame 0.18 s
+  after `loadfile` (libmpv from the bundled DLL, no hardware-decode fallback logged).
+- **OSC**: UDP and TCP (SLIP) both answered `/version`; a TCP client idled 5 s and its
+  connection still worked — the Windows non-blocking-accept defect fixed in this release.
+- **Web remote**: serving on `0.0.0.0:8090` — `200` on loopback, `403` from the LAN address
+  with an empty allowlist, `200` once that address was allowlisted (the intended gate).
+
+Still unverified anywhere: an external projector/second screen (this laptop has one display),
+listening to ASIO through a real interface (the driver here is the laptop's own Realtek),
+macOS runtime, the Linux release gate, OS code-signing/notarization, and the updater's
+install path (needs a newer published release).
+
 ## cargo test result
 
-**`cargo test --lib` → 564 pass, 0 failures** (verified 2026-10-28 on Windows, clippy clean on
+**`cargo test --lib` → 1039 pass, 0 failures** (verified 2026-12-04 on Windows 11 from the
+release checkout; 1036 before the 1.4.2 audio-format and OSC-TCP regression tests were added.
+Upstream 1.4.1 recorded 564 — the suite has nearly doubled with this branch's work. Earlier:
+564 on 2026-10-28, clippy clean on
 Windows and on Linux in WSL Ubuntu 24.04 with the native PipeWire host; 562 on 2026-10-23 on both; 539 on 2026-10-06;
 530 earlier that day on Windows and on Linux in WSL Ubuntu 24.04; 465 on 2026-10-05; run the full
 `cargo test` from `src-tauri/` after closing the dev server, which holds `inkue.exe` /
@@ -272,6 +312,72 @@ this drift.
 
 Condensed log — what each version changed and the key files. Bug entries keep the
 fix, not the full investigation.
+
+### 1.4.2 — the desk grew past the cue list (2026-12-04)
+
+The release that makes Inkue a full operator desk rather than a QLab-style cue player.
+105 commits on top of 1.4.1; `src-tauri/src` 47.5k → 92k lines, `src` 23.7k → 34.4k.
+
+**QLab 5 import, deeper** — `qlab_import/{audio_matrix, cart, fixture_patch, lighting,
+visual, slices, legacy_v3}`: audio level matrices and crosspoints, carts, lighting fixture
+patches, video slice/geometry properties, QLab **3** archives. Fixture-based round-trip
+tests live in `src-tauri/tests/qlab3_archives.rs`.
+
+**Audio** — `engine/{pitch, rate_fader, patch_fader, patch_effects, output_trim, point_mix,
+cue_effects, audition}`: pitch-preserving rate changes (WSOLA) for File cues, rate/level
+faders over time, per-patch trim and effects, point-mix panning across a matrix, and a
+dedicated audition (headphone) output. Inspector gains `AudioMapEditor`,
+`AudioMapOutputMeters`, `AudioEffectsTab`, `AudioTrimTab`, `LevelMatrixGrid`.
+
+**Video and output** — `output_engine/{mask_image, regions, source_placement, output_trim,
+confidence, still_jpeg}`: per-output regions and split mapping, image masks, source
+placement with motion waypoints, still-JPEG sources, stage-confidence view. Inspector gains
+`OutputMaskEditor`, `OutputRegionEditor`, `OutputSplitEditor`, `MapMotionFields`,
+`PositionWaypoints`, `GroupTimeline` (media slicing), `MasterOutput`.
+
+**Lighting** — `fixture_library`, `FixtureProfile`, `FixtureColorControl`,
+`LightCommandEditor`, `lib/fixtureChannels`: fixture profiles with per-channel definitions,
+color controls, a light-command editor, plus QLab lighting-patch import.
+
+**Cart, cue-list windows, stage monitor** — `show/{cart_layout, cue_list_window, cue_colors,
+wall_clock, timecode_loss}`, `windows/{CueListWindow, SequentialListPlayback,
+StageMonitorWindow}`, `CartLayoutControls`, `CueFindBar`/`commands/cue_find_cmds`,
+`Shortcuts`/`useKeyboardShortcuts`, `deskTheme`, `runSheet`: grid-editable carts, separate
+operator cue-list and stage-monitor windows, cue finding, wall-clock triggers, keyboard
+shortcuts, and a run-sheet view.
+
+**Protocols** — `cue/msc.rs`, `engine/{msc_broadcast, osc_broadcast, osc_updates, overrides}`,
+`show/msc_transport`: MIDI Show Control, OSC feedback/broadcast with progress rates, and
+QLab's partial-network **override** window (`OverrideControls`). OSC now also serves **TCP
+(SLIP-framed)** alongside UDP.
+
+**Collaboration, review and automation** — `commands/{agent_cmds, review_cmds,
+review_history_cmds, programming_cmds, settings_transfer_cmds}`, `revisions.rs`,
+`state/{loading_cues, media_presence}`, `crates/control`, `web-remote/`: reviewer grants with
+optimistic-concurrency `/v1/edit`, revision history, programming review, settings transfer,
+and a browser-based operator desk (`web-remote/`) with an OSC allowlist gate.
+
+**Release engineering** — four workflows (`ci`, `release`, `test-build`, `discord-release`),
+per-OS bundle configs, `Entitlements.plist`, `docs/RELEASING.md`, `resources/rehearsal`
+(rehearsal show + `standby.wav`), `docs/operator-rehearsal`.
+
+**Fixes found by running the installed Windows build**
+
+- `engine/osc_server.rs`: Winsock hands an accepted socket the listener's **non-blocking**
+  flag (Linux/macOS do not), so an idle QLab-style TCP client's first read failed with
+  `WouldBlock` and the connection was dropped. Blocking is restored per connection and a
+  spurious `WouldBlock`/`Interrupted` no longer ends it. Regression test drives an idle
+  client, then reuses the connection.
+- `tauri.conf.json` → `bundle.windows.nsis.languages`: `["enUS"]` is not an NSIS language
+  name (`English.nlf` is), so `makensis` aborted and the Windows installer could not be
+  built at all. Now `["English"]`.
+- `engine/audio_engine.rs`: a device whose **default** sample format the callback cannot
+  write (Realtek's ASIO driver defaults to 24-bit int) opened **no stream** — the app ran
+  silent with one log line. The mixer now writes **24-bit streams directly** (cpal's ASIO
+  host refuses any type but the driver's own) plus 16-bit, and `writable_output_config()`
+  negotiates the device's own width and rate in F32/I32/I16 when the backend offers one;
+  three unit tests pin the preference order and the width/rate constraints. Verified on the
+  installed build against the Realtek driver: the stream opens and a File cue runs on it.
 
 ### 1.4.1 (2026-10-28) — OSC Cue address field squeezed (#12)
 

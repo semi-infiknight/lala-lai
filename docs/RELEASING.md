@@ -41,13 +41,18 @@ Per-platform build notes (all in `release.yml`):
 1. Bump the version in all three places: `package.json`,
    `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (keep them in sync —
    the updater and the app title both read them). Commit on `main`.
-2. Tag and push: `git tag v1.4.2 && git push origin main v1.4.2`
-3. `release.yml` builds Windows (msi+nsis), macOS (universal dmg+app) and
+2. Write `docs/release-notes/<version>.md` (operator-facing: what is new, what
+   is fixed, the download table, and the known limits of *this* release). The
+   draft's release body is set from it — `tauri-action` opens the draft with no
+   body, so paste it into the draft, or set it when publishing
+   (`gh release edit v<version> --notes-file docs/release-notes/<version>.md`).
+3. Tag and push: `git tag v1.4.2 && git push origin main v1.4.2`
+4. `release.yml` builds Windows (msi+nsis), macOS (universal dmg+app) and
    Linux (AppImage+deb) and opens a **draft** release with `latest.json`
    signed by the updater key.
-4. Smoke-check the draft artifacts (download links present, `latest.json`
+5. Smoke-check the draft artifacts (download links present, `latest.json`
    lists all platforms, versions match the tag).
-5. Publish the release → installers become public, the updater starts serving
+6. Publish the release → installers become public, the updater starts serving
    them, `discord-release.yml` posts the notes.
 
 ## One-time secrets setup (Settings → Secrets → Actions)

@@ -1852,6 +1852,29 @@ fn open_stream_inner(
         default_config
     };
 
+    // A device whose default format the mixer cannot write must not mean "no
+    // audio". The mixer writes F32/I32/I16/I24 directly; where a backend also
+    // advertises one of those at the same width and rate, take it rather than
+    // opening nothing (which used to mean a silent app and one log line).
+    let default_config = match default_config.sample_format() {
+        cpal::SampleFormat::F32
+        | cpal::SampleFormat::I32
+        | cpal::SampleFormat::I16
+        | cpal::SampleFormat::I24 => default_config,
+        unsupported => device
+            .supported_output_configs()
+            .ok()
+            .and_then(|ranges| writable_output_config(&default_config, ranges))
+            .map(|writable| {
+                log::warn!(
+                    "Default format {unsupported:?} cannot be mixed — opening {:?} instead",
+                    writable.sample_format()
+                );
+                writable
+            })
+            .unwrap_or(default_config),
+    };
+
     let sample_rate = default_config.sample_rate();
     let channels = default_config.channels();
     let total_ch = channels as usize;
@@ -1962,6 +1985,59 @@ fn open_stream_inner(
                         cb_meter.observe(callback_at, &scratch[..n], total_ch);
                         for (dst, src) in chunk.iter_mut().zip(scratch[..n].iter()) {
                             *dst = (src.clamp(-1.0, 1.0) * i32::MAX as f32) as i32;
+                        }
+                    }
+                },
+                make_err_fn(),
+                None,
+            )?
+        }
+        // 16-bit endpoints (WASAPI Exclusive, some ASIO drivers) stay playable
+        // without asking the user to reconfigure: same chunked scratch mix, a
+        // narrower write-back.
+        cpal::SampleFormat::I16 => {
+            let scratch_len = (period as usize).max(4096) * total_ch;
+            let mut scratch = vec![0.0f32; scratch_len].into_boxed_slice();
+            device.build_output_stream(
+                stream_cfg,
+                move |data: &mut [i16], _| {
+                    let callback_at = audio_clock_us();
+                    cb_callbacks.store(callback_at, std::sync::atomic::Ordering::Relaxed);
+                    let frames = data.len() / total_ch;
+                    cb_period.store(frames as u32, std::sync::atomic::Ordering::Relaxed);
+                    for chunk in data.chunks_mut(scratch.len()) {
+                        let n = chunk.len();
+                        fill_buffer(callback_at, &mut scratch[..n], total_ch, sample_rate, &cb_voices, &cb_feeds, &mut cmd_cons, &mut status_prod, &cb_mg, &cb_period);
+                        cb_meter.observe(callback_at, &scratch[..n], total_ch);
+                        for (dst, src) in chunk.iter_mut().zip(scratch[..n].iter()) {
+                            *dst = (src.clamp(-1.0, 1.0) * i16::MAX as f32) as i16;
+                        }
+                    }
+                },
+                make_err_fn(),
+                None,
+            )?
+        }
+        // 24-bit ASIO drivers: cpal's ASIO host refuses any stream type other
+        // than the driver's own, and consumer drivers (Realtek) report 24-bit
+        // int, so this arm is what makes ASIO play at all on those devices.
+        cpal::SampleFormat::I24 => {
+            use cpal::Sample as _;
+            let scratch_len = (period as usize).max(4096) * total_ch;
+            let mut scratch = vec![0.0f32; scratch_len].into_boxed_slice();
+            device.build_output_stream(
+                stream_cfg,
+                move |data: &mut [cpal::I24], _| {
+                    let callback_at = audio_clock_us();
+                    cb_callbacks.store(callback_at, std::sync::atomic::Ordering::Relaxed);
+                    let frames = data.len() / total_ch;
+                    cb_period.store(frames as u32, std::sync::atomic::Ordering::Relaxed);
+                    for chunk in data.chunks_mut(scratch.len()) {
+                        let n = chunk.len();
+                        fill_buffer(callback_at, &mut scratch[..n], total_ch, sample_rate, &cb_voices, &cb_feeds, &mut cmd_cons, &mut status_prod, &cb_mg, &cb_period);
+                        cb_meter.observe(callback_at, &scratch[..n], total_ch);
+                        for (dst, src) in chunk.iter_mut().zip(scratch[..n].iter()) {
+                            *dst = cpal::I24::from_sample(src.clamp(-1.0, 1.0));
                         }
                     }
                 },
@@ -2082,6 +2158,34 @@ fn wider_output_config(
             ChannelWidth::Widest => true,
         })
         .max_by_key(|r| (r.channels(), format_rank(r.sample_format())))
+        .map(|r| r.with_sample_rate(rate))
+}
+
+/// The device's own channel count and sample rate, in a sample format the
+/// callback can write.
+///
+/// A device's *default* config decides the stream's width and rate, but its
+/// format is whatever the driver prefers. For defaults outside the mixer's set
+/// (F32/I32/I16/I24 — e.g. 64-bit float), prefer a float or integer config the
+/// mixer does write at that same width and rate, instead of opening no stream
+/// at all and running silent. ASIO is a special case: cpal's ASIO host accepts
+/// only the driver's own format, which is why 24-bit is written directly.
+fn writable_output_config(
+    default: &cpal::SupportedStreamConfig,
+    ranges: impl IntoIterator<Item = cpal::SupportedStreamConfigRange>,
+) -> Option<cpal::SupportedStreamConfig> {
+    let rate = default.sample_rate();
+    let rank = |format: cpal::SampleFormat| match format {
+        cpal::SampleFormat::F32 => 3,
+        cpal::SampleFormat::I32 => 2,
+        cpal::SampleFormat::I16 => 1,
+        _ => 0,
+    };
+    ranges
+        .into_iter()
+        .filter(|r| r.channels() == default.channels() && r.contains_rate(rate))
+        .filter(|r| rank(r.sample_format()) > 0)
+        .max_by_key(|r| rank(r.sample_format()))
         .map(|r| r.with_sample_rate(rate))
 }
 
@@ -3217,6 +3321,51 @@ mod tests {
             8, 96_000, 96_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::F32,
         );
         assert!(wider_output_config(&d, vec![off_rate], ChannelWidth::Widest).is_none());
+    }
+
+    fn default_at(format: cpal::SampleFormat) -> cpal::SupportedStreamConfig {
+        let buf = cpal::SupportedBufferSize::Range { min: 64, max: 8192 };
+        cpal::SupportedStreamConfig::new(2, 48_000, buf, format)
+    }
+
+    #[test]
+    fn writable_config_replaces_a_default_format_the_mixer_cannot_fill() {
+        // A device defaulting to 64-bit float used to open no stream at all and
+        // leave the app silent; its float config plays fine.
+        let default = default_at(cpal::SampleFormat::F64);
+        let ranges = vec![range(2, cpal::SampleFormat::F64), range(2, cpal::SampleFormat::F32)];
+        let cfg = writable_output_config(&default, ranges).expect("float is on offer");
+        assert_eq!(cfg.sample_format(), cpal::SampleFormat::F32);
+        assert_eq!(cfg.channels(), 2, "the device width is kept");
+        assert_eq!(cfg.sample_rate(), 48_000, "the device rate is kept");
+    }
+
+    #[test]
+    fn writable_config_prefers_float_then_32_then_16_bit() {
+        let default = default_at(cpal::SampleFormat::F64);
+        let all = vec![
+            range(2, cpal::SampleFormat::I16),
+            range(2, cpal::SampleFormat::I32),
+            range(2, cpal::SampleFormat::F32),
+        ];
+        assert_eq!(writable_output_config(&default, all).unwrap().sample_format(), cpal::SampleFormat::F32);
+        let without_float = vec![range(2, cpal::SampleFormat::I16), range(2, cpal::SampleFormat::I32)];
+        assert_eq!(writable_output_config(&default, without_float).unwrap().sample_format(), cpal::SampleFormat::I32);
+        let only_16 = vec![range(2, cpal::SampleFormat::I16)];
+        assert_eq!(writable_output_config(&default, only_16).unwrap().sample_format(), cpal::SampleFormat::I16);
+    }
+
+    #[test]
+    fn writable_config_offers_nothing_when_no_width_or_rate_fits() {
+        let default = default_at(cpal::SampleFormat::F64);
+        // A different width is a different device configuration, not a fallback.
+        assert!(writable_output_config(&default, vec![range(8, cpal::SampleFormat::F32)]).is_none());
+        // Nor is a format the callback still cannot fill.
+        assert!(writable_output_config(&default, vec![range(2, cpal::SampleFormat::F64)]).is_none());
+        let off_rate = cpal::SupportedStreamConfigRange::new(
+            2, 96_000, 96_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::F32,
+        );
+        assert!(writable_output_config(&default, vec![off_rate]).is_none());
     }
 
     #[test]

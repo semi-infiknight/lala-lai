@@ -668,6 +668,14 @@ fn tcp_connection_loop(
     on_packet: PacketHandler,
     on_query: QueryHandler,
 ) {
+    // The listener is non-blocking so the accept loop can also service commands.
+    // Winsock makes the accepted socket inherit that flag (Linux and macOS do
+    // not), so an idle client's read would fail with `WouldBlock` and end the
+    // connection. QLab keeps TCP clients connected indefinitely, so restore
+    // blocking mode on the connection.
+    if let Err(error) = stream.set_nonblocking(false) {
+        log::warn!("OSC TCP {src}: could not restore blocking mode: {error}");
+    }
     // QLab never auto-disconnects TCP clients: pin this peer so the per-sender
     // registries (updates, alwaysReply, reply port/format) survive indefinitely.
     crate::engine::osc_updates::pin_client(src, true);
@@ -707,7 +715,20 @@ fn tcp_connection_loop(
                     }, &packet, &payload);
                 }
             }
-            Err(_) => break,
+            // A spurious non-blocking or interrupted read must not drop a client;
+            // yield briefly so a socket that stays non-blocking cannot busy-spin.
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Err(error) => {
+                log::debug!("OSC TCP {src}: read failed: {error}");
+                break;
+            }
         }
     }
     if let Ok(mut guard) = TCP_CONNECTIONS.lock() {
@@ -4571,6 +4592,11 @@ mod tests {
         let mut stream = std::net::TcpStream::connect(address).unwrap();
         stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
         let peer = stream.local_addr().unwrap();
+        // An idle client stays connected: Winsock lets the accepted socket inherit
+        // the listener's non-blocking flag, which used to end the connection on the
+        // first read with no data ready (Linux/macOS block, so only Windows failed).
+        std::thread::sleep(Duration::from_millis(250));
+        assert!(tcp_connection(peer).is_some(), "an idle client is not disconnected");
         let send = |stream: &mut std::net::TcpStream, packet: &[u8]| {
             stream.write_all(&slip_encode(packet)).unwrap();
         };
