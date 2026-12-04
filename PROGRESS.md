@@ -368,6 +368,10 @@ per-OS bundle configs, `Entitlements.plist`, `docs/RELEASING.md`, `resources/reh
 
 **Fixes found by running the installed Windows build**
 
+- `commands/agent_cmds/review_http.rs`: an early rejection (403/413/431…) never read the
+  request body, and closing a socket with bytes still pending sends an RST on Windows and
+  macOS, so the client could lose the response it was reading — the macOS CI job hit it.
+  The connection is now half-closed and drained (body cap, 250 ms deadline) before closing.
 - `engine/osc_server.rs`: Winsock hands an accepted socket the listener's **non-blocking**
   flag (Linux/macOS do not), so an idle QLab-style TCP client's first read failed with
   `WouldBlock` and the connection was dropped. Blocking is restored per connection and a
@@ -376,6 +380,10 @@ per-OS bundle configs, `Entitlements.plist`, `docs/RELEASING.md`, `resources/reh
 - `tauri.conf.json` → `bundle.windows.nsis.languages`: `["enUS"]` is not an NSIS language
   name (`English.nlf` is), so `makensis` aborted and the Windows installer could not be
   built at all. Now `["English"]`.
+- `engine/pitch.rs`: `overlap <= 0` on `usize` is always false (deny-level
+  `clippy::absurd_extreme_comparisons`, which had turned the Windows *and* macOS CI clippy
+  steps red); guarding `grain <= hop` before the subtraction also removes a latent
+  underflow. ~20 style-level warnings remain, tracked above for 1.4.3.
 - `engine/audio_engine.rs`: a device whose **default** sample format the callback cannot
   write (Realtek's ASIO driver defaults to 24-bit int) opened **no stream** — the app ran
   silent with one log line. The mixer now writes **24-bit streams directly** (cpal's ASIO
