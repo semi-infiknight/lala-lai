@@ -1,6 +1,6 @@
 import type { CueType } from "../../lib/types";
 
-export const manualHome = "operator-guide/README.md";
+export const manualHome = "manual/README.md";
 
 const topics: Partial<Record<CueType, string>> = {
   audio: "audio", mic: "audio", fade: "audio", devamp: "audio",

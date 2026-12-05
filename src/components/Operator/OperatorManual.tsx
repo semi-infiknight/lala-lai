@@ -7,7 +7,7 @@ import { OperatorDialog } from "./OperatorDialog";
 import { manualHome as home } from "./manualTopic";
 import "./manual.css";
 
-const files = import.meta.glob<string>("../../../docs/{operator-guide,operator-rehearsal}/**/README.md", {
+const files = import.meta.glob<string>("../../../docs/{operator-guide,operator-rehearsal,manual}/**/*.md", {
   eager: true, query: "?raw", import: "default",
 });
 const chapters = Object.entries(files).map(([path, content]) => ({
