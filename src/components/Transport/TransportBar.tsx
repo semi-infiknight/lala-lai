@@ -13,14 +13,26 @@ import { BlackoutStatus, HardStopBlackoutButton } from "./BlackoutControls";
 import { OverrideControls } from "./OverrideControls";
 import { MasterOutput } from "./MasterOutput";
 import { nextGoCue } from "../ShowMode/runSheet";
+import type { CueSummary } from "../../lib/types";
 import "../ShowMode/desk.css";
 
-export function TransportBar({ onRefresh, showMode, onInspectCue }: {
+export function TransportBar({ onRefresh, showMode, onInspectCue,
+  onToggleShowMode, inspectorOpen, onToggleInspector, sidebarOpen, onToggleSidebar,
+  brokenCount, onShowWarnings }: {
   onRefresh: () => void;
   showMode: boolean;
   onInspectCue: (workspaceId: string, listId: string, cueId: string) => boolean;
+  /** QLab-style footer controls: mode buttons and panel toggles. */
+  onToggleShowMode?: () => void;
+  inspectorOpen?: boolean;
+  onToggleInspector?: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
+  brokenCount?: number;
+  onShowWarnings?: () => void;
 }) {
   const cues = useWorkspaceStore(s => s.cues);
+  const cueLists = useWorkspaceStore(s => s.cueLists);
   const playhead = useWorkspaceStore(s => s.playheadCueId);
   const oscActivityAt = useTransportStore(s => s.oscActivityAt);
   const [oscActive, setOscActive] = useState(false);
@@ -71,6 +83,10 @@ export function TransportBar({ onRefresh, showMode, onInspectCue }: {
   const resume = running.length === 0 && paused.length > 0;
   const next = nextGoCue(cues, playhead)?.cue;
 
+  function countCues(list: readonly CueSummary[]): number {
+    return list.reduce((n, cue) => n + 1 + (cue.children ? countCues(cue.children) : 0), 0);
+  }
+
   async function act(action: () => Promise<unknown>) {
     setError("");
     try { await action(); }
@@ -89,6 +105,18 @@ export function TransportBar({ onRefresh, showMode, onInspectCue }: {
 
   return <footer className="desk-transport" aria-label="Playback controls">
     <div className="desk-playback-buttons">
+      {/* QLab-style footer: Edit / Show mode segmented buttons. */}
+      {onToggleShowMode && (
+        <div className="desk-mode-toggle" role="group" aria-label="Workspace mode"
+          style={{ display: "inline-flex", marginRight: 6 }}>
+          <button aria-pressed={!showMode} title="Edit mode — programming and cue editing"
+            onClick={() => { if (showMode) void act(() => Promise.resolve(onToggleShowMode?.())); }}
+            style={{ borderRadius: "4px 0 0 4px", borderWidth: "1px 0 1px 1px" }}>Edit</button>
+          <button aria-pressed={showMode} title="Show Mode (F5) — lock the desk for performance"
+            onClick={() => { if (!showMode) void act(() => Promise.resolve(onToggleShowMode?.())); }}
+            style={{ borderRadius: "0 4px 4px 0" }}>Show</button>
+        </div>
+      )}
       <button className="desk-go" onClick={() => void act(go)}
         title={next ? `GO (Space) · ${next.number ?? ""} ${next.name}` : "GO (Space)"} aria-keyshortcuts="Space">
         <span aria-hidden="true">▶︎</span> GO <kbd>Space</kbd>
@@ -153,6 +181,25 @@ export function TransportBar({ onRefresh, showMode, onInspectCue }: {
         <button aria-pressed={lightingOpen} title="DMX lighting"
           onClick={() => setLightingOpen(v => !v)}>DMX</button>
         <button title="Open output mixer" onClick={() => void openMixerWindow().catch(e => setError(String(e)))}>Mixer</button>
+      </div>
+      {/* QLab-style footer right: cue count, then Inspector / Sidebar / Warnings. */}
+      <div className="desk-footer-toggles" style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: 4 }}>
+        <span title={`${countCues(cues)} cues in ${cueLists.length} list(s)`}
+          style={{ fontSize: 10, color: "var(--wc-text-faint)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+          {countCues(cues)} cues · {cueLists.length} list{cueLists.length === 1 ? "" : "s"}
+        </span>
+        {onToggleInspector && (
+          <button aria-pressed={inspectorOpen} title="Show/hide the Inspector (⌘I)"
+            onClick={onToggleInspector}>Inspector</button>
+        )}
+        {onToggleSidebar && (
+          <button aria-pressed={sidebarOpen} title="Show/hide the Sidebar (⌘L)"
+            onClick={onToggleSidebar}>Sidebar</button>
+        )}
+        {!!brokenCount && onShowWarnings && (
+          <button title="Broken or warning cues — click for details" onClick={onShowWarnings}
+            style={{ color: "#ef4444" }}>⚠ {brokenCount}</button>
+        )}
       </div>
     </div>
     {cueMonitorOpen && workspaceId && <CueMonitor key={workspaceId} workspaceId={workspaceId}

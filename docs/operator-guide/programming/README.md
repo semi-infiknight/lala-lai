@@ -2,9 +2,13 @@
 
 Use the bundled **Operator rehearsal** show for these exercises. Cue 1 starts a tone on the configured output. In the sequential list, the playhead marks the cue that receives the next GO. The selected row supplies the cue shown in the inspector. The two can point to different cues.
 
+## The desk layout, QLab-style
+
+The workspace window follows QLab 5's anatomy. The **masthead** across the top holds the big **GO** button (Space; green ring when a cue stands by, red while double-GO protection blocks) beside the **standby display** — `number • name` of the next cue — and its **notes** field; type there and the note saves into the standing-by cue, and **O** jumps to the field. Below the cue list sits the **inspector** dock (drag its top edge; ⌘I or the footer button hides it), and the **sidebar** on the right (**⌘L**) carries the workspace-wide **Reset / Pause All / Resume All / Panic** buttons plus the **Lists** and **Active Cues** tabs. The **footer** at the bottom shows **Edit | Show** mode buttons, the workspace cue count, and Inspector / Sidebar / warnings toggles.
+
 ## Prepare the next cue while editing another
 
-1. Open the rehearsal show from **File → QLab operator guide**. Select **Rehearsal** in the list tabs. When a tab has keyboard focus, **Left/Right** switches lists, **Home/End** selects the first or last list, and **F2** renames the focused list.
+1. Open the rehearsal show from **File → QLab operator guide**. Select **Rehearsal** in the sidebar's **Lists** tab (show the sidebar with **⌘L** or View → Sidebar).
 2. Click cue 1. With the default settings, the playhead moves to it. Open **Cue list options** (⋯ in the first column header) and clear **Click moves playhead**. This preference is remembered on this desk.
 3. Click cue 2. Its row is selected for editing and the playhead stays at cue 1. Press **Enter** on the row to open its inspector. Press **F2** on a focused row to rename the cue in place. Double-click a cue number to edit it. **Enter** commits an inline edit. **Escape** cancels it.
 4. Right-click the cue you want to call next and choose **Set Playhead Here**. Read the playhead marker before pressing **Space** to GO. To move the playhead between top-level cues with the keyboard, use **Ctrl+Up/Down** on Linux or **Command+Up/Down** on macOS.

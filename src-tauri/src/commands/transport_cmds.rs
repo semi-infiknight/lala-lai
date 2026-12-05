@@ -1493,6 +1493,28 @@ pub fn hard_stop_all(app_handle: tauri::AppHandle, state: State<'_, AppState>) -
     stop_locked(&state, &app_handle, &mut ws, true)
 }
 
+/// QLab "Pause All" from the desk sidebar: pause every running cue in every
+/// list (`/pause` at workspace level).
+#[tauri::command]
+pub fn pause_all(app_handle: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut show = state.workspace.lock().map_err(|e| e.to_string())?;
+    pause_all_lists(&state, &app_handle, &mut show, true)
+}
+
+/// QLab "Resume All" from the desk sidebar (`/resume` at workspace level).
+#[tauri::command]
+pub fn resume_all(app_handle: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut show = state.workspace.lock().map_err(|e| e.to_string())?;
+    pause_all_lists(&state, &app_handle, &mut show, false)
+}
+
+/// QLab "Panic" from the desk sidebar: soft-stop everything and broadcast
+/// `panicAll`, matching the OSC `/panic` and web-remote buttons.
+#[tauri::command]
+pub fn panic_all(app_handle: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    panic_all_remote(app_handle, state)
+}
+
 #[tauri::command]
 pub fn reset_workspace_transport(
     workspace_id: uuid::Uuid,

@@ -44,6 +44,7 @@ export function useKeyboardShortcuts(
   onSaveAs?: () => void,
   onContextHelp?: () => void,
   onPasteProperties?: () => void,
+  onToggleSidebar?: () => void,
 ) {
   const lastEscapeRef = useRef<number | null>(null);
   const lastGoRef = useRef<number>(0);
@@ -147,6 +148,10 @@ export function useKeyboardShortcuts(
           if (cmdOrCtrl(e)) {
             e.preventDefault();
             onOpen?.();
+          } else if (!showMode) {
+            // QLab "O": edit the standing-by cue's notes (masthead field).
+            e.preventDefault();
+            window.dispatchEvent(new CustomEvent("lala-lai:focus-standby-notes"));
           }
           break;
         }
@@ -155,6 +160,14 @@ export function useKeyboardShortcuts(
           if (cmdOrCtrl(e)) {
             e.preventDefault();
             onToggleInspector?.();
+          }
+          break;
+        }
+        case "l":
+        case "L": {
+          if (cmdOrCtrl(e)) {
+            e.preventDefault();
+            onToggleSidebar?.();
           }
           break;
         }
@@ -308,5 +321,5 @@ export function useKeyboardShortcuts(
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [selectedCueId, generalPrefs, onRefresh, onOpenPreferences, onSave, onOpen, onToggleInspector, onGoto, onToggleOutputWindow, onToggleShowMode, onToggleSearch, showMode, dialogOpen, onSaveAs, onContextHelp, onPasteProperties]);
+  }, [selectedCueId, generalPrefs, onRefresh, onOpenPreferences, onSave, onOpen, onToggleInspector, onGoto, onToggleOutputWindow, onToggleShowMode, onToggleSearch, onToggleSidebar, showMode, dialogOpen, onSaveAs, onContextHelp, onPasteProperties]);
 }

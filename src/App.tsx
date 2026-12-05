@@ -13,9 +13,9 @@ import { PasteCuePropertiesDialog } from "./components/CueList/PasteCuePropertie
 import { EditMenu } from "./components/MenuBar/EditMenu";
 import { CartView } from "./components/CueList/CartView";
 import { ShowModeView } from "./components/ShowMode/ShowModeView";
-import { ActiveCuesView } from "./components/ActiveCues/ActiveCuesView";
-import { CueListTabs } from "./components/CueList/CueListTabs";
 import { InspectorPanel } from "./components/Inspector/InspectorPanel";
+import { Masthead } from "./components/Transport/Masthead";
+import { Sidebar } from "./components/Sidebar/Sidebar";
 import { ClipEditorDock } from "./components/Editor/ClipEditorDock";
 import { CurveEditorDock } from "./components/Curve/CurveEditorDock";
 import { TransportBar } from "./components/Transport/TransportBar";
@@ -663,26 +663,24 @@ function ViewMenu({ items }: { items: ViewMenuItem[] }) {
 const LS_LAYOUT_KEY = "lalaLai_ui_layout";
 
 interface UiLayout {
-  showCueListTabs: boolean;
+  sidebarOpen: boolean;
   inspectorOpen: boolean;
   showSearchBar: boolean;
-  showActiveCues: boolean;
-  inspectorWidth: number;
+  inspectorHeight: number;
 }
 
-const INSPECTOR_MIN_WIDTH = 320;
-const INSPECTOR_MAX_WIDTH = 560;
-const INSPECTOR_DEFAULT_WIDTH = 360;
+const INSPECTOR_MIN_HEIGHT = 140;
+const INSPECTOR_MAX_HEIGHT = 640;
+const INSPECTOR_DEFAULT_HEIGHT = 300;
 
-const clampInspectorWidth = (w: number) =>
-  Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, w));
+const clampInspectorHeight = (h: number) =>
+  Math.min(INSPECTOR_MAX_HEIGHT, Math.max(INSPECTOR_MIN_HEIGHT, h));
 
 const DEFAULT_UI_LAYOUT: UiLayout = {
-  showCueListTabs: true,
+  sidebarOpen: true,
   inspectorOpen: true,
   showSearchBar: true,
-  showActiveCues: true,
-  inspectorWidth: INSPECTOR_DEFAULT_WIDTH,
+  inspectorHeight: INSPECTOR_DEFAULT_HEIGHT,
 };
 
 function loadUiLayout(): UiLayout {
@@ -691,11 +689,10 @@ function loadUiLayout(): UiLayout {
     if (!raw) return DEFAULT_UI_LAYOUT;
     const parsed = JSON.parse(raw) as Partial<UiLayout>;
     return {
-      showCueListTabs: parsed.showCueListTabs ?? true,
+      sidebarOpen: parsed.sidebarOpen ?? true,
       inspectorOpen: parsed.inspectorOpen ?? true,
       showSearchBar: parsed.showSearchBar ?? true,
-      showActiveCues: parsed.showActiveCues ?? true,
-      inspectorWidth: clampInspectorWidth(parsed.inspectorWidth ?? INSPECTOR_DEFAULT_WIDTH),
+      inspectorHeight: clampInspectorHeight(parsed.inspectorHeight ?? INSPECTOR_DEFAULT_HEIGHT),
     };
   } catch {
     return DEFAULT_UI_LAYOUT;
@@ -759,10 +756,9 @@ export default function App() {
   }, [deskInstanceId, activeCueListId, selectedCueId, selectedCueIds]);
 
   const [inspectorOpen, setInspectorOpen]         = useState(() => loadUiLayout().inspectorOpen);
-  const [showCueListTabs, setShowCueListTabs]     = useState(() => loadUiLayout().showCueListTabs);
+  const [sidebarOpen, setSidebarOpen]             = useState(() => loadUiLayout().sidebarOpen);
   const [showSearchBar, setShowSearchBar]         = useState(() => loadUiLayout().showSearchBar);
-  const [showActiveCues, setShowActiveCues]       = useState(() => loadUiLayout().showActiveCues);
-  const [inspectorWidth, setInspectorWidth]       = useState(() => loadUiLayout().inspectorWidth);
+  const [inspectorHeight, setInspectorHeight]     = useState(() => loadUiLayout().inspectorHeight);
   const [editorCueId, setEditorCueId]             = useState<string | null>(null);
   const [curveCueId, setCurveCueId]               = useState<string | null>(null);
   const [inspectorReload, setInspectorReload]     = useState(0);
@@ -825,19 +821,19 @@ export default function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const cueDeskRef = useRef<HTMLDivElement>(null);
 
-  // Persist panel visibility + inspector width across launches.
+  // Persist panel visibility + inspector height across launches.
   useEffect(() => {
-    saveUiLayout({ showCueListTabs, inspectorOpen, showSearchBar, showActiveCues, inspectorWidth });
-  }, [showCueListTabs, inspectorOpen, showSearchBar, showActiveCues, inspectorWidth]);
+    saveUiLayout({ sidebarOpen, inspectorOpen, showSearchBar, inspectorHeight });
+  }, [sidebarOpen, inspectorOpen, showSearchBar, inspectorHeight]);
 
-  // Drag-resize the inspector from its left edge (pointer capture keeps the
-  // drag alive even when the cursor leaves the 5 px handle).
+  // Drag-resize the inspector dock from its top edge (pointer capture keeps
+  // the drag alive even when the cursor leaves the 5 px handle).
   const handleInspectorResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = inspectorWidth;
+    const startY = e.clientY;
+    const startHeight = inspectorHeight;
     const onMove = (ev: PointerEvent) =>
-      setInspectorWidth(clampInspectorWidth(startWidth + (startX - ev.clientX)));
+      setInspectorHeight(clampInspectorHeight(startHeight + (startY - ev.clientY)));
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
@@ -1205,6 +1201,7 @@ export default function App() {
     () => void handleSaveAs(),
     () => setManualChapter(manualChapterFor(selectedCue?.cue_type)),
     () => setPastePropertiesTargets(selectedCueIds.length ? selectedCueIds : selectedCueId ? [selectedCueId] : []),
+    () => setSidebarOpen((v) => !v),
   );
 
   const selectedCue = findCueRecursive(cues, selectedCueId) ?? null;
@@ -1595,8 +1592,7 @@ export default function App() {
         <ViewMenu
           items={[
             { label: "Show Mode",      checked: showMode,             onClick: () => void toggleShowMode(),       shortcut: "F5" },
-            { label: "Cue List Tabs",  checked: showCueListTabs,      onClick: () => setShowCueListTabs((v) => !v) },
-            { label: "Active Cues",    checked: showActiveCues,       onClick: () => setShowActiveCues((v) => !v) },
+            { label: "Sidebar",        checked: sidebarOpen,           onClick: () => setSidebarOpen((v) => !v),   shortcut: "⌘L" },
             { label: "Find Bar",       checked: showSearchBar,         onClick: showSearchBar ? handleCloseSearch : handleOpenSearch },
             { label: "Inspector",      checked: inspectorOpen,         onClick: () => setInspectorOpen((v) => !v) },
             { label: "Output Surface", checked: outputSurfaceVisible,  onClick: () => void handleToggleSurface() },
@@ -1653,6 +1649,10 @@ export default function App() {
           onClick={() => void toggleShowMode()}>Show Mode <kbd>F5</kbd></button>
         <AgentPanel performanceLocked={showMode} />
         </div>{/* end Row 1 */}
+
+        {/* QLab-style masthead: big GO button, standby display, standby notes.
+            Hidden in Show Mode — the run view has its own GO. */}
+        {!showMode && <Masthead onRefresh={handleRefresh} disabled={!workspaceInfo} />}
 
         {/* Row 2 — cue toolbar on its own row.  It never competes with the Row 1
             drag area, and wraps onto extra lines when the window is too narrow to
@@ -1790,9 +1790,6 @@ export default function App() {
         ) : (
           <>
             <div ref={cueDeskRef} style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-              {showCueListTabs && <CueListTabs onRefresh={handleRefresh} />}
-              {showActiveCues && <ActiveCuesView />}
-
               {cueLists.find(list => list.id === activeCueListId)?.mode === "cart" ? (
                 <CartView onRefresh={handleRefresh} onInspect={() => setInspectorOpen(true)} />
               ) : (
@@ -1842,39 +1839,53 @@ export default function App() {
                   onSelect={ids => selectDeskCues(workspaceInfo.instance_id, activeCueListId, ids)}
                 />
               )}
-            </div>
-            {inspectorOpen && (
-              <div
-                style={{
-                  width: inspectorWidth, position: "relative",
-                  borderLeft: "1px solid var(--wc-border)",
-                  overflow: "hidden", display: "flex", flexDirection: "column", flexShrink: 0,
-                }}
-              >
+
+              {/* Inspector as a bottom dock under the cue list — the QLab 5
+                  position. Drag its top edge to resize; hide via ⌘I, the View
+                  menu or the footer button. */}
+              {inspectorOpen && (
                 <div
-                  onPointerDown={handleInspectorResizeStart}
-                  title="Drag to resize"
                   style={{
-                    position: "absolute", left: 0, top: 0, bottom: 0, width: 5,
-                    cursor: "ew-resize", zIndex: 2,
+                    height: inspectorHeight, position: "relative", flexShrink: 0,
+                    borderTop: "1px solid var(--wc-border)",
+                    overflow: "hidden", display: "flex", flexDirection: "column",
+                    background: "var(--wc-bg)",
                   }}
-                />
-                <InspectorPanel
-                  selectedCue={selectedCue}
-                  selectedCueIds={selectedCueIds}
-                  onRefresh={handleRefresh}
-                  onOpenEditor={(id) => setEditorCueId(id)}
-                  onOpenCurveEditor={(id) => setCurveCueId(id)}
-                  reloadToken={inspectorReload}
-                  onCueSaved={() => setEditorReload((n) => n + 1)}
-                />
-              </div>
+                >
+                  <div
+                    onPointerDown={handleInspectorResizeStart}
+                    title="Drag to resize the inspector"
+                    style={{
+                      position: "absolute", left: 0, right: 0, top: 0, height: 5,
+                      cursor: "ns-resize", zIndex: 2,
+                    }}
+                  />
+                  <InspectorPanel
+                    selectedCue={selectedCue}
+                    selectedCueIds={selectedCueIds}
+                    onRefresh={handleRefresh}
+                    onOpenEditor={(id) => setEditorCueId(id)}
+                    onOpenCurveEditor={(id) => setCurveCueId(id)}
+                    reloadToken={inspectorReload}
+                    onCueSaved={() => setEditorReload((n) => n + 1)}
+                  />
+                </div>
+              )}
+            </div>
+            {/* QLab-style sidebar on the right: workspace-wide transport
+                buttons, Lists and Active Cues tabs. */}
+            {sidebarOpen && (
+              <Sidebar onRefresh={handleRefresh} workspaceId={workspaceInfo?.instance_id} />
             )}
           </>
         )}
       </div>
 
       <TransportBar onRefresh={handleRefresh} showMode={showMode}
+        onToggleShowMode={() => void toggleShowMode()}
+        inspectorOpen={inspectorOpen} onToggleInspector={() => setInspectorOpen((v) => !v)}
+        sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        brokenCount={brokenCueIds.size} onShowWarnings={() => setPreflightOpen(true)}
         onInspectCue={(owner, listId, id) => !showMode && selectDeskCues(owner, listId, [id], true)} />
     </div>
   );
