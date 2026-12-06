@@ -503,6 +503,7 @@ export const DEFAULT_LAYER_STYLE: LayerStyle = {
 export interface VideoCueData extends CueSummary {
   notes: string;
   volume_db: number;
+  trim_db?: number;
   /** Crosspoint levels in dB for the video's audio track. See AudioCueData. */
   level_matrix?: number[][] | null;
   /** Names in source channel order, independent of the patch or matrix. */
@@ -811,6 +812,7 @@ export interface MicCueData extends CueSummary {
   input_channels: number[];
   output_patch_id: string | null;
   volume_db: number;
+  trim_db?: number;
   pan: number;
   level_matrix?: number[][] | null;
   fade_in_ms: number | null;

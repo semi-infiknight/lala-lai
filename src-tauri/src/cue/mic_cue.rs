@@ -57,6 +57,9 @@ pub struct MicCue {
     pub output_patch_id: Option<Uuid>,
     /// Volume in dB.
     pub volume_db: f64,
+    /// Independent trim in dB, applied on top of the volume (like QLab's
+    /// per-cue trim on a live input).
+    pub trim_db: f64,
     /// Stereo pan (-1.0 to +1.0).
     pub pan: f32,
     /// Input rows to logical cue output columns.
@@ -94,6 +97,7 @@ impl MicCue {
             input_channels: Vec::new(),
             output_patch_id: None,
             volume_db: 0.0,
+            trim_db: 0.0,
             pan: 0.0,
             level_matrix: None,
             fade_in: None,
@@ -155,7 +159,8 @@ impl MicCue {
             }
         }
 
-        let gain = crate::cue::types::db_to_linear(self.volume_db) as f32;
+        let gain = (crate::cue::types::db_to_linear(self.volume_db)
+            * crate::cue::types::db_to_linear(self.trim_db)) as f32;
         let (fade_ms, curve) = self
             .fade_in
             .as_ref()
@@ -374,7 +379,8 @@ impl Cue for MicCue {
         let voice_id = self.active_voice_id?;
         Some(crate::cue::traits::LiveAudioParams {
             voice_id,
-            gain: crate::cue::types::db_to_linear(self.volume_db) as f32,
+            gain: (crate::cue::types::db_to_linear(self.volume_db)
+                * crate::cue::types::db_to_linear(self.trim_db)) as f32,
             pan: self.pan,
             matrix_mirror_mono: false,
             level_matrix: self.level_matrix.clone(),
@@ -397,6 +403,7 @@ impl Cue for MicCue {
             "input_channels": self.input_channels,
             "output_patch_id": self.output_patch_id,
             "volume_db": self.volume_db,
+            "trim_db": self.trim_db,
             "pan": self.pan,
             "level_matrix": self.level_matrix,
             "fade_in_ms": self.fade_in.as_ref().map(|f| f.duration_ms),
@@ -463,6 +470,9 @@ impl CueFactory for MicCueFactory {
         if let Some(db) = value.get("volume_db").and_then(|v| v.as_f64()) {
             cue.volume_db = db;
         }
+        if let Some(db) = value.get("trim_db").and_then(|v| v.as_f64()) {
+            cue.trim_db = db;
+        }
         if let Some(pan) = value.get("pan").and_then(|v| v.as_f64()) {
             cue.pan = pan as f32;
         }
@@ -509,6 +519,22 @@ mod tests {
         assert_eq!(restored.number(), Some("3"));
         assert_eq!(restored.cue_type(), CueType::Mic);
         assert_eq!(restored.continue_mode(), ContinueMode::AutoContinue);
+    }
+
+    #[test]
+    fn trim_db_roundtrips_and_stacks_on_volume() {
+        let mut c = MicCue::new();
+        c.volume_db = -6.0;
+        c.trim_db = -3.0;
+        let json = c.serialize();
+        assert_eq!(json["trim_db"], serde_json::json!(-3.0));
+        let restored = MicCueFactory.from_json(json).unwrap();
+        let json2 = restored.serialize();
+        assert_eq!(json2["volume_db"], serde_json::json!(-6.0));
+        assert_eq!(json2["trim_db"], serde_json::json!(-3.0));
+        // Combined gain is the product of both linear factors.
+        let combined = crate::cue::types::db_to_linear(-6.0) * crate::cue::types::db_to_linear(-3.0);
+        assert!((combined - crate::cue::types::db_to_linear(-9.0)).abs() < 1e-9);
     }
 
     #[test]

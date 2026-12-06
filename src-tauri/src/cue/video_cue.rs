@@ -57,6 +57,9 @@ pub struct VideoCue {
     pub file_path: Option<PathBuf>,
     /// Playback volume in dB (−60 to +12).
     pub volume_db: f64,
+    /// Independent soundtrack trim in dB, applied on top of the volume
+    /// (QLab's per-cue trim on a Video cue's audio).
+    pub trim_db: f64,
     /// Audio fade-in applied to the decoded audio voice.
     pub fade_in: Option<FadeSpec>,
     /// Audio fade-out applied to the decoded audio voice on stop.
@@ -169,6 +172,7 @@ impl VideoCue {
             continue_mode: ContinueMode::DoNotContinue,
             file_path: None,
             volume_db: 0.0,
+            trim_db: 0.0,
             fade_in: None,
             fade_out: None,
             video_fade_in: None,
@@ -307,7 +311,7 @@ impl VideoCue {
             }
         };
 
-        let gain = db_to_linear(self.volume_db) as f32;
+        let gain = (db_to_linear(self.volume_db) * db_to_linear(self.trim_db)) as f32;
         let mut voice = Voice::new(samples, self.decoded_channels, self.decoded_sample_rate, gain, 0.0);
         let start = entry.map(|entry| Duration::from_millis(entry.source_ms)).or(self.start_time);
 
@@ -1094,7 +1098,7 @@ impl Cue for VideoCue {
         let voice_id = self.active_voice_id?;
         Some(crate::cue::traits::LiveAudioParams {
             voice_id,
-            gain: db_to_linear(self.volume_db) as f32,
+            gain: (db_to_linear(self.volume_db) * db_to_linear(self.trim_db)) as f32,
             pan: 0.0,
             matrix_mirror_mono: self.matrix_mirror_mono,
             level_matrix: self.level_matrix.clone(),
@@ -1148,6 +1152,7 @@ impl Cue for VideoCue {
             "continue_mode": self.continue_mode,
             "file_path": self.file_path.as_ref().map(|p| p.to_string_lossy().to_string()),
             "volume_db": self.volume_db,
+            "trim_db": self.trim_db,
             "fade_in_ms": self.fade_in.as_ref().map(|f| f.duration_ms),
             "fade_in_curve": self.fade_in.as_ref().map(|f| f.curve),
             "fade_out_ms": self.fade_out.as_ref().map(|f| f.duration_ms),
@@ -1223,6 +1228,9 @@ impl CueFactory for VideoCueFactory {
         }
         if let Some(db) = value.get("volume_db").and_then(|v| v.as_f64()) {
             cue.volume_db = db;
+        }
+        if let Some(db) = value.get("trim_db").and_then(|v| v.as_f64()) {
+            cue.trim_db = db;
         }
         if let Some(ms) = value.get("fade_in_ms").and_then(|v| v.as_u64()) {
             let curve = value
@@ -1315,6 +1323,22 @@ impl CueFactory for VideoCueFactory {
 mod tests {
     use super::*;
     use crate::engine::output_engine::FitMode;
+
+    #[test]
+    fn trim_db_roundtrips_with_the_soundtrack_volume() {
+        let mut cue = VideoCue::new();
+        cue.volume_db = -6.0;
+        cue.trim_db = -3.0;
+        let json = cue.serialize();
+        assert_eq!(json["trim_db"], serde_json::json!(-3.0));
+        let restored = VideoCueFactory.from_json(json).unwrap();
+        let json2 = restored.serialize();
+        assert_eq!(json2["volume_db"], serde_json::json!(-6.0));
+        assert_eq!(json2["trim_db"], serde_json::json!(-3.0));
+        // The engine gain is the product of volume and trim.
+        let combined = db_to_linear(-6.0) * db_to_linear(-3.0);
+        assert!((combined - db_to_linear(-9.0)).abs() < 1e-9);
+    }
 
     #[test]
     fn serialize_roundtrip_geometry_and_hold() {

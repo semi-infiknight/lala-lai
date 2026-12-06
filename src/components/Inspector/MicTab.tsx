@@ -138,6 +138,19 @@ export function MicTab({ cue, onSave }: Props) {
             }
           />
         </div>
+        <div style={{ flex: 1 }}>
+          <div style={labelStyle}>Trim (dB)</div>
+          <DragNumber
+            style={{ ...inputStyle, width: "100%" }}
+            min={-60}
+            max={12}
+            step={0.5}
+            value={cue.trim_db ?? 0}
+            onChange={(e) =>
+              onSave({ trim_db: Math.max(-60, Math.min(12, parseFloat(e.target.value) || 0)) })
+            }
+          />
+        </div>
         {!cue.level_matrix && <div style={{ flex: 1 }}>
           <div style={labelStyle}>Pan ({cue.pan.toFixed(2)})</div>
           <input

@@ -205,6 +205,14 @@ pub(super) fn master_trim_review(cue: &Value) -> Option<String> {
     ))
 }
 
+/// QLab stores a cue's independent trim as `trimLevel` (linear gain, 1.0 = 0 dB)
+/// on the master crosspoint. Map it to the native per-cue `trim_db` for cue
+/// types that have one (Mic, Video).
+pub(super) fn cue_trim_db(cue: &Value) -> Option<f64> {
+    let trim = crosspoint(cue.get("levels")?, 0, 0)?["trimLevel"].as_f64()?;
+    (trim.is_finite() && trim > 0.0 && trim != 1.0).then(|| 20.0 * trim.log10())
+}
+
 // ---------------------------------------------------------------------------
 // Per-type mappings
 // ---------------------------------------------------------------------------
@@ -266,6 +274,7 @@ pub fn audio(cue: &Value, pan_starts: &std::collections::HashMap<String, f64>) -
 
 pub fn video(cue: &Value) -> Value {
     let mut out = common(cue, "video");
+    out.insert("trim_db".into(), json!(cue_trim_db(cue).unwrap_or(0.0)));
     out.insert("file_path".into(), json!(media_path(cue)));
     // Real QLab 4 and 5 Video cues archive a private AudioCue for their
     // soundtrack, including an independent master level and routing matrix.
@@ -595,6 +604,7 @@ pub fn mic(cue: &Value) -> Value {
         ));
     }
     out.insert("pan".into(), json!(0.0));
+    out.insert("trim_db".into(), json!(cue_trim_db(cue).unwrap_or(0.0)));
     out.insert("fade_in_ms".into(), Value::Null);
     out.insert("fade_in_curve".into(), Value::Null);
     out.insert("fade_out_ms".into(), Value::Null);

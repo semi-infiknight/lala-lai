@@ -20,6 +20,7 @@ export function LevelsTab({
   onPointMix: (mix: PointMix, workspaceId?: string) => Promise<void>;
 }) {
   const [volumeDb, setVolumeDb] = useState(cue.volume_db);
+  const [trimDb, setTrimDb] = useState((cue as VideoCueData).trim_db ?? 0);
   const [pan, setPan] = useState(isAudio ? (cue as AudioCueData).pan : 0);
   const [normalizing, setNormalizing] = useState(false);
   const [normalizeError, setNormalizeError] = useState<string | null>(null);
@@ -41,9 +42,10 @@ export function LevelsTab({
   // Sync when the selected cue changes or after an external save
   useEffect(() => {
     setVolumeDb(cue.volume_db);
+    setTrimDb((cue as VideoCueData).trim_db ?? 0);
     if (isAudio) setPan((cue as AudioCueData).pan);
     setNormalizeError(null);
-  }, [cue.id, cue.volume_db, isAudio, (cue as AudioCueData).pan]);
+  }, [cue.id, cue.volume_db, isAudio, (cue as AudioCueData).pan, (cue as VideoCueData).trim_db]);
 
   // While dragging, the value goes straight to the engine so a playing cue
   // follows the slider. Persisting through onSave on every step would
@@ -133,6 +135,34 @@ export function LevelsTab({
           />
         </div>
       </Field>
+
+      {!isAudio && (
+        <Field label="Trim (dB)">
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input
+              style={{ ...inputStyle, flex: 1, padding: "2px 4px" }}
+              type="range"
+              aria-label="Cue trim in decibels"
+              min="-60"
+              max="12"
+              step="0.5"
+              value={trimDb}
+              onChange={(e) => setTrimDb(parseFloat(e.target.value))}
+              onPointerUp={(e) => onSave({ trim_db: parseFloat((e.target as HTMLInputElement).value) })}
+              onKeyUp={(e) => onSave({ trim_db: parseFloat((e.target as HTMLInputElement).value) })}
+              onBlur={(e) => onSave({ trim_db: parseFloat((e.target as HTMLInputElement).value) })}
+            />
+            <NumberInput
+              width={60}
+              step={0.5}
+              min={-60}
+              max={12}
+              value={Math.round(trimDb * 10) / 10}
+              onCommit={(v) => { setTrimDb(v); onSave({ trim_db: v }); }}
+            />
+          </div>
+        </Field>
+      )}
 
       {isAudio && (
         <Field label="">
