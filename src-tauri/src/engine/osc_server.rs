@@ -2294,13 +2294,22 @@ fn resolve_network_target(
             return None;
         }
         let (index, cue) = unique_workspace_cue(show, |cue| cue.number() == Some(number))?;
-        // Count group children when checking uniqueness, but only control
-        // top-level cues so a remote can't bypass a parent group's transport.
+        // Count group children when checking uniqueness. Plain numbers only
+        // control top-level cues so a remote can't bypass a parent group's
+        // transport; a hierarchical QLab cue path ("3.1") may target the
+        // unique nested cue directly, like QLab's `/cue/3.1/...`.
+        if number.contains('.') {
+            return Some((index, cue.id()));
+        }
         show.cue_lists[index].cues.iter().any(|row| std::ptr::eq(row.as_ref(), cue))
             .then(|| (index, cue.id()))
     } else {
         let index = show.cue_lists.iter().position(|list| list.id == show.active_cue_list_id)?;
-        let cue = show.cue_lists[index].unique_numbered_cue(number)?;
+        let cue = if number.contains('.') {
+            show.cue_lists[index].unique_numbered_cue_deep(number)?
+        } else {
+            show.cue_lists[index].unique_numbered_cue(number)?
+        };
         Some((index, cue.id()))
     }
 }
@@ -3339,6 +3348,39 @@ mod tests {
     }
 
     #[test]
+    fn dotted_cue_paths_control_nested_cues_over_osc() {
+        use crate::cue::{group_cue::GroupCue, memo_cue::MemoCue};
+
+        let mut workspace = Workspace::new("Paths");
+        let list = workspace.active_cue_list_mut().unwrap();
+        list.auto_renumber = false;
+        let mut group = GroupCue::new();
+        group.set_number(Some("3".into()));
+        let group_id = group.id();
+        let mut child = MemoCue::new();
+        child.set_number(Some("3.1".into()));
+        let child_id = child.id();
+        group.children = vec![Box::new(child)];
+        list.push(Box::new(group));
+
+        let resolve = |address: &str| {
+            let OscAction::AddressedCue { workspace: scope, number, action } = resolve_action(address, &[]) else {
+                return None;
+            };
+            resolve_network_target(&workspace, scope, number).map(|(index, id)| (index, id, action))
+        };
+        // A hierarchical Q path in the active list controls the nested cue.
+        assert_eq!(resolve("/cue/3.1/start"), Some((0, child_id, NetworkCueAction::Start)));
+        // The workspace-scoped form resolves the same unique nested cue.
+        let scoped = format!("/workspace/{}/cue/3.1/stop", workspace.instance_id().to_string().to_uppercase());
+        assert_eq!(resolve(&scoped), Some((0, child_id, NetworkCueAction::Stop)));
+        // A dotted number with no unique nested match resolves nothing.
+        assert_eq!(resolve("/cue/3.9/start"), None);
+        // Plain numbers still control top-level cues only.
+        assert_eq!(resolve("/cue/3/start"), Some((0, group_id, NetworkCueAction::Start)));
+    }
+
+    #[test]
     fn scoped_queries_resolve_nested_cues_and_reject_stale_workspace_ids() {
         use crate::cue::{group_cue::GroupCue, memo_cue::MemoCue};
         use crate::show::cue_list::CueList;
@@ -3408,7 +3450,7 @@ mod tests {
     }
 
     #[test]
-    fn workspace_scoped_commands_resolve_only_unique_top_level_cues_in_the_requested_show() {
+    fn workspace_scoped_commands_resolve_unique_cues_with_q_paths_reaching_nested_cues() {
         use crate::cue::{group_cue::GroupCue, types::ContinueMode, wait_cue::WaitCue};
         use crate::show::{cue_list::CueList, transport::Transport};
 
@@ -3432,6 +3474,7 @@ mod tests {
         offstage.push(Box::new(cue));
         let mut child = WaitCue::new();
         child.set_number(Some("202.2".into()));
+        let child_id = child.id();
         let mut group = GroupCue::new();
         group.children.push(Box::new(child));
         offstage.push(Box::new(group));
@@ -3460,11 +3503,16 @@ mod tests {
             }
         }
         for address in ["/cue/202.1/start", "/workspace/blue/cue/202.1/start",
-            "/workspace/Other/cue/202.1/start", "/workspace/Blue/cue/202.2/start",
+            "/workspace/Other/cue/202.1/start",
             "/workspace/Blue/cue/*/start", "/workspace/Blue/cue/202.1/go"]
         {
             assert_eq!(resolve(address, &workspace), None, "{address}");
         }
+        // A hierarchical Q path may control the unique nested cue directly.
+        assert_eq!(
+            resolve("/workspace/Blue/cue/202.2/start", &workspace),
+            Some((1, child_id, NetworkCueAction::Start))
+        );
         assert_eq!(resolve(&format!("/workspace/{}/cue/202.1/start", Uuid::new_v4()), &workspace), None);
 
         let (index, id, _) = resolve("/workspace/Blue/cue/202.1/start", &workspace).unwrap();
