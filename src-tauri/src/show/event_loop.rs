@@ -870,17 +870,45 @@ fn tick(
 
     // Resolve pending auto-follow delays and collect which lists need a GO.
     let now = Instant::now();
-    auto_follow_pending.retain(|_id, (due, list_id)| {
-        if !ws.cue_list_by_id(*list_id).is_some_and(|cl| !cl.independent_pads()) {
-            return false;
-        }
-        if now >= *due {
-            should_go_lists.insert(*list_id);
-            false
+    let matured_follows: Vec<(CueId, uuid::Uuid)> = {
+        let mut matured = Vec::new();
+        auto_follow_pending.retain(|id, (due, list_id)| {
+            if !ws.cue_list_by_id(*list_id).is_some_and(|cl| !cl.independent_pads()) {
+                return false;
+            }
+            if now >= *due {
+                matured.push((*id, *list_id));
+                false
+            } else {
+                true
+            }
+        });
+        matured
+    };
+    // A follow maturing on an independently triggered cue starts its successor
+    // independently (scheduled follow chain) instead of GO-ing the playhead.
+    let mut independent_starts: Vec<(uuid::Uuid, CueId)> = Vec::new();
+    for (id, list_id) in matured_follows {
+        let independent = ws.cue_list_by_id(list_id)
+            .is_some_and(|cl| cl.independent_runs.contains(&id));
+        if independent {
+            if let Some(next) = ws.cue_list_by_id(list_id).and_then(|cl| cl.next_armed_cue_after(id)) {
+                independent_starts.push((list_id, next));
+            }
         } else {
-            true
+            should_go_lists.insert(list_id);
         }
-    });
+    }
+    for (list_id, cue_id) in independent_starts {
+        if let Some(cl) = ws.cue_list_by_id_mut(list_id) {
+            let mut transport = Transport::new(tick_ctx.clone());
+            if let Ok(result) = transport.start_independent(cl, cue_id) {
+                cue_prepared |= result.prepared;
+                all_go_triggered.extend(result.triggered);
+                all_go_stopped.extend(result.stopped);
+            }
+        }
+    }
 
     for &list_id in &cue_list_ids {
         // 5. Tick all Running cues.
@@ -1034,14 +1062,25 @@ fn tick(
         }
 
         // 8. Auto-Continue / Auto-Follow detection.
+        let mut independent_follows: Vec<CueId> = Vec::new();
         if let Some(cl) = ws.cue_list_by_id_mut(list_id) {
-            if schedule_list_follows(cl, &newly_completed, auto_follow_pending, Instant::now()) {
+            if schedule_list_follows(cl, &newly_completed, auto_follow_pending, Instant::now(), &mut independent_follows) {
                 should_go_lists.insert(list_id);
             }
             let cues = &cl.cues;
             cl.independent_runs.retain(|id| {
                 cues.iter().any(|cue| cue.id() == *id && (cue.is_running() || cue.is_paused()))
             });
+        }
+        for cue_id in independent_follows {
+            if let Some(cl) = ws.cue_list_by_id_mut(list_id) {
+                let mut transport = Transport::new(tick_ctx.clone());
+                if let Ok(result) = transport.start_independent(cl, cue_id) {
+                    cue_prepared |= result.prepared;
+                    all_go_triggered.extend(result.triggered);
+                    all_go_stopped.extend(result.stopped);
+                }
+            }
         }
 
         all_newly_completed.extend(newly_completed);
@@ -1486,31 +1525,52 @@ fn release_and_take_enter_follow(list: &mut CueList) -> (bool, Option<CueId>) {
 }
 
 /// Record timed follow-ons for a list and return whether a GO is due now.
+/// Successors of *independent* runs (wall-clock / timecode / manual independent
+/// starts) are collected into `independent_follows` so the caller can start
+/// them without touching the playhead — a scheduled follow chain.
 pub fn schedule_list_follows(
     list: &mut CueList,
     completed: &[(CueId, ContinueMode, Duration)],
     pending: &mut HashMap<CueId, (Instant, uuid::Uuid)>,
     now: Instant,
+    independent_follows: &mut Vec<CueId>,
 ) -> bool {
     if list.independent_pads() {
         return false;
     }
     let mut go_due = false;
+    let mut auto_continue_due: Vec<CueId> = Vec::new();
     for cue in &mut list.cues {
         if cue.state() == CueState::Running && cue.continue_mode() == ContinueMode::AutoContinue
             && !cue.is_auto_continue_fired() && cue.is_action_started() && cue.action_elapsed() >= cue.post_wait()
-            && !list.independent_runs.contains(&cue.id())
             && cue.group_mode() != Some(GroupMode::StartFirstAndEnter)
         {
             cue.mark_auto_continue_fired();
+            auto_continue_due.push(cue.id());
+        }
+    }
+    for id in auto_continue_due {
+        if list.independent_runs.contains(&id) {
+            if let Some(next) = list.next_armed_cue_after(id) {
+                independent_follows.push(next);
+            }
+        } else {
             go_due = true;
         }
     }
     for &(id, mode, wait) in completed {
-        if mode == ContinueMode::AutoFollow && !list.independent_runs.contains(&id)
+        if mode == ContinueMode::AutoFollow
             && !list.get(&id).is_some_and(|cue| cue.group_mode() == Some(GroupMode::StartFirstAndEnter))
         {
-            if wait.is_zero() {
+            if list.independent_runs.contains(&id) {
+                if wait.is_zero() {
+                    if let Some(next) = list.next_armed_cue_after(id) {
+                        independent_follows.push(next);
+                    }
+                } else {
+                    pending.insert(id, (now + wait, list.id));
+                }
+            } else if wait.is_zero() {
                 go_due = true;
             } else {
                 pending.insert(id, (now + wait, list.id));
@@ -2603,7 +2663,7 @@ mod tests {
         );
         let completed: Vec<_> = list.cues.iter().filter(|cue| cue.is_running() && cue.is_time_complete())
             .map(|cue| (cue.id(), cue.continue_mode(), cue.post_wait())).collect();
-        assert!(!schedule_list_follows(&mut list, &completed, &mut HashMap::new(), now));
+        assert!(!schedule_list_follows(&mut list, &completed, &mut HashMap::new(), now, &mut Vec::new()));
         assert_eq!(list.get(&id).unwrap().state(), CueState::Paused);
     }
 
@@ -2709,11 +2769,52 @@ mod tests {
             (delayed, ContinueMode::AutoFollow, delay),
         ];
         let mut pending = HashMap::new();
-        assert!(!schedule_list_follows(&mut list, &completed, &mut pending, now));
+        assert!(!schedule_list_follows(&mut list, &completed, &mut pending, now, &mut Vec::new()));
         assert!(pending.is_empty());
         list.set_mode(CueListMode::Cart, Some(true));
-        assert!(schedule_list_follows(&mut list, &completed, &mut pending, now));
+        assert!(schedule_list_follows(&mut list, &completed, &mut pending, now, &mut Vec::new()));
         assert_eq!(pending.get(&delayed), Some(&(now + delay, list.id)));
+    }
+
+    #[test]
+    fn independently_triggered_cues_fire_their_auto_follow_successor_without_a_go() {
+        let mut list = CueList::new("Scheduled chain");
+        let mut first = WaitCue::new();
+        first.set_continue_mode(ContinueMode::AutoFollow);
+        let first_id = first.id();
+        let second = WaitCue::new();
+        let second_id = second.id();
+        let disabled = WaitCue::new();
+        let mut disabled = disabled;
+        disabled.set_disabled(true);
+        let third = WaitCue::new();
+        let _third_id = third.id();
+        list.push(Box::new(first));
+        list.push(Box::new(second));
+        list.push(Box::new(disabled));
+        list.push(Box::new(third));
+        // The wall-clock trigger started the first cue independently.
+        list.independent_runs.insert(first_id);
+        list.set_playhead(Some(second_id)).unwrap();
+
+        let now = Instant::now();
+        let completed = [(first_id, ContinueMode::AutoFollow, Duration::ZERO)];
+        let mut pending = HashMap::new();
+        let mut follows = Vec::new();
+        // No playhead GO; the successor is collected for an independent start.
+        assert!(!schedule_list_follows(&mut list, &completed, &mut pending, now, &mut follows));
+        assert_eq!(follows, [second_id]);
+        assert!(pending.is_empty());
+        assert_eq!(list.playhead_cue_id, Some(second_id));
+
+        // A delayed follow on an independent cue matures into a pending entry
+        // keyed by the triggered cue, not a GO.
+        let delay = Duration::from_millis(250);
+        let completed = [(first_id, ContinueMode::AutoFollow, delay)];
+        let mut follows = Vec::new();
+        assert!(!schedule_list_follows(&mut list, &completed, &mut pending, now, &mut follows));
+        assert!(follows.is_empty());
+        assert_eq!(pending.get(&first_id), Some(&(now + delay, list.id)));
     }
 
     #[test]

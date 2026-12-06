@@ -471,6 +471,21 @@ impl CueList {
         }
     }
 
+    /// The next armed (non-disabled) top-level cue after `id`, in list order.
+    /// Used to resolve the successor of an independently triggered cue.
+    pub(crate) fn next_armed_cue_after(&self, id: CueId) -> Option<CueId> {
+        let mut seen = false;
+        for cue in &self.cues {
+            if seen && !cue.is_disabled() {
+                return Some(cue.id());
+            }
+            if cue.id() == id {
+                seen = true;
+            }
+        }
+        None
+    }
+
     pub(crate) fn detach_timecode_runs(&mut self) {
         for cue in self.cues.iter_mut().filter_map(|cue| ClockCue::from_cue_mut(cue.as_mut())) {
             cue.detach();
