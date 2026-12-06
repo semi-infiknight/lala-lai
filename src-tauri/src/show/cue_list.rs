@@ -1438,7 +1438,7 @@ impl CueList {
                 anyhow::ensure!(!group.pending_start_admission(),
                     "Wait for the current child's output before moving standby inside the group");
                 anyhow::ensure!(group.set_active_child(&cid),
-                    "Start First And Enter can address a direct child only");
+                    "Start First And Enter can address an armed child or one nested in a sub-group");
             } else {
                 group.set_active_child(&cid);
             }

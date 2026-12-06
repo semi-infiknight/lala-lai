@@ -819,10 +819,12 @@ pub trait Cue: Send + std::any::Any {
     }
 
     /// Point a Sequential [`GroupCue`]'s internal playhead at `child_id` so the
-    /// next GO fires that child (and the sequence continues from there).
+    /// next GO fires that child (and the sequence continues from there). A cue
+    /// nested in a sub-group parks the sub-group and descends into it.
     ///
-    /// Returns `true` if `child_id` is a direct child of a Sequential group.
-    /// Default: `false` (non-Group cues and Simultaneous groups ignore it).
+    /// Returns `true` if `child_id` is a child (direct or nested) of a
+    /// Sequential group. Default: `false` (non-Group cues and Simultaneous
+    /// groups ignore it).
     fn set_active_child(&mut self, child_id: &CueId) -> bool {
         let _ = child_id;
         false

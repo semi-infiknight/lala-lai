@@ -2027,6 +2027,59 @@ fn start_first_moves_standby_and_leaves_manual_children_unstarted() {
 }
 
 #[test]
+fn start_first_and_enter_can_park_standby_on_a_cue_inside_a_nested_subgroup() {
+    let reg = full_registry();
+    let (ctx, _) = test_context();
+    let mut transport = Transport::new(ctx.clone());
+
+    // Enter group -> nested Sequential sub-group -> [inner first, inner second].
+    let inner_first = memo(&reg, "Inner first", ContinueMode::DoNotContinue, Duration::ZERO);
+    let inner_first_id = inner_first.id();
+    let inner_second = memo(&reg, "Inner second", ContinueMode::DoNotContinue, Duration::ZERO);
+    let inner_second_id = inner_second.id();
+    let mut inner = GroupCue::new();
+    inner.mode = GroupMode::Sequential;
+    inner.children = vec![inner_first, inner_second];
+    let inner_id = inner.id();
+    let lead = memo(&reg, "Lead", ContinueMode::DoNotContinue, Duration::ZERO);
+    let lead_id = lead.id();
+    let mut group = GroupCue::new();
+    group.mode = GroupMode::StartFirstAndEnter;
+    group.children = vec![lead, Box::new(inner)];
+    let group_id = group.id();
+    let outside = memo(&reg, "Outside", ContinueMode::DoNotContinue, Duration::ZERO);
+    let mut list = list_of(vec![Box::new(group), outside]);
+
+    // Park standby on the grandchild: the enter group parks before the
+    // sub-group and the sub-group parks on the target.
+    list.set_playhead(Some(inner_second_id)).unwrap();
+    {
+        let g = list.get(&group_id).unwrap();
+        assert_eq!(g.active_child_id(), Some(inner_id));
+        let sub = (g.child_cues().unwrap()[1].as_ref() as &dyn std::any::Any)
+            .downcast_ref::<GroupCue>()
+            .unwrap();
+        assert_eq!(sub.active_child_id(), Some(inner_second_id), "inner standby parked on the grandchild");
+    }
+
+    // GO fires the sub-group, which starts its parked child (the grandchild),
+    // not the sub-group's first child.
+    let go = transport.go(&mut list).unwrap();
+    assert_eq!(go.triggered, vec![group_id]);
+    let g = list.get_recursive(&group_id).unwrap();
+    let sub = (g.child_cues().unwrap()[1].as_ref() as &dyn std::any::Any)
+        .downcast_ref::<GroupCue>()
+        .unwrap();
+    assert!(sub.is_running());
+    // The parked grandchild ran (a zero-duration Memo completes immediately);
+    // its sibling never started.
+    assert_eq!(list.get_recursive(&inner_second_id).unwrap().state(), CueState::Completed,
+        "the parked grandchild started through the nested sub-group");
+    assert_eq!(list.get_recursive(&inner_first_id).unwrap().state(), CueState::Standby);
+    let _ = lead_id;
+}
+
+#[test]
 fn start_first_and_enter_keeps_manual_standby_until_the_last_armed_child_starts() {
     use lala_lai_lib::show::event_loop::{release_admitted_playhead, schedule_list_follows};
 
@@ -2174,7 +2227,8 @@ fn start_first_and_enter_releases_on_automatic_last_start_and_refuses_nested_add
     let outside = reg.create(&CueType::Wait).unwrap();
     let outside_id = outside.id();
     let mut list = list_of(vec![Box::new(group), outside]);
-    assert!(list.set_playhead(Some(grandchild_id)).unwrap_err().to_string().contains("direct child"));
+    assert!(list.set_playhead(Some(grandchild_id)).unwrap_err().to_string().contains("armed child"),
+        "a disabled sub-group cannot be parked into");
     assert_eq!(list.playhead_cue_id, Some(group_id));
 
     transport.go(&mut list).unwrap();

@@ -638,10 +638,12 @@ impl GroupCue {
     }
 
     fn check_start_first_child(child: &dyn Cue) -> Result<()> {
-        // These actions need cue-list routing; a direct child GO cannot supply it.
+        // Control actions need cue-list routing; a direct child GO cannot supply
+        // it. A nested Group runs recursively through its own child GO, so it is
+        // allowed (QLab runs nested groups inside Start First And Enter).
         anyhow::ensure!(
             !matches!(child.cue_type(),
-                CueType::Group | CueType::Fade | CueType::Stop | CueType::Devamp
+                CueType::Fade | CueType::Stop | CueType::Devamp
                     | CueType::Start | CueType::Pause | CueType::Resume | CueType::Load
                     | CueType::Reset | CueType::Goto | CueType::Arm | CueType::Disarm
                     | CueType::Target),
@@ -1372,6 +1374,13 @@ impl Default for GroupCue {
     }
 }
 
+/// Whether `id` is the cue itself or anywhere in its subtree.
+fn contains_cue(cue: &dyn super::traits::Cue, id: &CueId) -> bool {
+    cue.id() == *id || cue.child_cues().is_some_and(|children| {
+        children.iter().any(|child| contains_cue(child.as_ref(), id))
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Cue trait implementation
 // ---------------------------------------------------------------------------
@@ -1888,20 +1897,44 @@ impl Cue for GroupCue {
         if !matches!(self.mode, GroupMode::Sequential | GroupMode::Playlist | GroupMode::StartFirstAndEnter) {
             return false;
         }
-        let Some(position) = self.traversal_position(*child_id) else { return false };
-        if self.authored_index_at(position).is_none() {
-            return false;
+        if let Some(position) = self.traversal_position(*child_id) {
+            if self.authored_index_at(position).is_none() {
+                return false;
+            }
+            // Park immediately before the exact destination in traversal order,
+            // including when a failed shuffled admission is retried.
+            self.seq_current_id = (0..position).rev().find_map(|prior| self.authored_index_at(prior))
+                .map(|index| self.children[index].id());
+            // Pause here: a running sequence waits for the next GO instead of
+            // auto-advancing.  A standby group ignores this — start_action clears
+            // seq_done and fires from seq_current_id.
+            self.seq_done = true;
+            self.seq_post_wait_until = None;
+            return true;
         }
-        // Park immediately before the exact destination in traversal order,
-        // including when a failed shuffled admission is retried.
-        self.seq_current_id = (0..position).rev().find_map(|prior| self.authored_index_at(prior))
-            .map(|index| self.children[index].id());
-        // Pause here: a running sequence waits for the next GO instead of
-        // auto-advancing.  A standby group ignores this — start_action clears
-        // seq_done and fires from seq_current_id.
-        self.seq_done = true;
-        self.seq_post_wait_until = None;
-        true
+        // A cue nested inside a sub-group: park on the direct child that
+        // contains it and descend, so the sub-group's own standby lands on the
+        // target (QLab parks standby inside nested groups the same way).
+        for index in 0..self.children.len() {
+            if self.children[index].is_disabled() {
+                continue;
+            }
+            let contains = self.children[index].child_cues().is_some_and(|children| {
+                children.iter().any(|child| contains_cue(child.as_ref(), child_id))
+            });
+            if !contains {
+                continue;
+            }
+            if !self.children[index].set_active_child(child_id) {
+                return false;
+            }
+            self.seq_current_id = (0..index).rev().find_map(|prior| self.authored_index_at(prior))
+                .map(|prior| self.children[prior].id());
+            self.seq_done = true;
+            self.seq_post_wait_until = None;
+            return true;
+        }
+        false
     }
 
     // ── Serialisation ─────────────────────────────────────────────────────
@@ -2162,6 +2195,36 @@ mod tests {
         assert!(g.set_active_child(&first));
         assert_eq!(g.seq_current_id, None);
         assert_eq!(g.active_child_id(), Some(first));
+    }
+
+    #[test]
+    fn set_active_child_parks_inside_a_nested_subgroup() {
+        let mut inner = GroupCue::new();
+        inner.mode = GroupMode::Sequential;
+        let inner_first = MemoCue::new();
+        let inner_first_id = inner_first.id();
+        let inner_second = MemoCue::new();
+        let inner_second_id = inner_second.id();
+        inner.children = vec![Box::new(inner_first), Box::new(inner_second)];
+        let inner_id = inner.id();
+
+        let mut g = running_seq_group(2);
+        g.mode = GroupMode::StartFirstAndEnter;
+        g.children.push(Box::new(inner));
+
+        // A cue nested in the sub-group parks before the sub-group and descends.
+        let predecessor = g.children[1].id();
+        assert!(g.set_active_child(&inner_second_id));
+        assert_eq!(g.seq_current_id, Some(predecessor), "parks before the sub-group");
+        assert_eq!(g.active_child_id(), Some(inner_id), "next GO fires the sub-group");
+        let sub_group = (&*g.children[2] as &dyn std::any::Any)
+            .downcast_ref::<GroupCue>()
+            .unwrap();
+        assert_eq!(sub_group.seq_current_id, Some(inner_first_id), "inner standby parked on the target's predecessor");
+        assert_eq!(sub_group.active_child_id(), Some(inner_second_id));
+
+        // An unknown id still fails.
+        assert!(!g.set_active_child(&CueId::new_v4()));
     }
 
     #[test]
