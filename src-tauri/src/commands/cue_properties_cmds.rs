@@ -41,6 +41,7 @@ pub enum PropertyGroup {
     PictureFades,
     FadeDuration,
     FadeCurveShapes,
+    FadePath,
 }
 
 impl PropertyGroup {
@@ -69,6 +70,12 @@ impl PropertyGroup {
             ],
             Self::FadeDuration => &["fade_duration_ms"],
             Self::FadeCurveShapes => &["fade_shapes"],
+            Self::FadePath => &[
+                "target_translation",
+                "translation_waypoints",
+                "smooth_translation_path",
+                "loop_translation_path",
+            ],
         }
     }
 }
@@ -234,6 +241,14 @@ fn compatible_fade_groups(
     }
     if FadeShapes::deserialize(&source.json["fade_shapes"]).is_ok() {
         groups.push(PropertyGroup::FadeCurveShapes);
+    }
+    // An authored translation path transfers to any Fade cue, whatever cue
+    // type its target is — that is the cross-cue-type path transfer.
+    if source.json["translation_waypoints"]
+        .as_array()
+        .is_some_and(|points| !points.is_empty())
+    {
+        groups.push(PropertyGroup::FadePath);
     }
     Ok(groups)
 }
@@ -576,6 +591,85 @@ mod tests {
         for (id, original) in &destinations {
             assert_eq!(cue_json(&ws, *id), *original);
         }
+    }
+
+    #[test]
+    fn fade_paste_transfers_the_translation_path_to_another_fade_cue() {
+        use PropertyGroup::*;
+
+        let mut registry = CueRegistry::new();
+        registry.register(CueType::Fade, Box::new(FadeCueFactory));
+        let mut ws = Workspace::new("Practice");
+        let workspace_id = ws.instance_id;
+        let list = ws.active_cue_list_mut().unwrap();
+        let list_id = list.id;
+
+        // Source: a fade with an authored two-waypoint path.
+        let mut copied = FadeCue::new();
+        copied.fade_duration_ms = 2500;
+        copied.target_translation = Some(crate::engine::output_engine::VideoTranslation {
+            x: Some(0.8),
+            y: Some(0.15),
+        });
+        copied.translation_waypoints = vec![[0.4, -0.3], [0.6, 0.5]];
+        copied.smooth_translation_path = true;
+        copied.loop_translation_path = false;
+        copied.target_cue_ids = vec![Uuid::new_v4()];
+        let source = copied_fade(&copied);
+
+        // Destination: a fade targeting a different cue — the path travels
+        // across cue types because only the path fields are pasted.
+        let destination = registry
+            .from_json(json!({
+                "type": "fade",
+                "id": Uuid::new_v4(),
+                "target_cue_ids": [Uuid::new_v4()],
+                "fade_duration_ms": 900,
+                "continue_mode": "do_not_continue",
+                "stop_at_end": false,
+            }))
+            .unwrap();
+        let destination_id = destination.id();
+        let original = destination.serialize();
+        list.push(destination);
+
+        let allowed = compatible_groups(
+            &source,
+            &ws,
+            ws.active_cue_list().unwrap(),
+            &[destination_id],
+        )
+        .unwrap();
+        assert!(allowed.contains(&FadePath), "a path-bearing fade offers FadePath");
+
+        let mut history = UndoHistory::new();
+        let changed = apply_pasted_properties(
+            &mut ws,
+            &mut history,
+            &registry,
+            &source,
+            PastePropertiesRequest {
+                workspace_id,
+                cue_list_id: list_id,
+                clipboard_revision: source.revision,
+                targets: vec![destination_id],
+                groups: vec![FadePath],
+            },
+        )
+        .unwrap();
+        assert_eq!(changed, 1);
+        let pasted = ws
+            .active_cue_list()
+            .unwrap()
+            .get_recursive(&destination_id)
+            .unwrap()
+            .serialize();
+        assert_eq!(pasted["target_translation"], source.json["target_translation"]);
+        assert_eq!(pasted["translation_waypoints"], source.json["translation_waypoints"]);
+        assert_eq!(pasted["smooth_translation_path"], json!(true));
+        assert_eq!(pasted["loop_translation_path"], json!(false));
+        // Untouched fields keep their destination values.
+        assert_eq!(pasted["fade_duration_ms"], original["fade_duration_ms"]);
     }
 
     #[test]

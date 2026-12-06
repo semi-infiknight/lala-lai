@@ -17,6 +17,7 @@ const labels: Record<CuePropertyGroup, string> = {
   picture_fades: "Picture fade-in and fade-out",
   fade_duration: "Fade duration",
   fade_curve_shapes: "Fade curve shapes",
+  fade_path: "Translation path (destination and waypoints)",
 };
 
 export function PasteCuePropertiesDialog({ targets, onClose, onRefresh }: {

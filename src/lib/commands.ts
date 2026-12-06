@@ -236,7 +236,7 @@ export const pasteCue = (afterCueId?: CueId | null) =>
   invoke<CueId>("paste_cue", { afterCueId: afterCueId ?? null });
 
 export type CuePropertyGroup = "color" | "waits" | "audio_level" | "audio_matrix" | "audio_fades" | "audio_clip_window" | "pan" | "rate"
-  | "picture_geometry" | "picture_layer" | "picture_fades" | "fade_duration" | "fade_curve_shapes";
+  | "picture_geometry" | "picture_layer" | "picture_fades" | "fade_duration" | "fade_curve_shapes" | "fade_path";
 
 export interface CuePropertiesPreview {
   workspace_id: string;
