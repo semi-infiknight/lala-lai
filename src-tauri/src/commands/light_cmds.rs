@@ -15,8 +15,9 @@ use crate::engine::dmx_engine::{ChannelWidth, DmxChannelLevel, DmxSnapshot};
 use crate::engine::dmx_sink::{UniverseOutput, DMX_UNIVERSE_SIZE};
 use crate::engine::fixture::{
     builtin_fixture_types, check_color_patch, find_conflicts,
-    fixture_spans_overlap, validate_fixture_profile, FixtureColorChannels, FixtureColorModel,
-    FixtureConflict, FixtureGroup, FixtureType, PatchedChannel, PatchedFixture,
+    fixture_spans_overlap, rgb_plus_split, validate_fixture_profile, FixtureColorChannels,
+    FixtureColorModel, FixtureConflict, FixtureGroup, FixtureType, ParamKind, PatchedChannel,
+    PatchedFixture,
 };
 use crate::engine::DmxEngine;
 use crate::fixture_library::{self, FixtureLibrary, FixtureLibraryEntry};
@@ -521,7 +522,38 @@ fn fixture_color_levels(
         return Err("Fixture patch changed. Refresh the Dashboard before applying color".into());
     }
     check_color_patch(&ws.fixtures, &[FixtureColorChannels { id: fixture_id, channels: current }], model)?;
-    Ok(current.into_iter().zip(levels).collect())
+    Ok(color_channel_levels(fixture, current, levels, model))
+}
+
+/// Zip the resolved color channels with their levels. For the RGB model on a
+/// fixture with White/Amber channels, QLab-style RGB+ auto-mix extracts the
+/// white and amber content and drives those channels too.
+fn color_channel_levels(
+    fixture: &PatchedFixture,
+    channels: [PatchedChannel; 3],
+    levels: [f64; 3],
+    model: FixtureColorModel,
+) -> Vec<DmxChannelLevel> {
+    if model != FixtureColorModel::Rgb {
+        return channels.into_iter().zip(levels).collect();
+    }
+    // Auto-mix only when the fixture actually has White/Amber emitters; a
+    // plain RGB fixture receives the picked levels unchanged.
+    let extras = fixture.rgb_plus_channels();
+    if extras.is_empty() {
+        return channels.into_iter().zip(levels).collect();
+    }
+    let (rgb, white, amber) = rgb_plus_split(levels);
+    let mut out: Vec<DmxChannelLevel> = channels.into_iter().zip(rgb).collect();
+    for (role, channel) in extras {
+        let level = match role {
+            ParamKind::White => white,
+            ParamKind::Amber => amber,
+            _ => continue,
+        };
+        out.push((channel, level));
+    }
+    out
 }
 
 /// Apply a group mix only when the exact ordered patch still matches the Dashboard.
@@ -556,7 +588,13 @@ fn group_color_levels(
     if current.as_slice() != expected {
         return Err("Fixture group or patch changed. Refresh the Dashboard before applying color.".into());
     }
-    Ok(current.into_iter().flat_map(|member| member.channels.into_iter().zip(levels)).collect())
+    let mut out = Vec::new();
+    for member in current {
+        let fixture = ws.fixtures.iter().find(|fixture| fixture.id == member.id)
+            .ok_or("A member of the fixture group is no longer patched.")?;
+        out.extend(color_channel_levels(fixture, member.channels, levels, model));
+    }
+    Ok(out)
 }
 
 fn check_color_levels(levels: [f64; 3], model: FixtureColorModel) -> Result<(), String> {
@@ -794,5 +832,60 @@ mod tests {
         assert!(resolve(&ws).unwrap_err().contains("no longer patched"));
         ws.fixture_groups.clear();
         assert!(resolve(&ws).unwrap_err().contains("group was removed"));
+    }
+
+    #[test]
+    fn rgb_fixture_with_white_amber_channels_gets_rgb_plus_auto_mix() {
+        let rgbw = builtin_fixture_types().into_iter().find(|f| f.name == "RGBW (4ch)").unwrap();
+        let fixture = PatchedFixture::new("Wash", 5, 401, rgbw);
+        let id = fixture.id;
+        let channels = fixture.color_channels(FixtureColorModel::Rgb).unwrap();
+        let mut ws = Workspace::new("Show");
+        ws.fixtures.push(fixture);
+
+        // Pastel red: half white content extracted onto the White channel.
+        let levels = fixture_color_levels(&ws, ws.instance_id, id, channels, [0.75, 0.5, 0.5], FixtureColorModel::Rgb).unwrap();
+        assert_eq!(levels, vec![
+            (PatchedChannel::adjacent(5, 400, ChannelWidth::Bit8), 0.25),
+            (PatchedChannel::adjacent(5, 401, ChannelWidth::Bit8), 0.0),
+            (PatchedChannel::adjacent(5, 402, ChannelWidth::Bit8), 0.0),
+            (PatchedChannel::adjacent(5, 403, ChannelWidth::Bit8), 0.5),
+        ]);
+
+        // Plain RGB fixture keeps exactly three channels.
+        let rgb = builtin_fixture_types().into_iter().find(|f| f.name == "RGB (3ch)").unwrap();
+        let fixture = PatchedFixture::new("Plain", 5, 410, rgb);
+        let id = fixture.id;
+        let channels = fixture.color_channels(FixtureColorModel::Rgb).unwrap();
+        ws.fixtures.push(fixture);
+        let levels = fixture_color_levels(&ws, ws.instance_id, id, channels, [1.0, 1.0, 1.0], FixtureColorModel::Rgb).unwrap();
+        assert_eq!(levels.len(), 3);
+
+        // Non-RGB models never auto-mix.
+        let rgba = builtin_fixture_types().into_iter().find(|f| f.name == "RGBA (4ch)").unwrap();
+        let fixture = PatchedFixture::new("Amber unit", 5, 420, rgba);
+        let id = fixture.id;
+        let channels = fixture.color_channels(FixtureColorModel::Rgb).unwrap();
+        ws.fixtures.push(fixture);
+        let levels = fixture_color_levels(&ws, ws.instance_id, id, channels, [1.0, 0.5, 0.0], FixtureColorModel::Rgb).unwrap();
+        assert_eq!(levels, vec![
+            (PatchedChannel::adjacent(5, 419, ChannelWidth::Bit8), 0.0),
+            (PatchedChannel::adjacent(5, 420, ChannelWidth::Bit8), 0.0),
+            (PatchedChannel::adjacent(5, 421, ChannelWidth::Bit8), 0.0),
+            (PatchedChannel::adjacent(5, 422, ChannelWidth::Bit8), 1.0),
+        ]);
+
+        // A group of RGBW fixtures auto-mixes every member.
+        let group = FixtureGroup::new("Wash group", vec![id_of(&ws, "Wash")]);
+        let group_id = group.id;
+        ws.fixture_groups.push(group);
+        let expected = ws.fixture_groups[0].color_channels(&ws.fixtures, FixtureColorModel::Rgb).unwrap();
+        let levels = group_color_levels(&ws, ws.instance_id, group_id, FixtureColorModel::Rgb, &expected, [1.0, 1.0, 1.0]).unwrap();
+        assert_eq!(levels.len(), 4);
+        assert_eq!(levels[3], (PatchedChannel::adjacent(5, 403, ChannelWidth::Bit8), 1.0));
+    }
+
+    fn id_of(ws: &Workspace, label: &str) -> Uuid {
+        ws.fixtures.iter().find(|f| f.label == label).unwrap().id
     }
 }

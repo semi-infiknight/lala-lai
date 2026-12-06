@@ -244,7 +244,7 @@ pub struct FixtureColorChannels {
     pub channels: [PatchedChannel; 3],
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FixtureColorModel {
     Cmy,
@@ -355,6 +355,38 @@ impl PatchedFixture {
         let [first, second, third] = model.roles();
         Ok([resolve(first)?, resolve(second)?, resolve(third)?])
     }
+
+    /// White and Amber channels patched on this fixture, for RGB+ auto-mix.
+    pub(crate) fn rgb_plus_channels(&self) -> Vec<(ParamKind, PatchedChannel)> {
+        let mut out = Vec::new();
+        for role in [ParamKind::White, ParamKind::Amber] {
+            let Some((index, _)) = self
+                .fixture_type
+                .parameters
+                .iter()
+                .enumerate()
+                .find(|(_, param)| param.kind == role)
+            else {
+                continue;
+            };
+            if let Some(channel) = self.resolve_channel(index) {
+                out.push((role, channel));
+            }
+        }
+        out
+    }
+}
+
+/// QLab-style RGB+ auto-mix: split an RGB mix into the white content (the
+/// shared minimum of the three channels) and an amber content (approximated
+/// as spectral 1.0 / 0.5 / 0.0, usable only while no blue remains after the
+/// white extraction). Returns `(rgb, white, amber)`.
+pub(crate) fn rgb_plus_split(rgb: [f64; 3]) -> ([f64; 3], f64, f64) {
+    let [r, g, b] = rgb.map(|value| value.clamp(0.0, 1.0));
+    let white = r.min(g).min(b);
+    let (r, g, b) = (r - white, g - white, b - white);
+    let amber = if b <= 0.02 { r.min(g / 0.5) } else { 0.0 };
+    ([(r - amber).max(0.0), (g - 0.5 * amber).max(0.0), b], white, amber)
 }
 
 /// A named set of fixtures driven together by a Light Cue: one colour /
@@ -654,6 +686,46 @@ mod tests {
         let rgbaw = types.iter().find(|t| t.name == "RGBAW+UV (6ch)").unwrap();
         assert_eq!(rgbaw.footprint(), 6);
         assert!(rgbaw.parameters.iter().any(|p| p.kind == ParamKind::Uv));
+    }
+
+    #[test]
+    fn rgb_plus_split_extracts_white_then_amber() {
+        // Pure white rides the white channel only.
+        let (rgb, white, amber) = rgb_plus_split([1.0, 1.0, 1.0]);
+        assert_eq!((rgb, white, amber), ([0.0, 0.0, 0.0], 1.0, 0.0));
+        // Pure amber (spectral 1.0 / 0.5 / 0.0) rides the amber channel only.
+        let (rgb, white, amber) = rgb_plus_split([1.0, 0.5, 0.0]);
+        assert_eq!((rgb, white, amber), ([0.0, 0.0, 0.0], 0.0, 1.0));
+        // Saturated red has no white or amber content.
+        let (rgb, white, amber) = rgb_plus_split([1.0, 0.0, 0.0]);
+        assert_eq!((rgb, white, amber), ([1.0, 0.0, 0.0], 0.0, 0.0));
+        // Blue content blocks the amber approximation (white still extracts).
+        let (rgb, white, amber) = rgb_plus_split([1.0, 0.5, 0.5]);
+        assert_eq!((rgb, white, amber), ([0.5, 0.0, 0.0], 0.5, 0.0));
+        // Pastel = white + a saturated remainder.
+        let (rgb, white, amber) = rgb_plus_split([0.75, 0.5, 0.5]);
+        assert_eq!((rgb, white, amber), ([0.25, 0.0, 0.0], 0.5, 0.0));
+        // Out-of-range input is clamped first.
+        let (rgb, white, amber) = rgb_plus_split([2.0, -1.0, 0.5]);
+        assert_eq!((rgb, white, amber), ([1.0, 0.0, 0.5], 0.0, 0.0));
+    }
+
+    #[test]
+    fn rgb_plus_channels_resolves_white_and_amber_slots() {
+        let rgbw = builtin_fixture_types().into_iter().find(|t| t.name == "RGBW (4ch)").unwrap();
+        let fixture = PatchedFixture::new("Wash", 1, 10, rgbw);
+        let extras = fixture.rgb_plus_channels();
+        assert_eq!(extras.len(), 1);
+        assert_eq!(extras[0].0, ParamKind::White);
+        assert_eq!(extras[0].1, PatchedChannel::adjacent(1, 12, ChannelWidth::Bit8));
+
+        let rgb = builtin_fixture_types().into_iter().find(|t| t.name == "RGB (3ch)").unwrap();
+        assert!(PatchedFixture::new("Plain", 1, 10, rgb).rgb_plus_channels().is_empty());
+
+        let rgbaw = builtin_fixture_types().into_iter().find(|t| t.name == "RGBAW+UV (6ch)").unwrap();
+        let fixture = PatchedFixture::new("Full", 1, 10, rgbaw);
+        let roles: Vec<ParamKind> = fixture.rgb_plus_channels().into_iter().map(|(role, _)| role).collect();
+        assert_eq!(roles, vec![ParamKind::White, ParamKind::Amber]);
     }
 
     #[test]
