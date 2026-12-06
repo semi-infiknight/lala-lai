@@ -391,13 +391,22 @@ fn map_cue(
             if !source.is_null() && source.as_f64() != Some(0.0) {
                 let ms = source.as_f64().map(|seconds| (seconds * 1000.0).round())
                     .filter(|ms| (i64::MIN as f64..i64::MAX as f64).contains(ms));
-                if let Some(ms) = ms {
+                // A Load Time aimed at exactly one cue is a sequence offset:
+                // the native timed Load applies it directly, so keep the cue
+                // armed. Anything else (no target, several targets, unparsable
+                // time) still lands in review.
+                let single_target = load["target_cue_ids"].as_array().is_some_and(|ids| ids.len() == 1);
+                if let (Some(ms), true) = (ms, single_target) {
                     load["load_time_ms"] = json!(ms as i64);
+                } else {
+                    if let Some(ms) = ms {
+                        load["load_time_ms"] = json!(ms as i64);
+                    }
+                    load["is_disabled"] = json!(true);
+                    let warning = format!("Review the QLab Load Time of {source} seconds and its target before arming this Load cue.");
+                    cues::add_note(load.as_object_mut().expect("control conversion produces an object"), &warning);
+                    note = Some(warning);
                 }
-                load["is_disabled"] = json!(true);
-                let warning = format!("Review the QLab Load Time of {source} seconds and its target before arming this Load cue.");
-                cues::add_note(load.as_object_mut().expect("control conversion produces an object"), &warning);
-                note = Some(warning);
             }
             load
         }
@@ -916,6 +925,35 @@ mod tests {
             assert_eq!(mapped["is_disabled"], flagged);
             assert_eq!(report.last().unwrap().note.is_some(), flagged);
         }
+    }
+
+    #[test]
+    fn qlab_timed_load_with_one_target_applies_the_offset_instead_of_review() {
+        let patches = Patches::default();
+        let outputs = VideoOutputs::default();
+        let pans = std::collections::HashMap::new();
+        let mut ctx = MapContext {
+            legacy_v3: false, modern_group_modes: true, patches: &patches,
+            outputs: &outputs, pan_starts: &pans,
+        };
+        let target = "47b93380-a2d5-4c88-8eb4-21b2050f161e";
+        let mut report = vec![];
+        let mapped = map_cue(&json!({
+            "__class__":"LoadCue", "loadTime": 3.125, "armed": true,
+            "cueTargetUniqueID": target,
+        }), &mut ctx, &mut report, &mut CueMetadata::default(), true);
+        assert_eq!(mapped["type"], "load");
+        assert_eq!(mapped["load_time_ms"], json!(3125));
+        assert_eq!(mapped["target_cue_ids"], json!([target]));
+        assert_ne!(mapped["is_disabled"], json!(true), "single-target timed loads stay armed");
+        assert!(report.last().map(|c| c.note.is_none()).unwrap_or(true));
+        // Two targets (or none) still go to review.
+        let mut report = vec![];
+        let mapped = map_cue(&json!({"__class__":"LoadCue", "loadTime": -1.25, "armed":true}),
+            &mut ctx, &mut report, &mut CueMetadata::default(), true);
+        assert_eq!(mapped["load_time_ms"], json!(-1250));
+        assert_eq!(mapped["is_disabled"], json!(true));
+        assert!(report.last().unwrap().note.is_some());
     }
 
     #[test]
