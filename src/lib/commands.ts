@@ -849,6 +849,8 @@ export const applyWorkspaceSettings = (expected: SettingsSnapshot, settings: Par
 export const previewPointMix = (layout: PointMix, outputs: number) =>
   invoke<number[]>("preview_point_mix", { layout, outputs });
 export const listAudioMaps = () => invoke<AudioMapLibrary>("list_audio_maps");
+export const readCueLevels = (workspaceId: string, cueId: string) =>
+  invoke<number[] | null>("read_cue_levels", { workspaceId, cueId });
 export const readAudioMapPeaks = (workspaceId: string, patch: AudioMapPatch) =>
   invoke<number[] | null>("read_audio_map_peaks", { workspaceId, patch });
 export const saveAudioMap = (workspaceId: string, previous: AudioMap | null, patch: AudioMapPatch, name: string, marks: AudioMark[]) =>

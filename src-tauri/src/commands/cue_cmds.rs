@@ -2038,6 +2038,35 @@ pub fn audition_running(voice_id: Uuid, state: State<'_, AppState>) -> Result<bo
     state.audio_engine.audition_running(voice_id)
 }
 
+/// Per-cue live meter: the running (or paused) voice's average level per
+/// metered channel in dBFS, regardless of which device it routes to. Video
+/// cues meter their paired soundtrack voice. `Ok(None)` when the cue has no
+/// running voice.
+#[tauri::command]
+pub fn read_cue_levels(workspace_id: Uuid, cue_id: Uuid, state: State<'_, AppState>) -> Result<Option<Vec<f64>>, String> {
+    let ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    if ws.instance_id != workspace_id {
+        return Err("The workspace changed. Refresh and retry.".into());
+    }
+    let Some(cue) = ws.cue_lists.iter().find_map(|list| list.get_recursive(&cue_id)) else {
+        return Ok(None);
+    };
+    let Some(voice) = cue.playing_voice_id() else { return Ok(None) };
+    let audio_voice = if cue.is_visual() {
+        match state.output_engine.video_audio_voice(voice) {
+            Some(id) => id,
+            None => return Ok(None),
+        }
+    } else {
+        voice
+    };
+    Ok(state.audio_engine.voice_levels(audio_voice).map(|(_, rms)| {
+        rms.iter()
+            .map(|&level| if level > 0.0 { 20.0 * f64::from(level).log10() } else { f64::NEG_INFINITY })
+            .collect()
+    }))
+}
+
 // ---------------------------------------------------------------------------
 // Video file management
 // ---------------------------------------------------------------------------

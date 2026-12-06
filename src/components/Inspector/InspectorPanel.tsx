@@ -18,6 +18,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { BasicsTab } from "./BasicsTab";
 import { TimeTab } from "./TimeTab";
 import { LevelsTab } from "./LevelsTab";
+import { CueLevelMeters } from "./CueLevelMeters";
 import { AudioTrimTab } from "./AudioTrimTab";
 import { AudioEffectsTab } from "./AudioEffectsTab";
 import { FadeTab } from "./FadeTab";
@@ -321,7 +322,11 @@ export function InspectorPanel({ selectedCue, selectedCueIds, onRefresh, onOpenE
           />
         )}
         {activeTab === "levels" && (isAudio || isVideo) && (
-          <LevelsTab cue={cueData as AudioCueData | VideoCueData} isAudio={isAudio} onSave={save} onPointMix={savePointMix} />
+          <>
+            <CueLevelMeters workspaceId={workspaceId} cueId={cueData.id}
+              active={selectedCue?.state === "running" || selectedCue?.state === "paused"} />
+            <LevelsTab cue={cueData as AudioCueData | VideoCueData} isAudio={isAudio} onSave={save} onPointMix={savePointMix} />
+          </>
         )}
         {activeTab === "trim" && isAudio && (
           <AudioTrimTab key={cueData.id} cue={cueData as AudioCueData} onSaveMain={trim_db => save({ trim_db })}
