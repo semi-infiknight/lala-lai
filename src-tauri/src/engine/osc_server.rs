@@ -4886,7 +4886,7 @@ mod tests {
         // notices the closed socket asynchronously, so allow a generous window
         // on loaded CI runners.
         drop(stream);
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(30);
         while tcp_connection(peer).is_some() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
