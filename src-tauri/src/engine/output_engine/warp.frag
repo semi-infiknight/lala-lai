@@ -8,8 +8,8 @@ uniform vec4  u_trim;
 uniform vec4  u_feather;
 uniform int   u_region_count;
 // x, y, right, bottom in normalized top-left coordinates.
-uniform vec4  u_region_source[8];
-uniform vec4  u_region_destination[8];
+uniform vec4  u_region_source[16];
+uniform vec4  u_region_destination[16];
 // Shared source span, signed axis (0 off; +/-1 X; +/-2 Y), inverse gamma.
 uniform vec4 u_paired_feather;
 out vec4 color;

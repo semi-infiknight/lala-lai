@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { OutputRegion } from "../../lib/types";
 import "./outputRegion.css";
 
-const MAX_REGIONS = 8;
+const MAX_REGIONS = 16;
 const FULL_RECT = ["0", "0", "100", "100"] as const;
 const axes = ["Left", "Top", "Width", "Height"] as const;
 const planes = ["source", "destination"] as const;

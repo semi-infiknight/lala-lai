@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 // Keep this limit in sync with the arrays in warp.frag and the region editor.
-pub(super) const MAX_REGIONS: usize = 8;
+pub(super) const MAX_REGIONS: usize = 16;
 const EXTENT: u16 = 10_000;
 const FULL_RASTER: [u16; 4] = [0, 0, EXTENT, EXTENT];
 
@@ -112,7 +112,7 @@ impl TryFrom<Vec<OutputRegion>> for OutputRegions {
 
     fn try_from(regions: Vec<OutputRegion>) -> Result<Self, Self::Error> {
         if regions.len() > MAX_REGIONS {
-            return Err("An output can have at most eight regions");
+            return Err("An output can have at most sixteen regions");
         }
         if regions
             .iter()
@@ -264,8 +264,14 @@ mod tests {
         }
         let repeated = json!({"source": source, "destination": source});
         assert!(
-            serde_json::from_value::<OutputRegions>(json!(vec![repeated; MAX_REGIONS + 1]))
+            serde_json::from_value::<OutputRegions>(json!(vec![repeated.clone(); MAX_REGIONS + 1]))
                 .is_err()
         );
+        // The full sixteen-region blend array is accepted and round-trips.
+        let full = serde_json::from_value::<OutputRegions>(json!(vec![repeated.clone(); MAX_REGIONS]))
+            .expect("sixteen regions fit");
+        assert_eq!(full.count, 16);
+        let saved = serde_json::to_value(&full).unwrap();
+        assert_eq!(saved.as_array().unwrap().len(), 16);
     }
 }
