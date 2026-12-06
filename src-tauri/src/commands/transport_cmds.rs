@@ -1212,6 +1212,17 @@ fn broadcast_current_cue_event(event: &str, cue: &dyn crate::cue::traits::Cue) {
             unique_id: cue.id(),
             cue_type: cue.cue_type().qlab_name(),
         }));
+        // QLab also fires the set-change events alongside the per-cue event.
+        let set_event = match event {
+            "cue/start" | "auditionGo" | "go" => Some("runningCuesChanged"),
+            "cue/stop" => Some("runningCuesChanged"),
+            "cue/pause" => Some("pausedCuesChanged"),
+            "cue/resume" => Some("runningCuesChanged"),
+            _ => None,
+        };
+        if let Some(set_event) = set_event {
+            crate::engine::osc_broadcast::broadcast_current(set_event, None);
+        }
     }
 }
 

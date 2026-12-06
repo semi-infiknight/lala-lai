@@ -77,7 +77,9 @@ Cue properties are addressed by name in OSC and in the settings-transfer file:
   IP:port.
 - Wall-clock cue: Inspector → Triggers → Wall clock, arm the schedule.
 - Watch the broadcast channel: `/listen` also emits `cue/armed`,
-  `cue/disarmed`, `cue/pause` and `cue/resume` alongside the transport events.
+  `cue/disarmed`, `cue/pause`, `cue/resume`, `cue/flagged` / `cue/unflagged`,
+  and the set-change events `runningCuesChanged` / `pausedCuesChanged`
+  alongside the transport events.
 - Timed MSC: a MIDI Show Control GO with command `0x04` and a five-byte time
   value (hh mm ss ff at 30 fps) fires the addressed cue after that delay.
 

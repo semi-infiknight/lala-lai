@@ -73,6 +73,7 @@ pub(super) fn edit_flag(
     flagged: bool,
     history: Option<&mut UndoHistory>,
 ) -> Result<bool, String> {
+    let ws_id = ws.instance_id;
     let list = ws.cue_list_by_id_mut(list_id).ok_or("Unknown cue list")?;
     list.get_recursive(&cue_id).ok_or("Unknown cue in this list")?;
     let previous = list.flagged_cues.contains(&cue_id);
@@ -89,6 +90,22 @@ pub(super) fn edit_flag(
         list.flagged_cues.insert(cue_id);
     } else {
         list.flagged_cues.remove(&cue_id);
+    }
+    if let Some(cue) = list.get_recursive(&cue_id) {
+        if crate::engine::osc_broadcast::has_listeners() {
+            let (number, name, id, cue_type) =
+                (cue.number().unwrap_or("").to_owned(), cue.name().to_owned(), cue.id(), cue.cue_type().qlab_name().to_owned());
+            crate::engine::osc_broadcast::broadcast(
+                ws_id,
+                if flagged { "cue/flagged" } else { "cue/unflagged" },
+                Some(crate::engine::osc_broadcast::CueEventArgs {
+                    number: &number,
+                    name: &name,
+                    unique_id: id,
+                    cue_type: &cue_type,
+                }),
+            );
+        }
     }
     ws.mark_modified();
     Ok(true)

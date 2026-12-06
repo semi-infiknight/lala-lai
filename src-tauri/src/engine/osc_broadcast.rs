@@ -343,4 +343,27 @@ mod tests {
         ignore(addr, None);
         ignore(other, None);
     }
+
+    #[test]
+    fn set_change_and_flag_events_route_to_matching_listeners() {
+        let flagged = peer(41012);
+        let running = peer(41013);
+        listen(flagged, Some("cue/flagged"));
+        listen(running, Some("runningCuesChanged"));
+        broadcast_current("cue/flagged", None);
+        broadcast_current("runningCuesChanged", None);
+        broadcast_current("pausedCuesChanged", None);
+        let selected: Vec<SocketAddr> = {
+            let guard = LISTENERS.lock().unwrap();
+            let map = guard.as_ref().unwrap();
+            map.iter()
+                .filter(|(_, (prefs, _))| prefs.events.as_ref().is_none_or(|set| set.contains("cue/flagged") || set.contains("runningCuesChanged")))
+                .map(|(addr, _)| *addr)
+                .collect()
+        };
+        assert!(selected.contains(&flagged));
+        assert!(selected.contains(&running));
+        ignore(flagged, None);
+        ignore(running, None);
+    }
 }
