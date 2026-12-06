@@ -287,6 +287,9 @@ impl Transport {
         } else {
             Vec::new()
         };
+        // Fade cues nested in a fired group start via the group's own child GO,
+        // bypassing the per-cue wiring above — wire their targets here too.
+        super::crossfade::wire_fade_subtree(cue_list, &self.context, &cue_id);
 
         // Devamp Cues: release the current slice loop on every target voice.
         // The engines act at the next slice boundary, so ordering with

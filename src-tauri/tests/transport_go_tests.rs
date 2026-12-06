@@ -2472,6 +2472,57 @@ fn set_gain_count(log: &CallLog) -> usize {
 }
 
 #[test]
+fn fade_child_inside_a_timeline_group_targets_a_sibling_cue_directly() {
+    // A Fade child of a Simultaneous/Timeline group is started by the group's
+    // own GO, which used to bypass the transport's fade wiring — the fade ran
+    // with zero target voices and did nothing. It must now drive its target.
+    let reg = full_registry();
+    let (ctx, _rx, log) = recording_context();
+    let tick_ctx = ctx.clone();
+    let mut transport = Transport::new(ctx);
+
+    let audio = preloaded_audio(&reg);
+    let audio_id = audio.id();
+    let mut fade = FadeCue::new();
+    fade.target_cue_ids = vec![audio_id];
+    fade.target_volume_db = -60.0;
+    fade.fade_duration_ms = 30;
+    fade.set_continue_mode(ContinueMode::DoNotContinue);
+    let fade_id = fade.id();
+
+    let mut group = GroupCue::new();
+    group.mode = GroupMode::Simultaneous;
+    group.children.push(audio);
+    group.children.push(Box::new(fade));
+    let group_id = group.id();
+    let mut list = list_of(vec![Box::new(group)]);
+    list.playhead_cue_id = Some(group_id);
+
+    let go = transport.go(&mut list).unwrap();
+    assert_eq!(go.triggered, [group_id]);
+    {
+        let g = list.get_recursive(&group_id).unwrap();
+        let children = g.child_cues().unwrap();
+        assert_eq!(children.len(), 2);
+        assert!(children.iter().all(|c| c.is_running()), "both timeline children start at once");
+    }
+
+    let before = set_gain_count(&log);
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_millis(200) {
+        if let Some(fc) = list.get_mut_recursive(&fade_id) {
+            let _ = fc.tick(&tick_ctx);
+        }
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    let applied = set_gain_count(&log) - before;
+    assert!(
+        applied >= 1,
+        "the nested fade must drive set_voice_gain on its target (got {applied} — 0 means it was never wired)"
+    );
+}
+
+#[test]
 fn fade_targeting_a_group_fades_every_child_voice() {
     // Regression: a Fade cue targeting a Group did nothing — the transport only
     // looked at top-level cues and only knew how to read a single Audio voice,

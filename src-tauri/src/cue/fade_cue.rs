@@ -398,6 +398,10 @@ pub struct FadeCue {
     // Runtime — injected by transport after go()
     /// (audio_voice_id, start_gain, start_pan) for each audio/video audio-track target.
     target_voices: Vec<(Uuid, f32, f32)>,
+    /// Set once the transport wired this fade's target voices (see
+    /// `Cue::fade_needs_target_wiring`); a Fade child of a group is wired from
+    /// the list level, not the GO path.
+    targets_wired: bool,
     unbound_rate: Option<f32>,
     rate_needs_tick: bool,
     rate_runs: Vec<RateFade>,
@@ -481,6 +485,7 @@ impl FadeCue {
             crossfade_into: None,
             is_disabled: false,
             target_voices: Vec::new(),
+            targets_wired: false,
             unbound_rate: None,
             rate_needs_tick: false,
             rate_runs: Vec::new(),
@@ -889,6 +894,7 @@ impl Cue for FadeCue {
         self.elapsed_before_pause = Duration::ZERO;
         self.action_elapsed_before_pause = Duration::ZERO;
         self.target_voices = Vec::new();
+        self.targets_wired = false;
         self.visual_targets = Vec::new();
         self.crossfade = FadeCrossfade::None;
         self.awaiting_picture = false;
@@ -1027,6 +1033,7 @@ impl Cue for FadeCue {
         self.elapsed_before_pause = Duration::ZERO;
         self.action_elapsed_before_pause = Duration::ZERO;
         self.target_voices = Vec::new();
+        self.targets_wired = false;
         self.visual_targets = Vec::new();
         self.crossfade = FadeCrossfade::None;
         self.awaiting_picture = false;
@@ -1342,6 +1349,14 @@ impl Cue for FadeCue {
     fn set_target_cue(&mut self, id: CueId, label: Option<String>) {
         self.target_cue_ids = vec![id];
         self.target_cue_numbers = vec![label.unwrap_or_default()];
+    }
+
+    fn fade_needs_target_wiring(&self) -> bool {
+        self.fade_specification().is_some() && !self.targets_wired
+    }
+
+    fn mark_fade_wired(&mut self) {
+        self.targets_wired = true;
     }
 
     fn fade_specification(&self) -> Option<FadeAction> {

@@ -935,6 +935,9 @@ fn tick(
                 group_child_changed = true;
                 all_crossfade_started.extend(started);
             }
+            // Fade children a Sequential group fires during ticks never pass
+            // through the transport's GO path — wire their targets here.
+            crate::show::crossfade::wire_running_fades(cl, &tick_ctx);
         }
 
         // 5a. A `stop_at_end` Fade that just finished asks (via take_fade_stop_targets)

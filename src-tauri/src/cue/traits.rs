@@ -430,6 +430,18 @@ pub trait Cue: Send + std::any::Any {
         None
     }
 
+    /// Fade Cue only: whether the transport still has to wire this fade's
+    /// target voices (true until the transport's fade setup ran for it —
+    /// a Fade child inside a group is started by the group itself and needs
+    /// this wiring from the list level).
+    fn fade_needs_target_wiring(&self) -> bool {
+        false
+    }
+
+    /// Fade Cue only: mark the fade's targets as wired (see
+    /// [`fade_needs_target_wiring`](Cue::fade_needs_target_wiring)).
+    fn mark_fade_wired(&mut self) {}
+
     /// Enabled high-pass and low-pass filters keyed by their saved identities.
     fn audio_filter_cutoffs(&self) -> Vec<(CueId, f32)> {
         Vec::new()

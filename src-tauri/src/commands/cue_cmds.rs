@@ -2875,7 +2875,7 @@ mod tests {
         use super::{audition_fade_clips, GroupTimelineOwner};
         use crate::{
             cue::{
-                audio_cue::AudioCue, fade_cue::FadeCue, memo_cue::MemoCue, traits::Cue,
+                audio_cue::AudioCue, fade_cue::FadeCue, traits::Cue,
             },
             show::{cue_list::CueList, Workspace},
         };
