@@ -10,7 +10,9 @@
 //! 3. libmpv → temp WAV → symphonia   (handles anything ffmpeg can read: MP2,
 //!    unusual MPEG encodings, edge-case containers)
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
 use symphonia::core::audio::{AudioBufferRef, Signal};
@@ -332,4 +334,97 @@ fn decode_via_mpv(path: &Path) -> Result<Option<(Vec<f32>, u16, u32)>> {
             path.display()
         )
     })
+}
+
+// ---------------------------------------------------------------------------
+// Shared decode cache (QLab's "shared sound objects")
+// ---------------------------------------------------------------------------
+
+/// One decode per file, shared by every cue that references it. Keyed by
+/// path + length + mtime so an edited file re-decodes; bounded, evicting the
+/// oldest entry first.
+pub type DecodeCache = Mutex<std::collections::HashMap<(PathBuf, u64, u64), crate::cue::decoded_audio::DecodedAudio>>;
+
+pub const DECODE_CACHE_MAX_ENTRIES: usize = 16;
+
+/// Decode `path`'s audio track, serving repeat calls from `cache` (the returned
+/// samples are the same allocation — `Arc`-shared, not copied).
+pub fn decode_audio_track_cached(
+    path: &Path,
+    cache: &DecodeCache,
+) -> Result<Option<crate::cue::decoded_audio::DecodedAudio>> {
+    let meta = std::fs::metadata(path)?;
+    let mtime = meta.modified().ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let key = (path.to_path_buf(), meta.len(), mtime);
+    if let Some(hit) = cache.lock().unwrap().get(&key) {
+        return Ok(Some(hit.clone()));
+    }
+    let Some((samples, channels, rate)) = decode_audio_track(path)? else {
+        return Ok(None);
+    };
+    let duration = Duration::from_secs_f64(
+        samples.len() as f64 / channels.max(1) as f64 / rate.max(1) as f64,
+    );
+    let entry = (Arc::new(samples), channels, rate, duration);
+    let mut guard = cache.lock().unwrap();
+    if guard.len() >= DECODE_CACHE_MAX_ENTRIES {
+        if let Some(oldest) = guard.keys().next().cloned() {
+            guard.remove(&oldest);
+        }
+    }
+    guard.insert(key, entry.clone());
+    Ok(Some(entry))
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    fn write_wav(path: &Path, freq_scale: f32, frames: u32) {
+        let spec = hound::WavSpec { channels: 1, sample_rate: 8_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut writer = hound::WavWriter::create(path, spec).unwrap();
+        for i in 0..frames {
+            let v = ((i as f32 * freq_scale) % 100.0) as i16 * 100;
+            writer.write_sample(v).unwrap();
+        }
+        writer.finalize().unwrap();
+    }
+
+    #[test]
+    fn repeat_decodes_share_one_allocation_and_edits_redecode() {
+        let dir = std::env::temp_dir().join(format!("lala-lai-decode-cache-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tone.wav");
+        write_wav(&path, 1.0, 800);
+        let cache = DecodeCache::default();
+        let first = decode_audio_track_cached(&path, &cache).unwrap().unwrap();
+        let second = decode_audio_track_cached(&path, &cache).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&first.0, &second.0), "second decode must reuse the cached Arc");
+        assert_eq!(cache.lock().unwrap().len(), 1);
+
+        // Change the file (size differs) → a fresh decode.
+        write_wav(&path, 2.0, 1600);
+        let third = decode_audio_track_cached(&path, &cache).unwrap().unwrap();
+        assert!(!Arc::ptr_eq(&first.0, &third.0), "edited file must re-decode");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn cache_stays_bounded() {
+        let dir = std::env::temp_dir().join(format!("lala-lai-decode-cache-bound-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = DecodeCache::default();
+        for i in 0..(DECODE_CACHE_MAX_ENTRIES + 4) {
+            let path = dir.join(format!("t{i}.wav"));
+            write_wav(&path, 1.0 + i as f32, 800);
+            // same content but different name → distinct key
+            decode_audio_track_cached(&path, &cache).unwrap();
+            std::thread::sleep(Duration::from_millis(2)); // distinct mtimes
+        }
+        assert!(cache.lock().unwrap().len() <= DECODE_CACHE_MAX_ENTRIES);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

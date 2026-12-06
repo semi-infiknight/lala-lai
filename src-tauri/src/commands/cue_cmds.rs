@@ -1854,6 +1854,7 @@ pub fn set_audio_file(
     // the brief moment needed to store the decoded samples — never during I/O.
     let workspace = state.workspace.clone();
     let loading_cues = state.loading_cues.clone();
+    let decode_cache = state.decode_cache.clone();
     let app_handle2 = app_handle.clone();
     let file_path_buf = std::path::PathBuf::from(&file_path);
 
@@ -1876,16 +1877,24 @@ pub fn set_audio_file(
                 SetThreadPriority(GetCurrentThread(), -1); // THREAD_PRIORITY_BELOW_NORMAL
             }
 
-            let decoded = crate::cue::audio_cue::AudioCue::decode_file(&file_path_buf);
+            // Shared decode cache: repeat assignments of the same file reuse
+            // one Arc-shared decode instead of decoding again.
+            let decoded = crate::cue::media_decode::decode_audio_track_cached(&file_path_buf, &decode_cache);
             let retired = finish_file_assignment(
                 &workspace, &loading_cues, assignment, &file_path_buf, CueType::Audio,
                 |cue| match decoded {
-                    Ok((samples, channels, sample_rate)) => {
-                        let duration = std::time::Duration::from_secs_f64(
-                            samples.len() as f64 / channels.max(1) as f64 / sample_rate.max(1) as f64,
-                        );
-                        cue.accept_preloaded_audio(Arc::new(samples), channels, sample_rate, duration);
+                    Ok(Some((samples, channels, sample_rate, duration))) => {
+                        cue.accept_preloaded_audio(samples, channels, sample_rate, duration);
                         super::clear_decode_failure(id);
+                    }
+                    Ok(None) => {
+                        let error = anyhow::anyhow!("No audio track in file: {}", file_path_buf.display());
+                        log::warn!("Background preload failed for {:?}: {error}", file_path_buf);
+                        super::surface_decode_failure(id, &file_path_buf);
+                        let _ = app_handle2.emit("cue-load-error", serde_json::json!({
+                            "cue_id": id.to_string(),
+                            "error": error.to_string(),
+                        }));
                     }
                     Err(error) => {
                         log::warn!("Background preload failed for {:?}: {error}", file_path_buf);
@@ -2093,13 +2102,14 @@ pub fn set_video_file(
     let workspace = Arc::clone(&state.workspace);
     let loading_cues = state.loading_cues.clone();
     let handle = app_handle.clone();
+    let decode_cache = state.decode_cache.clone();
     let worker = std::thread::Builder::new()
         .name("lala-lai-video-load".into())
         .spawn(move || {
             let duration = output_engine
                 .try_mpv_lib()
                 .and_then(|lib| crate::engine::OutputEngine::probe_duration(lib, &path));
-            let audio = crate::cue::media_decode::decode_audio_track(&path);
+            let audio = crate::cue::media_decode::decode_audio_track_cached(&path, &decode_cache);
             let retired = finish_file_assignment(
                 &workspace, &loading_cues, assignment, &path, CueType::Video,
                 |cue| {
@@ -2107,11 +2117,8 @@ pub fn set_video_file(
                         cue.set_runtime_duration(duration);
                     }
                     match audio {
-                        Ok(Some((samples, channels, sample_rate))) => {
-                            let duration = std::time::Duration::from_secs_f64(
-                                samples.len() as f64 / channels.max(1) as f64 / sample_rate.max(1) as f64,
-                            );
-                            cue.accept_preloaded_audio(Arc::new(samples), channels, sample_rate, duration);
+                        Ok(Some((samples, channels, sample_rate, duration))) => {
+                            cue.accept_preloaded_audio(samples, channels, sample_rate, duration);
                         }
                         Ok(None) => VideoCue::mark_silent_track(cue),
                         Err(error) => log::warn!("Video audio decode failed for {path:?}: {error}"),

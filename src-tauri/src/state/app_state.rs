@@ -75,6 +75,9 @@ pub struct AppState {
     pub registry: Arc<Mutex<CueRegistry>>,
     /// Background media work tracked for cue loading indicators.
     pub loading_cues: Arc<Mutex<LoadingCues>>,
+    /// Shared decoded-audio cache: one decode per media file, Arc-shared by
+    /// every cue that references it (QLab's shared sound objects).
+    pub decode_cache: Arc<crate::cue::media_decode::DecodeCache>,
     /// Undo / redo history, one stack per cue list (see [`UndoHistory`]).
     pub undo_stack: Arc<Mutex<UndoHistory>>,
     /// In-app clipboard: the last cue copied via Ctrl+C, with the decoded audio it
@@ -145,6 +148,7 @@ impl AppState {
             registry: Arc::new(Mutex::new(registry)),
             media_presence: Default::default(),
             loading_cues: Default::default(),
+            decode_cache: Default::default(),
             undo_stack: Arc::new(Mutex::new(UndoHistory::new())),
             clipboard: Arc::new(Mutex::new(None)),
             last_go_at: Arc::new(AtomicU64::new(0)),
