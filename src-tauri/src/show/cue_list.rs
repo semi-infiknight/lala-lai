@@ -12,7 +12,7 @@ use crate::cue::{control_cue::ControlAction, registry::CueRegistry, traits::Cue,
 use crate::cue::group_cue::GroupCue;
 use super::timecode_loss::ClockCue;
 use crate::engine::midi_trigger::MidiTrigger;
-use crate::engine::timecode_types::{CueListTcConfig, TcOnStart, TcPosition, TcTrigger, TcTriggerWindow};
+use crate::engine::timecode_types::{CueListTcConfig, TcOnStart, TcPosition, TcRate, TcTrigger, TcTriggerWindow};
 
 // ---------------------------------------------------------------------------
 // CueListMode
@@ -323,7 +323,13 @@ impl CueList {
     /// Independently addressed starts preserve the manual playhead. A cue
     /// whose action depends on that playhead cannot be scheduled here.
     pub(crate) fn can_start_independently(&self, id: CueId) -> bool {
-        self.get(&id).is_some_and(|cue| {
+        self.can_start_independently_recursive(id)
+    }
+
+    /// Same eligibility check, resolving the cue through group children so a
+    /// nested cue can be started independently (timecode lookback join).
+    pub(crate) fn can_start_independently_recursive(&self, id: CueId) -> bool {
+        self.get_recursive(&id).is_some_and(|cue| {
             (self.independent_pads() || cue.continue_mode() == ContinueMode::DoNotContinue)
                 && !matches!(cue.group_mode(), Some(GroupMode::Sequential | GroupMode::Playlist | GroupMode::StartFirstAndEnter))
                 && !cue.control_specification().is_some_and(|(action, _)| {
@@ -421,22 +427,48 @@ impl CueList {
             return Vec::new();
         }
         let frame = position.to_frame_number();
-        let mut candidates: Vec<_> = self.cues.iter().filter_map(|cue| {
-            if cue.is_disabled() || cue.continue_mode() != ContinueMode::DoNotContinue
-                || !matches!(cue.cue_type(), CueType::Wait | CueType::Audio | CueType::Video) {
-                return None;
-            }
-            let mark = self.tc_triggers.get(&cue.id())?.position;
-            if !mark.is_valid() || !rate.same_address_format(mark.rate) {
-                return None;
-            }
-            let frames = frame.checked_sub(mark.to_frame_number()).filter(|&frames| frames > 0)?;
-            Some((cue.id(), std::time::Duration::from_micros(frames * rate.frame_us())))
-        }).collect();
+        let mut candidates: Vec<(CueId, std::time::Duration)> = Vec::new();
+        Self::collect_tc_joins(&self.cues, &self.tc_triggers, frame, rate, true, &mut candidates);
         // Join earlier marks first, with cue-list order breaking ties. The
         // initial position has no day history to resolve marks across midnight.
         candidates.sort_by_key(|&(_, elapsed)| std::cmp::Reverse(elapsed));
         candidates
+    }
+
+    /// Lookback through nested continuation: top level joins every eligible
+    /// cue with a past mark; inside a group the same applies, but only while
+    /// the group's continuation is still active (running or paused), recursing
+    /// through nested groups.
+    fn collect_tc_joins(
+        cues: &[Box<dyn Cue>],
+        triggers: &HashMap<CueId, TcTrigger>,
+        frame: u64,
+        rate: TcRate,
+        active: bool,
+        out: &mut Vec<(CueId, std::time::Duration)>,
+    ) {
+        for cue in cues {
+            if cue.is_disabled() {
+                continue;
+            }
+            if active
+                && cue.continue_mode() == ContinueMode::DoNotContinue
+                && matches!(cue.cue_type(), CueType::Wait | CueType::Audio | CueType::Video)
+            {
+                if let Some(mark) = triggers.get(&cue.id()).map(|trigger| trigger.position) {
+                    if mark.is_valid() && rate.same_address_format(mark.rate) {
+                        if let Some(frames) = frame.checked_sub(mark.to_frame_number()).filter(|&f| f > 0) {
+                            out.push((cue.id(), std::time::Duration::from_micros(frames * rate.frame_us())));
+                        }
+                    }
+                }
+            }
+            if let Some(children) = cue.child_cues() {
+                if active && (cue.is_running() || cue.is_paused()) {
+                    Self::collect_tc_joins(children, triggers, frame, rate, true, out);
+                }
+            }
+        }
     }
 
     pub(crate) fn detach_timecode_runs(&mut self) {

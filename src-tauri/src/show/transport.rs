@@ -266,7 +266,7 @@ impl Transport {
     ) -> Result<Option<CueId>> {
         // A later manual start from standby is a new run. A GO on an
         // already-playing cue may be a no-op, so retain that run's origin.
-        if cue_list.get(&cue_id).is_some_and(|cue| !cue.is_running() && !cue.is_paused()) {
+        if cue_list.get_recursive(&cue_id).is_some_and(|cue| !cue.is_running() && !cue.is_paused()) {
             cue_list.independent_runs.remove(&cue_id);
         }
         let timed_load = self.fire_timed_load(cue_list, cue_id)?;
@@ -275,14 +275,14 @@ impl Transport {
             None
         } else {
             let cue = cue_list
-                .get_mut(&cue_id)
+                .get_mut_recursive(&cue_id)
                 .ok_or_else(|| anyhow!("Cue not found: {:?}", cue_id))?;
             self.start_action(cue, allow_enter_follow)?
         };
 
         // Fade Cues: hand them their targets' voices — and start the cue a
         // crossfade dissolves into, which the UI must see as triggered.
-        let crossfade_started = if cue_list.get(&cue_id).is_some_and(|c| c.fade_specification().is_some()) {
+        let crossfade_started = if cue_list.get_recursive(&cue_id).is_some_and(|c| c.fade_specification().is_some()) {
             super::crossfade::on_fade_go(cue_list, &self.context, cue_id)
         } else {
             Vec::new()
@@ -291,11 +291,11 @@ impl Transport {
         // Devamp Cues: release the current slice loop on every target voice.
         // The engines act at the next slice boundary, so ordering with
         // Auto-Follow below is not timing-sensitive.
-        let devamp_spec = cue_list.get(&cue_id).and_then(|c| c.devamp_specification());
+        let devamp_spec = cue_list.get_recursive(&cue_id).and_then(|c| c.devamp_specification());
         if let Some((stop_at_end, target_ids)) = devamp_spec {
             // A boundary successor waits for the first target's voice to stop
             // at the released slice end before the next cue fires.
-            let boundary_voice = cue_list.get(&cue_id)
+            let boundary_voice = cue_list.get_recursive(&cue_id)
                 .and_then(|c| (c as &dyn Any).downcast_ref::<DevampCue>())
                 .filter(|d| d.start_next_at_boundary && d.continue_mode() == ContinueMode::AutoFollow)
                 .and_then(|_| target_ids.first().copied())
@@ -319,7 +319,7 @@ impl Transport {
                 }
             }
             if let Some(voice) = boundary_voice {
-                if let Some(devamp) = cue_list.get_mut(&cue_id)
+                if let Some(devamp) = cue_list.get_mut_recursive(&cue_id)
                     .and_then(|c| (c as &mut dyn Any).downcast_mut::<DevampCue>())
                 {
                     devamp.set_boundary_voice(voice);
@@ -329,7 +329,7 @@ impl Transport {
 
         // Execute the stop action declared by Stop Cues **before** evaluating
         // Auto-Follow, so the chained cue is not immediately killed.
-        let stop_spec = cue_list.get(&cue_id).and_then(|c| c.stop_specification());
+        let stop_spec = cue_list.get_recursive(&cue_id).and_then(|c| c.stop_specification());
         if let Some((hard, target_ids)) = stop_spec {
             let ids_to_stop: Vec<CueId> = if target_ids.is_empty() {
                 // Empty = stop all running/paused cues (except the Stop Cue itself).
@@ -361,7 +361,7 @@ impl Transport {
         // act on other cues, so the transport — which owns the cue list and the
         // playhead — carries them out. Like the stop action above, this runs
         // before Auto-Follow is evaluated.
-        let control_spec = if timed_load { None } else { cue_list.get(&cue_id).and_then(|c| c.control_specification()) };
+        let control_spec = if timed_load { None } else { cue_list.get_recursive(&cue_id).and_then(|c| c.control_specification()) };
         let mut commanded: Vec<CueId> = Vec::new();
         if let Some((action, target_ids)) = control_spec {
             // Never let a Command cue address itself: a Start targeting itself
@@ -429,18 +429,18 @@ impl Transport {
     }
 
     fn fire_timed_load(&self, list: &mut CueList, cue_id: CueId) -> Result<bool> {
-        let Some(load) = list.get(&cue_id)
+        let Some(load) = list.get_recursive(&cue_id)
             .and_then(|cue| (cue as &dyn Any).downcast_ref::<ControlCue>())
             .filter(|load| load.has_load_time())
         else { return Ok(false) };
         let request = load.timed_load_target();
-        let load = list.get_mut(&cue_id).ok_or_else(|| anyhow!("Timed Load cue no longer exists."))?;
+        let load = list.get_mut_recursive(&cue_id).ok_or_else(|| anyhow!("Timed Load cue no longer exists."))?;
         load.reset()?;
         let (target, offset) = request?;
         let target = list.get_mut(&target)
             .ok_or_else(|| anyhow!("Select one top-level File Audio or Video cue for a Load Time."))?;
         stage_media_load_time(target, offset)?;
-        let load = list.get_mut(&cue_id)
+        let load = list.get_mut_recursive(&cue_id)
             .and_then(|cue| (cue as &mut dyn Any).downcast_mut::<ControlCue>())
             .ok_or_else(|| anyhow!("Timed Load cue no longer exists."))?;
         load.complete(&self.context);
@@ -451,7 +451,7 @@ impl Transport {
         const TARGET_REQUIRED: &str = "Start an armed File Audio or looping Video cue before using Whole cue release.";
         const AUDIO_REQUIRED: &str = "Start an armed, unsliced File Audio loop before using Whole cue release.";
         const VIDEO_REQUIRED: &str = "Start an armed MP4 or MOV looping indefinitely, with no trim, slices, end fade, held frame or automatic continuation. Wait for the picture before using Whole cue release.";
-        let Some(devamp) = cue_list.get(&cue_id)
+        let Some(devamp) = cue_list.get_recursive(&cue_id)
             .and_then(|cue| (cue as &dyn Any).downcast_ref::<DevampCue>())
             .filter(|devamp| devamp.scope == DevampScope::WholeCue)
         else { return Ok(false); };
@@ -474,7 +474,7 @@ impl Transport {
                 _ => Err(anyhow!(TARGET_REQUIRED)),
             }
         });
-        let devamp = cue_list.get_mut(&cue_id)
+        let devamp = cue_list.get_mut_recursive(&cue_id)
             .and_then(|cue| (cue as &mut dyn Any).downcast_mut::<DevampCue>())
             .ok_or_else(|| anyhow!("Devamp cue not found"))?;
         devamp.reset()?;
@@ -570,7 +570,7 @@ impl Transport {
     /// without parking or advancing the operator's playhead.
     pub(crate) fn join_from_timecode(&mut self, list: &mut CueList, id: CueId, elapsed: Duration) -> Result<GoResult> {
         let skipped = GoResult::default();
-        let Some(cue) = list.get_mut(&id) else { return Ok(skipped) };
+        let Some(cue) = list.get_mut_recursive(&id) else { return Ok(skipped) };
         if cue.is_disabled() || cue.state() != CueState::Standby
             || cue.continue_mode() != ContinueMode::DoNotContinue || elapsed.is_zero() {
             return Ok(skipped);
@@ -590,7 +590,7 @@ impl Transport {
             list.cancel_enter_follow_for(id);
             list.independent_runs.insert(id);
             Ok(GoResult { triggered: vec![id], ..GoResult::default() })
-        } else if let Some(audio) = list.get_mut(&id)
+        } else if let Some(audio) = list.get_mut_recursive(&id)
             .and_then(|cue| (cue as &mut dyn Any).downcast_mut::<AudioCue>()) {
             // The clip-offset path checks the decoded clip window, play rate,
             // slices and Pre-Wait before preparing the very first PCM frame.
@@ -598,10 +598,10 @@ impl Transport {
                 return Ok(skipped);
             }
             let result = self.start_independent(list, id);
-            if !list.get(&id).is_some_and(|cue| cue.is_running()) {
+            if !list.get_recursive(&id).is_some_and(|cue| cue.is_running()) {
                 // A held output must not leave an implicit offset for a later
                 // manual GO. Preserve only an operator's existing Load to Time.
-                if let Some(audio) = list.get_mut(&id).and_then(|cue| (cue as &mut dyn Any).downcast_mut::<AudioCue>()) {
+                if let Some(audio) = list.get_mut_recursive(&id).and_then(|cue| (cue as &mut dyn Any).downcast_mut::<AudioCue>()) {
                     audio.clear_loaded_time(&self.context);
                 }
             }
@@ -611,7 +611,7 @@ impl Transport {
         };
         if list.tc_config.on_stop != TcOnStop::Continue {
             let owner = list.id;
-            if let Some(cue) = list.get_mut(&id).and_then(ClockCue::from_cue_mut) {
+            if let Some(cue) = list.get_mut_recursive(&id).and_then(ClockCue::from_cue_mut) {
                 cue.follow_clock(owner, generation);
             }
         }
@@ -651,7 +651,7 @@ impl Transport {
         if !list.can_start_independently(id) || !list.cue_with_arming(&id).is_some_and(|(_, armed)| armed) {
             return Ok(result);
         }
-        let running = list.get(&id).is_some_and(|c| c.is_running() || c.is_paused());
+        let running = list.get_recursive(&id).is_some_and(|c| c.is_running() || c.is_paused());
         if running {
             // QLab "second trigger": a re-start on a live cue is not a no-op
             // when the cue is programmed to panic/stop/hard-stop/devamp.
@@ -659,13 +659,13 @@ impl Transport {
                 return Ok(result);
             }
         }
-        let cue = list.get(&id).ok_or_else(|| anyhow!("Cue {id} no longer exists"))?;
+        let cue = list.get_recursive(&id).ok_or_else(|| anyhow!("Cue {id} no longer exists"))?;
         let replacement = list.target_destination(cue)?;
         let fired = self.fire_cue(list, id, replacement, false, &mut result);
         if fired.is_ok() {
             list.cancel_enter_follow_for(id);
         }
-        if list.get(&id).is_some_and(|cue| cue.is_running() || cue.is_paused()) {
+        if list.get_recursive(&id).is_some_and(|cue| cue.is_running() || cue.is_paused()) {
             list.independent_runs.insert(id);
         }
         let _ = fired?;

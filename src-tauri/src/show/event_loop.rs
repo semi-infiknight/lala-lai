@@ -2314,6 +2314,61 @@ mod tests {
     }
 
     #[test]
+    fn timecode_lookback_reaches_into_running_groups_but_not_standby_ones() {
+        use crate::cue::group_cue::GroupCue;
+        use crate::engine::timecode_types::{TcOnStart, TcTrigger};
+
+        let (context, _, _) = crate::test_support::recording_context();
+        let mut transport = Transport::new(context);
+        let mut list = CueList::new("Nested lookback");
+        list.tc_config.enabled = true;
+        list.tc_config.rate = TcRate::Fps25;
+        list.tc_config.on_start = TcOnStart::JoinActive;
+        let at = |frame| TcPosition::from_frame_number(frame, TcRate::Fps25);
+
+        // A sequential group whose first child is a long Wait, so a GO leaves
+        // the group's continuation running.
+        let mut group = GroupCue::new();
+        group.mode = GroupMode::Sequential;
+        let mut first = WaitCue::new();
+        first.set_continue_mode(ContinueMode::DoNotContinue);
+        first.set_duration(Some(Duration::from_secs(60)));
+        let mut marked = WaitCue::new();
+        marked.set_continue_mode(ContinueMode::DoNotContinue);
+        let marked_id = marked.id();
+        group.children.push(Box::new(first));
+        group.children.push(Box::new(marked));
+        let group_id = group.id();
+        list.push(Box::new(group));
+
+        // A standby group: its marked child must never be a join candidate.
+        let mut idle = GroupCue::new();
+        idle.mode = GroupMode::Sequential;
+        let mut idle_child = WaitCue::new();
+        idle_child.set_continue_mode(ContinueMode::DoNotContinue);
+        let idle_id = idle_child.id();
+        idle.children.push(Box::new(idle_child));
+        list.push(Box::new(idle));
+
+        list.tc_triggers.insert(marked_id, TcTrigger { position: at(10), real_time: false });
+        list.tc_triggers.insert(idle_id, TcTrigger { position: at(20), real_time: false });
+
+        list.set_playhead(Some(group_id)).unwrap();
+        let go = transport.go(&mut list).unwrap();
+        assert!(go.triggered.contains(&group_id));
+        assert_eq!(list.get(&group_id).unwrap().state(), CueState::Running);
+
+        // 140 frames at 25 fps = 5.6 s past the nested child's mark.
+        let joins = list.tc_joins_at(at(150));
+        assert_eq!(joins, [(marked_id, Duration::from_micros(140 * 40_000))]);
+
+        // The nested join itself starts the child partway through.
+        let result = transport.join_from_timecode(&mut list, marked_id, Duration::from_secs(3)).unwrap();
+        assert_eq!(result.triggered, [marked_id]);
+        assert_eq!(list.get_recursive(&marked_id).unwrap().state(), CueState::Running);
+    }
+
+    #[test]
     fn timecode_override_monitors_frames_and_restores_only_fresh_clock_ownership() {
         use crate::engine::timecode_types::TcTrigger;
         let (context, _, _) = crate::test_support::recording_context();

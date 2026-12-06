@@ -19,6 +19,10 @@ jobs:
         env:
           WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "DISCORD_RELEASE_WEBHOOK secret is not set; skipping the Discord notice."
+            exit 0
+          fi
           python3 - << 'EOF'
           import json, os, re, subprocess
 
