@@ -349,8 +349,21 @@ impl CueList {
         if due.is_empty() {
             return due;
         }
-        // When the time is shared, use the cue order instead of random UUID order.
-        self.cues.iter().map(|cue| cue.id()).filter(|id| due.contains(id)).collect()
+        // When the time is shared, use the cue order instead of random UUID
+        // order — depth-first, so nested triggers fire in tree order too.
+        fn walk(cues: &[Box<dyn Cue>], due: &[CueId], out: &mut Vec<CueId>) {
+            for cue in cues {
+                if due.contains(&cue.id()) {
+                    out.push(cue.id());
+                }
+                if let Some(children) = cue.child_cues() {
+                    walk(children, due, out);
+                }
+            }
+        }
+        let mut ordered = Vec::new();
+        walk(&self.cues, &due, &mut ordered);
+        ordered
     }
 
     pub fn edited_cart_layout(&self, edit: CartEdit) -> Result<Option<CartLayout>> {
@@ -2561,6 +2574,45 @@ mod tests {
         stale["second_triggers"][Uuid::new_v4().to_string()] = serde_json::json!("stop");
         let reopened = CueList::from_json(stale, &registry).unwrap();
         assert_eq!(reopened.second_triggers.len(), 1);
+    }
+
+    #[test]
+    fn wall_clock_collection_includes_nested_triggers_in_tree_order() {
+        use crate::cue::group_cue::GroupCue;
+        use crate::show::wall_clock::Observation;
+        use chrono::DateTime;
+
+        let mut list = CueList::new("Nested schedules");
+        let top = memo();
+        let top_id = top.id();
+        let mut group = GroupCue::new();
+        let inner_a = memo();
+        let inner_b = memo();
+        let (inner_a_id, inner_b_id) = (inner_a.id(), inner_b.id());
+        group.children.push(inner_a);
+        group.children.push(inner_b);
+        list.push(top);
+        list.push(Box::new(group));
+
+        let trigger: WallClockTrigger = WallClockTrigger { time: "08:00:00".parse().unwrap(), weekdays: 127 };
+        for id in [top_id, inner_a_id, inner_b_id] {
+            list.wall_clock_triggers.insert(id, trigger);
+        }
+        let t0 = std::time::Instant::now();
+        let later = Observation::at(
+            DateTime::parse_from_rfc3339("2026-12-07T08:00:00.100+00:00").unwrap(),
+            t0 + std::time::Duration::from_millis(200),
+        );
+        // Arm just before the trigger time, then move the clock past it.
+        let before = Observation::at(
+            DateTime::parse_from_rfc3339("2026-12-07T07:59:59.900+00:00").unwrap(),
+            t0,
+        );
+        for id in [top_id, inner_a_id, inner_b_id] {
+            list.wall_clock_session.set_armed(id, true, before);
+        }
+        let due = list.collect_wall_clock(later);
+        assert_eq!(due, vec![top_id, inner_a_id, inner_b_id]);
     }
 
     #[test]

@@ -73,6 +73,11 @@ impl Observation {
     pub(crate) fn is_fresh(self) -> bool {
         self.monotonic.elapsed() <= MAX_CLOCK_GAP
     }
+
+    /// An observation at a specific local time (tests, lookback joins).
+    pub(crate) fn at(local: DateTime<FixedOffset>, monotonic: Instant) -> Self {
+        Self { local, monotonic }
+    }
 }
 
 #[derive(Default)]
