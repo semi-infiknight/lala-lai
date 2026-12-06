@@ -17,6 +17,7 @@ import {
   readFixtureProfile,
   removeFixture,
   removeLibraryFixtureProfile,
+  importQlabFixtureDefinition,
   saveLibraryFixtureProfile,
   savePatchedFixtureToLibrary,
   updateFixture,
@@ -117,6 +118,27 @@ export function FixturePatch({ workspaceId }: { workspaceId: string }) {
       if (typeof path !== "string") return;
       setImportedProfile(await readFixtureProfile(path));
       setProfileChoice("imported");
+    } catch (error) {
+      setPatchError(String(error));
+    } finally {
+      setPatchBusy(false);
+    }
+  };
+
+  const importQlabDefinition = async () => {
+    if (patchBusy) return;
+    setPatchBusy(true);
+    setPatchError("");
+    try {
+      const path = await openDialog({ multiple: false, filters: [
+        { name: "QLab instrument definition", extensions: ["json", "qlab", "qxd"] },
+        { name: "All files", extensions: ["*"] },
+      ] });
+      if (typeof path !== "string") return;
+      const entry = await importQlabFixtureDefinition(path);
+      setLibraryStatus(`Imported ${entry.name} (${entry.manufacturer || "unknown manufacturer"}, ${entry.channels} channels) into the fixture library.`);
+      await refreshLibrary();
+      setProfileChoice(`library:${entry.id}`);
     } catch (error) {
       setPatchError(String(error));
     } finally {
@@ -294,6 +316,7 @@ export function FixturePatch({ workspaceId }: { workspaceId: string }) {
       </div>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
         <button type="button" style={smallBtn} disabled={patchBusy} onClick={importProfile}>Import profile…</button>
+        <button type="button" style={smallBtn} disabled={patchBusy} onClick={importQlabDefinition}>Import QLab definition…</button>
         {importedProfile && profileChoice === "imported" && <button type="button" style={smallBtn}
           disabled={patchBusy} onClick={rememberImportedProfile}>Add imported profile to library</button>}
         {libraryProfile && <button type="button" style={smallBtn} disabled={patchBusy}

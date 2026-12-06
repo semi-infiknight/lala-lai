@@ -122,6 +122,31 @@ fn convert(patch: &Value) -> Patch {
     result
 }
 
+/// Parse a standalone QLab instrument-definition file into a library
+/// profile. Accepts plain definition JSON or a QLab archive blob wrapping it.
+pub(crate) fn definition_from_bytes(bytes: &[u8]) -> Result<FixtureType, String> {
+    if bytes.len() > 4 * 1024 * 1024 {
+        return Err("The definition file is larger than 4 MB.".into());
+    }
+    let value: Value = match serde_json::from_slice(bytes) {
+        Ok(value) => value,
+        Err(_) => archive::resolve(bytes)
+            .map_err(|error| format!("Not a JSON or QLab archive file: {error}"))?,
+    };
+    let def = find_definition(&value)
+        .ok_or_else(|| "No LightCueInstrumentDefinition found in the file.".to_owned())?;
+    definition(def)
+}
+
+fn find_definition(value: &Value) -> Option<&Value> {
+    match value {
+        Value::Object(_) if value["__class__"].as_str() == Some("LightCueInstrumentDefinition") => Some(value),
+        Value::Object(map) => map.values().find_map(find_definition),
+        Value::Array(items) => items.iter().find_map(find_definition),
+        _ => None,
+    }
+}
+
 fn role(name: &str) -> ParamKind {
     match name.to_ascii_lowercase().as_str() {
         "intensity" => ParamKind::Intensity,
@@ -252,6 +277,41 @@ fn definition(def: &Value) -> Result<FixtureType, String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn standalone_definition_file_parses_into_a_profile() {
+        let definition = json!({
+            "__class__": "LightCueInstrumentDefinition", "definitionVersion": 2,
+            "manufacturer": "Example", "name": "RGBW Par",
+            "parameters": {
+                "0": {"__class__": "LightCueInstrumentDefinitionParameterScalar", "type": "scalar",
+                      "name": "Dimmer", "valueIsPercentage": true, "twoBytes": false,
+                      "homeValue": 0, "homeValueDouble": 0.0},
+                "1": {"__class__": "LightCueInstrumentDefinitionParameterScalar", "type": "scalar",
+                      "name": "Red", "valueIsPercentage": true, "twoBytes": false,
+                      "homeValue": 0, "homeValueDouble": 0.0},
+                "2": {"__class__": "LightCueInstrumentDefinitionParameterScalar", "type": "scalar",
+                      "name": "Green", "valueIsPercentage": true, "twoBytes": false,
+                      "homeValue": 0, "homeValueDouble": 0.0},
+                "3": {"__class__": "LightCueInstrumentDefinitionParameterScalar", "type": "scalar",
+                      "name": "Blue", "valueIsPercentage": true, "twoBytes": false,
+                      "homeValue": 0, "homeValueDouble": 0.0},
+                "-2": {"__class__": "LightCueInstrumentDefinitionParameterRGBColor", "type": "rgbcolor",
+                       "outputs": {"red": "Red", "green": "Green", "blue": "Blue"}}
+            }
+        });
+        // Wrapped in a dictionary, as an exported file may be.
+        let wrapped = json!({"library": {"dictionary": {"RGBW Par": definition}}});
+        let profile = definition_from_bytes(serde_json::to_string(&wrapped).unwrap().as_bytes()).unwrap();
+        assert_eq!(profile.name, "RGBW Par");
+        assert_eq!(profile.manufacturer, "Example");
+        assert_eq!(profile.parameters.len(), 4);
+        let red = profile.parameters.iter().find(|param| param.name == "Red").unwrap();
+        assert!(matches!(red.kind, ParamKind::Red));
+        // Garbage is a clean error, not a panic.
+        assert!(definition_from_bytes(b"not a definition").is_err());
+        assert!(definition_from_bytes(br#"{"hello": 1}"#).is_err());
+    }
 
     fn patch() -> Value {
         json!({"__class__":"LightPatch","library":{"library":{"dictionary":{"RGB":{

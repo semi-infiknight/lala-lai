@@ -752,6 +752,7 @@ export const savePatchedFixtureToLibrary = (workspaceId: string, fixtureId: stri
 export const patchLibraryFixture = (edit: FixturePlacement & { profile_id: string }) =>
   invoke<PatchedFixture>("patch_library_fixture", { edit });
 export const removeLibraryFixtureProfile = (id: string) => invoke<void>("remove_library_fixture_profile", { id });
+export const importQlabFixtureDefinition = (path: string) => invoke<FixtureLibraryEntry>("import_qlab_fixture_definition", { path });
 
 export const addFixture = (
   label: string,

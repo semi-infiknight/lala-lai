@@ -212,6 +212,14 @@ pub fn remove_library_fixture_profile(id: String) -> Result<(), String> {
     fixture_library::remove(&fixture_library::folder(), &id)
 }
 
+/// Import a standalone QLab instrument-definition file into the fixture library.
+#[tauri::command(async)]
+pub fn import_qlab_fixture_definition(path: String) -> Result<FixtureLibraryEntry, String> {
+    let bytes = std::fs::read(&path).map_err(|error| format!("Could not read {path}: {error}"))?;
+    let profile = crate::qlab_import::fixture_patch::definition_from_bytes(&bytes)?;
+    fixture_library::save(&fixture_library::folder(), profile)
+}
+
 #[derive(Deserialize)]
 pub struct ImportedFixturePatch {
     workspace_id: Uuid,

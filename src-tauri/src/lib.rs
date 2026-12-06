@@ -76,6 +76,7 @@ use commands::{
         export_fixture_profile, get_fixture_conflicts, list_builtin_fixture_types, list_fixture_groups, list_fixture_library, list_fixtures,
         load_fixture_dashboard, load_fixture_patch, patch_imported_fixture, patch_library_fixture, read_fixture_profile,
         remove_fixture, remove_fixture_group, remove_library_fixture_profile, save_library_fixture_profile,
+        import_qlab_fixture_definition,
         save_patched_fixture_to_library, update_fixture, update_fixture_group,
     },
     midi_cmds::{
@@ -825,6 +826,7 @@ pub fn run() {
             patch_imported_fixture,
             list_fixture_library,
             save_library_fixture_profile,
+            import_qlab_fixture_definition,
             save_patched_fixture_to_library,
             patch_library_fixture,
             remove_library_fixture_profile,

@@ -31,7 +31,7 @@ mod slices;
 pub mod cues;
 mod lighting;
 mod legacy_v3;
-mod fixture_patch;
+pub(crate) mod fixture_patch;
 pub mod outputs;
 mod visual;
 pub mod patches;
