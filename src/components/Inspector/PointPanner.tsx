@@ -6,7 +6,7 @@ import { AudioMapEditor, Coordinate, markerPosition, moveOnProjection, newMapDra
 import "./pointPanner.css";
 
 const stereo: PointMix = {
-  input: 1, source: { x: 50, y: 50 },
+  input: 1, source: { x: 50, y: 50 }, spread: 0,
   speakers: [{ output: 1, x: 0, y: 50 }, { output: 2, x: 100, y: 50 }],
 };
 
@@ -186,6 +186,8 @@ function Editor({ saved, patch, patchName, outputLabels, onApply }: Props) {
         <Coordinate label="Source X" step={0.1} value={draft.source.x} onChange={x => move({ ...draft.source, x })} />
         <Coordinate label="Source Y" step={0.1} value={draft.source.y} onChange={y => move({ ...draft.source, y })} />
         <Coordinate label="Source Z (height)" step={0.1} value={draft.source.z ?? 0} onChange={z => move({ ...draft.source, z })} />
+        <Coordinate label="Spread" min={0} max={1} step={0.05} value={draft.spread ?? 0}
+          onChange={spread => setDraft({ ...draft, spread })} />
         {map && <label>Place at mark <select value="" onChange={e => {
           const mark = map.marks.find(mark => mark.id === e.target.value);
           if (mark) move(mark.position);

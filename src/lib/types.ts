@@ -391,6 +391,8 @@ export interface AudioMapLibrary {
 export interface PointMix {
   input: number;
   source: PointPosition;
+  /** Width of the sound image: 0 = at the source point, 1 = map centre. */
+  spread?: number;
   speakers?: (PointPosition & { output: number })[];
   map?: AudioMap | null;
 }

@@ -252,6 +252,7 @@ mod tests {
             source: map.marks[0].position.clone(),
             speakers: Vec::new(),
             map: Some(map.clone()),
+            spread: 0.0,
         };
         let mut cue = registry.create(&CueType::Audio).unwrap().serialize();
         cue["level_matrix"] = serde_json::json!([[0, -60]]);

@@ -112,6 +112,7 @@ mod schema_tests {
         let mut cue = AudioCue::new();
         cue.point_mix = Some(PointMix {
             input: 1, source: map.marks[1].position.clone(), speakers: Vec::new(), map: Some(map),
+            spread: 0.0,
         });
         let id = cue.id();
         workspace.active_cue_list_mut().unwrap().push(Box::new(cue));

@@ -12,6 +12,19 @@ pub struct Position {
 }
 
 fn is_floor_height(value: &f64) -> bool { *value == 0.0 }
+fn spread_is_zero(value: &f64) -> bool { *value == 0.0 }
+
+impl Position {
+    /// Pull the position toward the map centre by `spread` (0..=1).
+    fn spread_toward_center(&self, spread: f64) -> Position {
+        let t = spread.clamp(0.0, 1.0);
+        Position {
+            x: self.x + (50.0 - self.x) * t,
+            y: self.y + (50.0 - self.y) * t,
+            z: self.z,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Speaker {
@@ -26,6 +39,10 @@ pub struct PointMix {
     /// One-based file input.
     pub input: usize,
     pub source: Position,
+    /// Width of the sound image: 0 = at the source point, 1 = pulled to the
+    /// map centre (spread across all speakers). QLab "spread".
+    #[serde(default, skip_serializing_if = "spread_is_zero")]
+    pub spread: f64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub speakers: Vec<Speaker>,
     /// The exact version that supplied the baked routes. Editing a workspace
@@ -222,8 +239,12 @@ impl PointMix {
         if !self.source.valid() {
             return Err("Enter coordinates between 0 and 100.".into());
         }
+        if !(0.0..=1.0).contains(&self.spread) {
+            return Err("Set spread between 0 and 1.".into());
+        }
+        let effective = self.source.spread_toward_center(self.spread);
         if let Some(map) = &self.map {
-            return map.levels_at(&self.source, outputs);
+            return map.levels_at(&effective, outputs);
         }
         if self.speakers.iter().any(|s| !s.position.valid()) {
             return Err("Enter coordinates between 0 and 100.".into());
@@ -238,7 +259,7 @@ impl PointMix {
                 return Err("Each speaker needs a different output in the current patch.".into());
             }
             used[speaker.output - 1] = true;
-            distances.push(speaker.position.distance_to(&self.source));
+            distances.push(speaker.position.distance_to(&effective));
         }
         let weights = distance_weights(&distances);
         let norm = weights.iter().map(|w| w * w).sum::<f64>().sqrt();
@@ -380,7 +401,28 @@ mod tests {
                 },
             ],
             map: None,
+            spread: 0.0,
         }
+    }
+
+    #[test]
+    fn spread_pulls_the_effective_position_toward_the_map_centre() {
+        let mut mix = stereo(0.0); // hard left
+        let hard_left = mix.levels(4).unwrap();
+        assert!(hard_left[1] > hard_left[3], "source at x=0 must favour output 2");
+        let bias = |levels: &[f64]| levels[1] - levels[3];
+        mix.spread = 1.0;
+        let spread = mix.levels(4).unwrap();
+        // Full spread pulls toward the centre: the left bias shrinks.
+        assert!(bias(&spread) < bias(&hard_left));
+        // Half spread lands halfway between.
+        mix.spread = 0.5;
+        let half = mix.levels(4).unwrap();
+        assert!(bias(&half) < bias(&hard_left));
+        assert!(bias(&half) > bias(&spread));
+        // Out-of-range spread is rejected.
+        mix.spread = 1.5;
+        assert!(mix.levels(4).is_err());
     }
 
     #[test]
