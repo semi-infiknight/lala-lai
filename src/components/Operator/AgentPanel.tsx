@@ -102,9 +102,10 @@ function WorkspaceAgentPanel({ workspaceId, performanceLocked }: {
       </>}
       <CueReviewAccess
         connected={Boolean(state?.session_file)} locked={locked} workspaceId={workspaceId}
-        reviewFile={state?.review_file ?? null} allowRename={state?.review_allow_rename ?? false} busy={busy}
-        onEnable={allowRename => {
-          if (workspaceId && state?.session_file && !locked) void act(() => agentReviewConnect(workspaceId, allowRename));
+        reviewFile={state?.review_file ?? null} allowRename={state?.review_allow_rename ?? false}
+        allowProgram={state?.review_allow_program ?? false} busy={busy}
+        onEnable={(allowRename, allowProgram) => {
+          if (workspaceId && state?.session_file && !locked) void act(() => agentReviewConnect(workspaceId, allowRename, allowProgram));
         }}
         onRevoke={() => {
           if (workspaceId && state?.review_file && !locked) void act(() => agentReviewDisconnect(workspaceId));
@@ -119,17 +120,19 @@ function ownsWorkspace(workspaceId?: string) {
   return useWorkspaceStore.getState().workspaceInfo?.instance_id === workspaceId;
 }
 
-export function CueReviewAccess({ connected, locked, workspaceId, reviewFile, allowRename, busy, onEnable, onRevoke }: {
+export function CueReviewAccess({ connected, locked, workspaceId, reviewFile, allowRename, allowProgram, busy, onEnable, onRevoke }: {
   connected: boolean;
   locked: boolean;
   workspaceId?: string;
   reviewFile: string | null;
   allowRename: boolean;
+  allowProgram: boolean;
   busy: boolean;
-  onEnable: (allowRename: boolean) => void;
+  onEnable: (allowRename: boolean, allowProgram: boolean) => void;
   onRevoke: () => void;
 }) {
   const [grantRename, setGrantRename] = useState(false);
+  const [grantProgram, setGrantProgram] = useState(false);
   return <section className="agent-review" aria-label="Cue review">
     <h4>Cue review</h4>
     {locked ? <p>Cue review is unavailable in Show Mode.</p>
@@ -139,13 +142,17 @@ export function CueReviewAccess({ connected, locked, workspaceId, reviewFile, al
         <p>A reviewer can see cue labels and notes, edit a note if it still matches their starting text, and set or clear review flags. Accepted changes enter the desk’s undo history.</p>
         {reviewFile ? <>
           {allowRename && <p>This reviewer can also rename cues.</p>}
+          {allowProgram && <p>This reviewer can also arm/disarm cues and edit pre-waits.</p>}
           <ReviewCredential key={reviewFile} path={reviewFile} busy={busy} onRevoke={onRevoke} />
         </> : <>
           <label className="agent-review-permission"><input type="checkbox" checked={grantRename} disabled={busy}
             onChange={event => setGrantRename(event.currentTarget.checked)} /> Allow cue renaming</label>
+          <label className="agent-review-permission"><input type="checkbox" checked={grantProgram} disabled={busy}
+            onChange={event => setGrantProgram(event.currentTarget.checked)} /> Allow programming edits (arm/disarm, pre-wait)</label>
           <button type="button" disabled={busy} onClick={() => {
-            onEnable(grantRename);
+            onEnable(grantRename, grantProgram);
             setGrantRename(false);
+            setGrantProgram(false);
           }}>Enable cue review</button>
         </>}
       </>}

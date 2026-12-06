@@ -15,6 +15,7 @@ const props: ComponentProps<typeof CueReviewAccess> = {
   workspaceId: "displayed-workspace",
   reviewFile: null,
   allowRename: false,
+  allowProgram: false,
   busy: false,
   onEnable: () => {},
   onRevoke: () => {},
@@ -50,6 +51,7 @@ describe("cue review access", () => {
     expect(active).toContain("Revoke cue review");
     expect(active).not.toContain("This reviewer can also rename cues.");
     expect(markup({ reviewFile, allowRename: true })).toContain("This reviewer can also rename cues.");
+    expect(markup({ reviewFile, allowProgram: true })).toContain("This reviewer can also arm/disarm cues and edit pre-waits.");
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -57,10 +59,12 @@ describe("cue review access", () => {
     invoke.mockClear();
     await agentReviewConnect("displayed-workspace");
     await agentReviewConnect("displayed-workspace", true);
+    await agentReviewConnect("displayed-workspace", false, true);
     await agentReviewDisconnect("displayed-workspace");
     expect(invoke.mock.calls).toEqual([
       ["agent_review_connect", { workspaceId: "displayed-workspace" }],
       ["agent_review_connect", { workspaceId: "displayed-workspace", allowRename: true }],
+      ["agent_review_connect", { workspaceId: "displayed-workspace", allowProgram: true }],
       ["agent_review_disconnect", { workspaceId: "displayed-workspace" }],
     ]);
   });

@@ -83,6 +83,11 @@ pub enum HistoryEntry {
         group_id: uuid::Uuid,
         enabled: bool,
     },
+    /// Restore this cue's armed/disabled state without rebuilding the list.
+    CueArmed {
+        cue_id: uuid::Uuid,
+        armed: bool,
+    },
 }
 
 /// Undo / redo history.
@@ -196,6 +201,14 @@ impl UndoHistory {
 
     pub fn push_playlist_shuffle_edit(&mut self, cue_list_id: uuid::Uuid, group_id: uuid::Uuid, enabled: bool) {
         self.stack_mut(cue_list_id).push_action(HistoryEntry::PlaylistShuffle { group_id, enabled });
+    }
+
+    /// Record only the previous armed state for an edit that arms/disarms a cue.
+    pub fn push_armed_edit(&mut self, cue_list_id: uuid::Uuid, cue_id: uuid::Uuid, previous_armed: bool) {
+        self.stack_mut(cue_list_id).push_action(HistoryEntry::CueArmed {
+            cue_id,
+            armed: previous_armed,
+        });
     }
 
     /// Whether the given cue list has at least one state to undo.

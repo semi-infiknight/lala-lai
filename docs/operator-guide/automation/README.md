@@ -48,7 +48,7 @@ Use `status` in place of `watch` for a single JSON snapshot. Repeated status che
 
 ## Review cue notes from a second terminal
 
-1. Open a disposable practice show. In **Agent access**, select **Start read-only session**, then **Enable cue review**. Copy **Private cue review file** and set `REVIEW_FILE` to that path in a terminal on the desk. The credential grants access to list names, cue labels, notes and review flags for the current open workspace.
+1. Open a disposable practice show. In **Agent access**, select **Start read-only session**, then **Enable cue review**. Copy **Private cue review file** and set `REVIEW_FILE` to that path in a terminal on the desk. The credential grants access to list names, cue labels, notes and review flags for the current open workspace. When the primary also ticks **Allow programming edits**, the credential additionally permits compare-and-set arm/disarm and pre-wait edits on cues; without it those writes are refused.
 2. Find a list with `review-lists`. Set `LIST_ID` to its ID, run `review-cues`, and set `CUE_ID` to the rehearsal cue's ID. Read the note, save its exact text, and test an edit.
 
    ```sh

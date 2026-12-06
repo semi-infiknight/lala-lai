@@ -29,6 +29,9 @@ pub(super) enum ReviewChange {
     FlagSet,
     FlagCleared,
     Name,
+    Armed,
+    Disarmed,
+    PreWait,
 }
 
 fn record_review(ws: &mut Workspace, list_id: Uuid, cue_id: Uuid, change: ReviewChange) {
@@ -175,6 +178,20 @@ pub(super) enum ReviewRequest {
         expected_name: String,
         name: String,
     },
+    SetArmed {
+        workspace_id: Uuid,
+        list_id: Uuid,
+        cue_id: Uuid,
+        expected_armed: bool,
+        armed: bool,
+    },
+    SetPreWait {
+        workspace_id: Uuid,
+        list_id: Uuid,
+        cue_id: Uuid,
+        expected_pre_wait_ms: u64,
+        pre_wait_ms: u64,
+    },
 }
 
 impl ReviewRequest {
@@ -186,16 +203,28 @@ impl ReviewRequest {
             | Self::SetNote { workspace_id, .. }
             | Self::Flag { workspace_id, .. }
             | Self::SetFlag { workspace_id, .. }
-            | Self::SetName { workspace_id, .. } => Some(*workspace_id),
+            | Self::SetName { workspace_id, .. }
+            | Self::SetArmed { workspace_id, .. }
+            | Self::SetPreWait { workspace_id, .. } => Some(*workspace_id),
         }
     }
 
     pub(super) fn is_write(&self) -> bool {
-        matches!(self, Self::SetNote { .. } | Self::SetFlag { .. } | Self::SetName { .. })
+        matches!(
+            self,
+            Self::SetNote { .. } | Self::SetFlag { .. } | Self::SetName { .. }
+                | Self::SetArmed { .. } | Self::SetPreWait { .. }
+        )
     }
 
     pub(super) fn requires_rename_access(&self) -> bool {
         matches!(self, Self::SetName { .. })
+    }
+
+    /// Programming writes (arm/disarm, pre-wait) need the grant's program bit,
+    /// separate from rename access.
+    pub(super) fn requires_program_access(&self) -> bool {
+        matches!(self, Self::SetArmed { .. } | Self::SetPreWait { .. })
     }
 }
 
@@ -314,6 +343,40 @@ pub(super) fn apply_review(
                 ws.mark_modified();
             }
             Ok((json!({ "changed": changed, "name": name }), changed))
+        }
+        ReviewRequest::SetArmed { list_id, cue_id, expected_armed, armed, .. } => {
+            let list = ws.cue_list_by_id_mut(list_id).ok_or("Unknown cue list")?;
+            let cue = list.get_mut_recursive(&cue_id).ok_or("Unknown cue in this list")?;
+            let previous = !cue.is_disabled();
+            if previous != expected_armed {
+                return Err("The cue armed state changed. Read the cue list again before editing.".into());
+            }
+            let changed = previous != armed;
+            if changed {
+                let history = history.ok_or("The desk undo history is unavailable")?;
+                history.push_armed_edit(list_id, cue_id, previous);
+                cue.set_disabled(!armed);
+                record_review(ws, list_id, cue_id, if armed { ReviewChange::Armed } else { ReviewChange::Disarmed });
+                ws.mark_modified();
+            }
+            Ok((json!({ "changed": changed, "armed": armed }), changed))
+        }
+        ReviewRequest::SetPreWait { list_id, cue_id, expected_pre_wait_ms, pre_wait_ms, .. } => {
+            let list = ws.cue_list_by_id_mut(list_id).ok_or("Unknown cue list")?;
+            let cue = list.get_mut_recursive(&cue_id).ok_or("Unknown cue in this list")?;
+            let previous = cue.pre_wait().as_millis() as u64;
+            if previous != expected_pre_wait_ms {
+                return Err("The cue pre-wait changed. Read the cue list again before editing.".into());
+            }
+            let changed = previous != pre_wait_ms;
+            if changed {
+                let history = history.ok_or("The desk undo history is unavailable")?;
+                history.push_pre_wait_edit(list_id, cue_id, cue.pre_wait());
+                cue.set_pre_wait(std::time::Duration::from_millis(pre_wait_ms));
+                record_review(ws, list_id, cue_id, ReviewChange::PreWait);
+                ws.mark_modified();
+            }
+            Ok((json!({ "changed": changed, "pre_wait_ms": pre_wait_ms }), changed))
         }
     }
 }
@@ -446,6 +509,59 @@ mod tests {
         let cue = workspace.active_cue_list().unwrap().get_recursive(&cue_id).unwrap();
         assert_eq!(cue.notes(), "Keep the cue note");
         assert!(!cue.is_disabled());
+    }
+
+    #[test]
+    fn review_programming_writes_arm_and_pre_wait_conflict_safe_audited_and_undoable() {
+        let mut workspace = Workspace::new("Rehearsal");
+        let owner = workspace.instance_id();
+        let list = workspace.active_cue_list_mut().unwrap();
+        let list_id = list.id;
+        let mut cue = MemoCue::new();
+        cue.set_pre_wait(std::time::Duration::from_millis(0));
+        let cue_id = cue.id();
+        list.push(Box::new(cue));
+        let revision = workspace.revision;
+
+        let arm = |workspace_id, expected_armed, armed| ReviewRequest::SetArmed {
+            workspace_id, list_id, cue_id, expected_armed, armed,
+        };
+        let pre_wait = |workspace_id, expected_ms, ms| ReviewRequest::SetPreWait {
+            workspace_id, list_id, cue_id, expected_pre_wait_ms: expected_ms, pre_wait_ms: ms,
+        };
+        let mut history = UndoHistory::new();
+
+        // Arm/disarm compare-and-set.
+        assert!(arm(Uuid::new_v4(), true, false).requires_program_access());
+        assert!(pre_wait(owner, 0, 500).requires_program_access());
+        assert!(!arm(owner, true, false).requires_rename_access());
+        assert_eq!(apply_review(&mut workspace, arm(owner, true, false), Some(&mut history)).unwrap(),
+            (json!({ "armed": false, "changed": true }), true));
+        assert!(apply_review(&mut workspace, arm(owner, true, false), Some(&mut history)).is_err(),
+            "stale expected value conflicts");
+        assert!(workspace.active_cue_list().unwrap().get_recursive(&cue_id).unwrap().is_disabled());
+        assert_eq!(workspace.programming_history[0]["cue_review"]["change"], "disarmed");
+        assert_eq!(apply_review(&mut workspace, arm(owner, false, true), Some(&mut history)).unwrap().1, true);
+        assert_eq!(workspace.programming_history[1]["cue_review"]["change"], "armed");
+
+        // Pre-wait compare-and-set in ms.
+        assert_eq!(apply_review(&mut workspace, pre_wait(owner, 0, 250), Some(&mut history)).unwrap(),
+            (json!({ "pre_wait_ms": 250, "changed": true }), true));
+        assert!(apply_review(&mut workspace, pre_wait(owner, 0, 500), Some(&mut history)).is_err());
+        assert_eq!(workspace.active_cue_list().unwrap().get_recursive(&cue_id).unwrap().pre_wait(),
+            std::time::Duration::from_millis(250));
+        assert_eq!(workspace.programming_history[2]["cue_review"]["change"], "pre_wait");
+        assert_eq!(workspace.revision, revision + 3);
+
+        // Undo restores armed state and pre-wait without rebuilding the list.
+        let mut registry = CueRegistry::new();
+        registry.register(crate::cue::types::CueType::Memo, Box::new(crate::cue::memo_cue::MemoCueFactory));
+        for _ in 0..3 {
+            assert!(super::super::undo_cmds::apply_history(&mut workspace, &mut history, &registry, HistoryDirection::Undo).unwrap());
+        }
+        let cue = workspace.active_cue_list().unwrap().get_recursive(&cue_id).unwrap();
+        assert!(!cue.is_disabled());
+        assert_eq!(cue.pre_wait(), std::time::Duration::ZERO);
     }
 
     #[test]

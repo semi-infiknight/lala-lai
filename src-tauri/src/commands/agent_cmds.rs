@@ -76,11 +76,13 @@ struct ReviewAccess {
     file: PathBuf,
     open: Arc<AtomicBool>,
     allow_rename: bool,
+    allow_program: bool,
 }
 
 impl ReviewAccess {
     fn permits(&self, command: &ReviewRequest) -> bool {
-        !command.requires_rename_access() || self.allow_rename
+        (!command.requires_rename_access() || self.allow_rename)
+            && (!command.requires_program_access() || self.allow_program)
     }
 }
 
@@ -168,6 +170,7 @@ impl AgentDesk {
             "monitor_file":self.session.as_ref().map(|s| &s.monitor_file),
             "review_file":self.review.as_ref().map(|review| &review.file),
             "review_allow_rename":self.review.as_ref().is_some_and(|review| review.allow_rename),
+            "review_allow_program":self.review.as_ref().is_some_and(|review| review.allow_program),
             "reviewer_files":self.reviewers.iter().map(|r| &r.file).collect::<Vec<_>>(),
             "performance_locked":self.performance_locked, "pending":self.pending.as_ref().filter(|_| self.armed()), "last_result":self.last_result})
     }
@@ -202,6 +205,7 @@ pub fn agent_disconnect(state: State<'_, AppState>) -> Result<(), String> {
 pub fn agent_review_connect(
     workspace_id: Uuid,
     allow_rename: Option<bool>,
+    allow_program: Option<bool>,
     state: State<'_, AppState>,
     app_handle: AppHandle,
 ) -> Result<Value, String> {
@@ -240,6 +244,7 @@ pub fn agent_review_connect(
         file,
         open: Arc::clone(&open),
         allow_rename: allow_rename.unwrap_or(false),
+        allow_program: allow_program.unwrap_or(false),
     });
     if let Err(error) = std::thread::Builder::new()
         .name("lala-lai-review-http".into())
@@ -418,6 +423,7 @@ pub fn agent_review_grant_reviewer(
         file,
         open: Arc::clone(&open),
         allow_rename: false,
+        allow_program: false,
     });
     let result = json!({ "port": port, "file": desk.reviewers.last().map(|r| r.file.clone()) });
     if let Err(error) = std::thread::Builder::new()
@@ -1068,6 +1074,7 @@ mod tests {
                 file: review_file.clone(),
                 open: Arc::clone(&review_open),
                 allow_rename: false,
+                allow_program: false,
             }),
             ..Default::default()
         };
@@ -1076,12 +1083,22 @@ mod tests {
             workspace_id: Uuid::nil(), list_id: Uuid::nil(), cue_id: Uuid::nil(),
             expected_name: "Before".into(), name: "After".into(),
         };
-        let grant = desk.review.as_mut().unwrap();
-        assert!(grant.permits(&ReviewRequest::Lists {}));
-        assert!(!grant.permits(&rename));
-        grant.allow_rename = true;
-        assert!(grant.permits(&rename));
+        {
+            let grant = desk.review.as_mut().unwrap();
+            assert!(grant.permits(&ReviewRequest::Lists {}));
+            assert!(!grant.permits(&rename));
+            grant.allow_rename = true;
+            assert!(grant.permits(&rename));
+            let arm = ReviewRequest::SetArmed {
+                workspace_id: Uuid::nil(), list_id: Uuid::nil(), cue_id: Uuid::nil(),
+                expected_armed: true, armed: false,
+            };
+            assert!(!grant.permits(&arm), "programming writes need the program bit");
+            grant.allow_program = true;
+            assert!(grant.permits(&arm));
+        }
         assert_eq!(desk.status()["review_allow_rename"], true);
+        assert_eq!(desk.status()["review_allow_program"], true);
         assert!(!desk.review_authorized(Uuid::new_v4(), review_id));
         let stale_review = Uuid::new_v4();
         assert!(!desk.review_authorized(session, stale_review));

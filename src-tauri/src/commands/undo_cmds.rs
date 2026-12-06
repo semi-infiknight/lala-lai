@@ -196,6 +196,12 @@ pub fn apply_history(
             group.set_playlist_second_trigger(*trigger);
             HistoryEntry::PlaylistTrigger { group_id: *group_id, trigger: previous }
         }
+        HistoryEntry::CueArmed { cue_id, armed } => {
+            let cue = list.get_mut_recursive(cue_id).ok_or("The armed cue no longer exists.")?;
+            let previous = !cue.is_disabled();
+            cue.set_disabled(!armed);
+            HistoryEntry::CueArmed { cue_id: *cue_id, armed: previous }
+        }
         HistoryEntry::PlaylistShuffle { group_id, enabled } => {
             let group = list.get_mut(group_id)
                 .and_then(|cue| (cue as &mut dyn std::any::Any).downcast_mut::<GroupCue>())
