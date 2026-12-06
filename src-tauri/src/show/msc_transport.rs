@@ -93,7 +93,7 @@ pub(super) fn apply(
     };
     let Some(list) = list else { return Ok(false) };
     match action {
-        MscAction::Go(number) => {
+        MscAction::Go(number) | MscAction::TimedGo(number, _) => {
             let target = if let Some(number) = number.as_deref() {
                 list.unique_numbered_cue_deep(number).filter(|cue| !cue.is_disabled())
             } else if list.independent_pads() {

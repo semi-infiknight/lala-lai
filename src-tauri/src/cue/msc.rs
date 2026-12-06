@@ -8,6 +8,9 @@ pub enum MscCommand {
     Go = 0x01,
     Stop = 0x02,
     Resume = 0x03,
+    /// MSC `TIMED_GO` (0x04): like GO but the cue fires after the 5-byte
+    /// time value that follows the address fields.
+    TimedGo = 0x04,
     Load = 0x05,
     AllOff = 0x08,
     Restore = 0x09,
@@ -22,15 +25,27 @@ pub enum MscCommand {
 impl MscCommand {
     pub(crate) fn from_code(code: u64) -> Option<Self> {
         use MscCommand::*;
-        [Go, Stop, Resume, Load, AllOff, Restore, Reset, GoOff,
+        [Go, Stop, Resume, TimedGo, Load, AllOff, Restore, Reset, GoOff,
             StandbyNext, StandbyPrevious, SequenceNext, SequencePrevious]
             .into_iter().find(|command| u64::from(*command as u8) == code)
     }
 }
 
+/// MSC time value (5 bytes: hours, minutes, seconds, frames, sub-frames) at the
+/// conventional 30 fps, converted to a duration. Zero means "now".
+pub(crate) fn msc_time_to_duration(time: &[u8; 5]) -> std::time::Duration {
+    let [hh, mm, ss, ff, _] = *time;
+    let frames = u64::from(ff);
+    let secs = u64::from(hh) * 3600 + u64::from(mm) * 60 + u64::from(ss);
+    std::time::Duration::from_millis(secs * 1000 + frames * 1000 / 30)
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum MscAction {
     Go(Option<String>),
+    /// MSC TIMED_GO: fire the addressed cue (or the playhead when `None`)
+    /// after `delay`. Zero delay behaves like GO.
+    TimedGo(Option<String>, std::time::Duration),
     Pause(Option<String>),
     Resume(Option<String>),
     Load(Option<String>),
@@ -84,6 +99,23 @@ impl MscTransport {
             return Some(Self { action, list: None });
         }
 
+        // TIMED_GO carries a 5-byte time value after the address fields; those
+        // bytes may be 0x00 themselves, so peel them off before splitting on 0.
+        // An all-zero address means "the playhead cue".
+        let (payload, timed) = if command == MscCommand::TimedGo {
+            if payload.len() < 5 {
+                return None;
+            }
+            let (addr, time) = payload.split_at(payload.len() - 5);
+            let delay = msc_time_to_duration(time.try_into().unwrap());
+            if addr.iter().all(|&b| b == 0) {
+                return Some(Self { action: MscAction::TimedGo(None, delay), list: None });
+            }
+            (addr, Some(delay))
+        } else {
+            (payload, None)
+        };
+
         let mut fields = payload.split(|&byte| byte == 0);
         let number_field = fields.next()?;
         let list = match fields.next() {
@@ -110,6 +142,7 @@ impl MscTransport {
         }
         let action = match command {
             MscCommand::Go => MscAction::Go(Some(number)),
+            MscCommand::TimedGo => MscAction::TimedGo(Some(number), timed.unwrap_or_default()),
             MscCommand::Stop => MscAction::Pause(Some(number)),
             MscCommand::Resume => MscAction::Resume(Some(number)),
             MscCommand::Load => MscAction::Load(Some(number)),
@@ -228,6 +261,11 @@ impl MscMessage {
             }
             bytes.extend_from_slice(field.as_bytes());
         }
+        // TIMED_GO carries a trailing 5-byte time value; the cue form has no
+        // time field, so encode zero ("fire now"), which decodes like GO.
+        if self.command == MscCommand::TimedGo {
+            bytes.extend_from_slice(&[0, 0, 0, 0, 0]);
+        }
         bytes.push(0xf7);
         Ok(bytes)
     }
@@ -236,6 +274,7 @@ impl MscMessage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     fn example() -> MscMessage {
         MscMessage {
@@ -246,6 +285,29 @@ mod tests {
             q_list: "36.6".into(),
             q_path: "59".into(),
         }
+    }
+
+    #[test]
+    fn timed_go_decodes_the_trailing_five_byte_time() {
+        let frame = |command, fields: &[u8]| {
+            let mut bytes = vec![0xf0, 0x7f, 127, 0x02, 16, command];
+            bytes.extend_from_slice(fields);
+            bytes.push(0xf7);
+            bytes
+        };
+        // TIMED_GO 0x04, cue "3", time 00:00:02:15 @30fps = 2.5 s.
+        let decoded = MscTransport::decode(&frame(0x04, b"03\0\0\x00\x02\x0f\x00"), 7).unwrap();
+        assert_eq!(decoded.action,
+            MscAction::TimedGo(Some("03".into()), Duration::from_millis(2500)));
+        assert_eq!(decoded.list, None);
+        // Zero time behaves like an immediate go.
+        let decoded = MscTransport::decode(&frame(0x04, b"\0\0\x00\x00\x00\x00\x00"), 7).unwrap();
+        assert_eq!(decoded.action, MscAction::TimedGo(None, Duration::ZERO));
+        // Too short for the 5-byte time value: rejected.
+        assert!(MscTransport::decode(&frame(0x04, b"03\0\0"), 7).is_none());
+        // The time bytes may contain 0x00 without corrupting the address parse.
+        let decoded = MscTransport::decode(&frame(0x04, b"04\0\0\x00\x00\x00\x00\x00"), 7).unwrap();
+        assert_eq!(decoded.action, MscAction::TimedGo(Some("04".into()), Duration::ZERO));
     }
 
     #[test]

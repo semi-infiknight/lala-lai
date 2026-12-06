@@ -1177,7 +1177,7 @@ mod tests {
     #[test]
     fn invalid_or_broadcast_qlab_msc_retains_the_original_fields_without_output() {
         for changes in [json!({"deviceID":127}), json!({"deviceID":112}),
-            json!({"deviceID":null}), json!({"commandFormat":0}), json!({"command":4}),
+            json!({"deviceID":null}), json!({"commandFormat":0}), json!({"command":99}),
             json!({"qNumber":"A.1"}), json!({"qList":3}), json!({"qList":null,"qPath":"2"})] {
             let mut cue = json!({"messageType":2,"command":1,"commandFormat":16,"deviceID":1,"qNumber":"1"});
             cue.as_object_mut().unwrap().extend(changes.as_object().unwrap().clone());
@@ -1186,6 +1186,27 @@ mod tests {
             assert_eq!(out["is_disabled"], true);
             assert!(out["notes"].as_str().unwrap().contains(&cue.to_string()));
         }
+    }
+
+    #[test]
+    fn timed_msc_go_imports_as_a_well_formed_timed_go_frame() {
+        // QLab MSC command 0x04 (TIMED_GO) imports as a real MSC message, not
+        // as a disabled stub, and its frame carries the trailing five-byte
+        // zero time value so it decodes back to a zero-delay timed go.
+        let cue = json!({"messageType":2,"command":4,"commandFormat":16,"deviceID":1,"qNumber":"3"});
+        let out = midi(&cue, &Patches::default());
+        let messages = out["messages"].as_array().unwrap();
+        assert_eq!(messages.len(), 1);
+        let msc = &messages[0]["msc"];
+        assert_eq!(msc["command"], json!("timed_go"));
+        assert_eq!(msc["q_number"], json!("3"));
+        let message: crate::cue::msc::MscMessage = serde_json::from_value(msc.clone()).unwrap();
+        let bytes = message.to_bytes().unwrap();
+        assert_eq!(&bytes[..6], &[0xf0, 0x7f, 1, 0x02, 16, 0x04]);
+        assert_eq!(&bytes[bytes.len() - 6..], &[0, 0, 0, 0, 0, 0xf7]);
+        let decoded = crate::cue::msc::MscTransport::decode(&bytes, 1).unwrap();
+        assert_eq!(decoded.action, crate::cue::msc::MscAction::TimedGo(
+            Some("3".into()), std::time::Duration::ZERO));
     }
 
     #[test]

@@ -922,6 +922,8 @@ enum OscAction<'a> {
     Heartbeat,
     /// QLab `/updates {0|1}`: subscribe/unsubscribe the sender to push updates.
     Updates(bool),
+    /// QLab `/updates/{cueID} {0|1}`: subscribe the sender to one cue's updates only.
+    UpdatesCue(bool, Uuid),
     /// QLab `/alwaysReply {0|1}`: reply to every message from this sender.
     AlwaysReply(bool),
     /// QLab `/forgetMeNot` | `/udpKeepAlive {0|1}` and `/disconnect`: client session.
@@ -1038,6 +1040,10 @@ fn handle_message(msg: &rosc::OscMessage, explicitly_allowed: bool, src: SocketA
         OscAction::Heartbeat => (true, false),
         OscAction::Updates(enabled) => {
             crate::engine::osc_updates::set_subscription(src, enabled);
+            (true, false)
+        }
+        OscAction::UpdatesCue(enabled, cue_id) => {
+            crate::engine::osc_updates::set_subscription_filtered(src, enabled, Some(cue_id));
             (true, false)
         }
         OscAction::AlwaysReply(_) => (true, false),
@@ -1504,6 +1510,13 @@ fn cue_write_action(verb: &str, args: &[rosc::OscType]) -> Option<NetworkCueActi
                 crate::cue::types::CueColor::from_osc_name(name).map(NetworkCueAction::SetColor),
             _ => None,
         },
+        "colorID" => match &args[0] {
+            rosc::OscType::Int(id) =>
+                crate::cue::types::CueColor::from_osc_id(*id as i64).map(NetworkCueAction::SetColor),
+            rosc::OscType::Float(id) if id.fract() == 0.0 =>
+                crate::cue::types::CueColor::from_osc_id(*id as i64).map(NetworkCueAction::SetColor),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -1525,7 +1538,7 @@ fn increment_verb(verb: &str) -> Option<(&str, f64, Option<&str>)> {
 /// Both the binary and the plain-text parsers consult this one list, so a new
 /// verb only has to be added here.
 const CUE_WRITE_VERBS: &[&str] = &[
-    "preWait", "postWait", "armed", "qName", "continueMode", "notes", "colorName",
+    "preWait", "postWait", "armed", "qName", "continueMode", "notes", "colorName", "colorID",
     "flagged", "load", "panic", "rate", "level", "opacity", "layer", "blendMode",
     "saturation", "scale", "rotation", "translateX", "translateY", "infiniteLoop",
     "sliceMarker", "duration", "tempCueTargetNumber", "tempCueTargetID", "move",
@@ -1556,7 +1569,7 @@ fn is_cue_write_verb(verb: &str) -> bool {
 }
 
 fn is_arg_address(addr: &str) -> bool {
-    ARG_ADDRESSES.iter().any(|a| addr.ends_with(a))
+    ARG_ADDRESSES.iter().any(|a| addr.ends_with(a)) || addr.starts_with("/updates/")
 }
 
 fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a> {
@@ -1586,6 +1599,18 @@ fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a
                 None => OscAction::Unmatched,
             },
             // The no-argument form is the read, parsed as a query instead.
+            _ => OscAction::Unmatched,
+        };
+    }
+    // QLab `/updates/{cueID} {bool}`: cue-filtered update subscription.
+    if let Some(rest) = addr.strip_prefix("/updates/") {
+        let _ = workspace;
+        let Some(cue_id) = hyphenated_query_id(rest) else { return OscAction::Unmatched };
+        return match args {
+            [one] => match qlab_bool(one) {
+                Some(on) => OscAction::UpdatesCue(on, cue_id),
+                None => OscAction::Unmatched,
+            },
             _ => OscAction::Unmatched,
         };
     }
@@ -1770,6 +1795,8 @@ fn parse_qlab_address<'a>(addr: &'a str, args: &[rosc::OscType]) -> OscAction<'a
         "/pause" => Some(Transport::SetPaused(true)),
         "/resume" => Some(Transport::SetPaused(false)),
         "/togglePause" => Some(Transport::TogglePaused),
+        "/stepForward" => Some(Transport::Step { forward: true, sequence: false }),
+        "/stepBackward" => Some(Transport::Step { forward: false, sequence: false }),
         "/reset" => Some(Transport::Reset),
         "/save" => Some(Transport::Save),
         "/undo" => Some(Transport::Undo),
@@ -2082,6 +2109,19 @@ enum CueQueryProperty {
     Notes,
     /// QLab `/cue/{n}/colorName` (color name string).
     ColorName,
+    /// QLab `/cue/{n}/colorID` (stable numeric colour ID).
+    ColorId,
+    /// QLab `/cue/{n}/actionElapsed`: seconds the action has been running
+    /// (after pre-wait), null when the cue is not running or paused.
+    ActionElapsed,
+    /// QLab `/cue/{n}/actionDuration`: the cue's duration in seconds, null if none.
+    ActionDuration,
+    /// QLab `/cue/{n}/timeRemaining`: seconds left of the running action, null
+    /// when not running/paused or the cue has no duration.
+    TimeRemaining,
+    /// QLab `/cue/{n}/timeStarted`: seconds since the cue was started
+    /// (including pre-wait), null when not running/paused.
+    TimeStarted,
     /// QLab `/cue/{n}/flagged` (bool; a cue-list property).
     Flagged,
     /// QLab `/cue/{n}/children`: array of QLab cue dictionaries for group children.
@@ -2321,6 +2361,8 @@ enum SenderQuery {
     AlwaysReply,
     /// QLab `/updates` read form: this sender's subscription status.
     Updates,
+    /// QLab `/updates/{cueID}` read form: is this sender subscribed to that cue?
+    UpdatesCue(Uuid),
     /// QLab `/forgetMeNot`/`/udpKeepAlive` read form: is this sender pinned?
     Pinned,
     /// QLab `/udpReplyPort` read form: this sender's current reply port.
@@ -2435,7 +2477,8 @@ impl<'a> CueQuery<'a> {
             }
         }
         // `/alwaysReply`, `/updates` and `/forgetMeNot`/`/udpKeepAlive` without an
-        // argument read the sender's status.
+        // argument read the sender's status. `/updates/{cueID}` reads the
+        // cue-filtered subscription for that cue.
         if let Some(sender) = match path {
             "alwaysReply" => Some(SenderQuery::AlwaysReply),
             "updates" => Some(SenderQuery::Updates),
@@ -2443,7 +2486,9 @@ impl<'a> CueQuery<'a> {
             "udpReplyPort" => Some(SenderQuery::ReplyPort),
             "replyFormat" => Some(SenderQuery::ReplyFormat),
             "eventFormat" => Some(SenderQuery::EventFormat),
-            _ => None,
+            _ => path.strip_prefix("updates/")
+                .and_then(hyphenated_query_id)
+                .map(SenderQuery::UpdatesCue),
         } {
             return Some(Self { address: &message.addr, workspace, kind: CueQueryKind::Sender(sender) });
         }
@@ -2517,6 +2562,11 @@ impl<'a> CueQuery<'a> {
             "qType" | "type" => CueQueryProperty::CueType,
             "notes" => CueQueryProperty::Notes,
             "colorName" => CueQueryProperty::ColorName,
+            "colorID" => CueQueryProperty::ColorId,
+            "actionElapsed" => CueQueryProperty::ActionElapsed,
+            "actionDuration" => CueQueryProperty::ActionDuration,
+            "timeRemaining" => CueQueryProperty::TimeRemaining,
+            "timeStarted" => CueQueryProperty::TimeStarted,
             "flagged" => CueQueryProperty::Flagged,
             "children" => CueQueryProperty::Children,
             "rate" => CueQueryProperty::Rate { live: false },
@@ -2662,6 +2712,8 @@ impl<'a> CueQuery<'a> {
                 Some(serde_json::json!(always_reply_enabled(src))),
             CueQueryKind::Sender(SenderQuery::Updates) =>
                 Some(serde_json::json!(crate::engine::osc_updates::is_subscribed(src))),
+            CueQueryKind::Sender(SenderQuery::UpdatesCue(cue_id)) => Some(serde_json::json!(
+                crate::engine::osc_updates::subscription_filter(src) == Some(Some(*cue_id)))),
             CueQueryKind::Sender(SenderQuery::Pinned) =>
                 Some(serde_json::json!(crate::engine::osc_updates::is_pinned(src))),
             CueQueryKind::Sender(SenderQuery::ReplyPort) =>
@@ -2826,6 +2878,28 @@ impl<'a> CueQuery<'a> {
                 .then(|| serde_json::Value::String(cue.notes().to_owned())),
             CueQueryProperty::ColorName =>
                 Some(serde_json::Value::String(cue.color().osc_name().to_owned())),
+            CueQueryProperty::ColorId =>
+                Some(serde_json::Value::from(cue.color().osc_id())),
+            CueQueryProperty::ActionElapsed => Some(match cue.is_running() || cue.is_paused() {
+                true => serde_json::Value::from(cue.action_elapsed().as_secs_f64()),
+                false => serde_json::Value::Null,
+            }),
+            CueQueryProperty::ActionDuration => Some(match cue.duration() {
+                Some(duration) => serde_json::Value::from(duration.as_secs_f64()),
+                None => serde_json::Value::Null,
+            }),
+            CueQueryProperty::TimeRemaining => Some(match cue.is_running() || cue.is_paused() {
+                true => match cue.duration() {
+                    Some(duration) => serde_json::Value::from(
+                        duration.saturating_sub(cue.action_elapsed()).as_secs_f64()),
+                    None => serde_json::Value::Null,
+                },
+                false => serde_json::Value::Null,
+            }),
+            CueQueryProperty::TimeStarted => Some(match cue.is_running() || cue.is_paused() {
+                true => serde_json::Value::from(cue.elapsed().as_secs_f64()),
+                false => serde_json::Value::Null,
+            }),
             CueQueryProperty::Flagged => Some(serde_json::Value::Bool(
                 workspace.cue_lists.iter().any(|list| list.flagged_cues.contains(&cue.id())),
             )),
@@ -6120,6 +6194,61 @@ mod tests {
         fn set_continue_mode(&mut self, _mode: crate::cue::types::ContinueMode) {}
         fn inherit_playback(&mut self, _previous: &mut dyn crate::cue::traits::Cue) {}
         fn serialize(&self) -> serde_json::Value { serde_json::json!({}) }
+    }
+
+    #[test]
+    fn qlab_timing_and_colorid_queries_and_updates_filter() {
+        use crate::cue::{memo_cue::MemoCue, traits::Cue};
+
+        let mut workspace = Workspace::new("Timing");
+        let list = workspace.active_cue_list_mut().unwrap();
+        let mut cue = MemoCue::new();
+        cue.set_number(Some("1".into()));
+        cue.set_color(crate::cue::types::CueColor::Green);
+        let cue_id = cue.id();
+        list.push(Box::new(cue));
+        let running = StateCue::new(crate::cue::types::CueState::Running);
+        let running_id = running.id();
+        list.push(Box::new(running));
+
+        let read = |address: &str| {
+            CueQuery::parse(&query_message(address)).unwrap().read(&workspace, peer(), 0)
+        };
+        // colorID round-trips through the stable numeric mapping.
+        assert_eq!(read("/cue/1/colorID"), Some(serde_json::json!(4)));
+        assert_eq!(read("/cue/1/colorName"), Some(serde_json::json!("green")));
+        // A running cue reports zeroed timing (the fixture clock stands still);
+        // the standby memo reports nulls.
+        let by_id = format!("/cue_id/{running_id}");
+        assert_eq!(read(&format!("{by_id}/actionElapsed")), Some(serde_json::json!(0.0)));
+        assert_eq!(read(&format!("{by_id}/actionDuration")), Some(serde_json::Value::Null));
+        assert_eq!(read(&format!("{by_id}/timeRemaining")), Some(serde_json::Value::Null));
+        assert_eq!(read(&format!("{by_id}/timeStarted")), Some(serde_json::json!(0.0)));
+        assert_eq!(read("/cue/1/actionElapsed"), Some(serde_json::Value::Null));
+        assert_eq!(read("/cue/1/timeStarted"), Some(serde_json::Value::Null));
+
+        // `/updates/{cueID} 1` subscribes the sender with a cue filter.
+        let updates_addr = format!("/updates/{cue_id}");
+        let action = resolve_action(&updates_addr, &[rosc::OscType::Int(1)]);
+        assert!(matches!(action, OscAction::UpdatesCue(true, id) if id == cue_id));
+        let action = resolve_action(&updates_addr, &[rosc::OscType::Int(0)]);
+        assert!(matches!(action, OscAction::UpdatesCue(false, _)));
+        // The no-argument form is the read.
+        let updates_msg = query_message(&updates_addr);
+        let q = CueQuery::parse(&updates_msg).unwrap();
+        assert!(matches!(q.kind, CueQueryKind::Sender(SenderQuery::UpdatesCue(id)) if id == cue_id));
+        let sender = peer();
+        crate::engine::osc_updates::set_subscription_filtered(sender, true, Some(cue_id));
+        assert_eq!(q.read(&workspace, sender, 0), Some(serde_json::json!(true)));
+        crate::engine::osc_updates::set_subscription_filtered(sender, true, Some(running_id));
+        assert_eq!(q.read(&workspace, sender, 0), Some(serde_json::json!(false)));
+        crate::engine::osc_updates::set_subscription(sender, false);
+
+        // colorID write parses to the matching colour.
+        let write = resolve_action("/cue/1/colorID", &[rosc::OscType::Int(4)]);
+        assert!(matches!(write, OscAction::AddressedCue { action: NetworkCueAction::SetColor(crate::cue::types::CueColor::Green), .. }));
+        let write = resolve_action("/cue/1/colorID", &[rosc::OscType::Int(99)]);
+        assert!(matches!(write, OscAction::Unmatched));
     }
 
     #[test]

@@ -12,28 +12,47 @@ use uuid::Uuid;
 /// QLab's UDP client keepalive window.
 const SUBSCRIBER_TTL: Duration = Duration::from_secs(61);
 
-static SUBSCRIBERS: Mutex<Option<HashMap<SocketAddr, Instant>>> = Mutex::new(None);
+/// Subscribers map a peer to its last keepalive and, for QLab
+/// `/updates/{cueID}`, the single cue it wants updates for (`None` = all).
+static SUBSCRIBERS: Mutex<Option<HashMap<SocketAddr, (Instant, Option<Uuid>)>>> = Mutex::new(None);
 
 /// QLab `/forgetMeNot` / `/udpKeepAlive 1`: pinned clients never expire.
 static PINNED: Mutex<Option<HashSet<SocketAddr>>> = Mutex::new(None);
 
 pub fn set_subscription(addr: SocketAddr, on: bool) {
+    set_subscription_filtered(addr, on, None);
+}
+
+/// QLab `/updates 1` subscribes to everything; `/updates/{cueID} 1` subscribes
+/// only to that cue's `/update/workspace/{ws}/cue_id/{cueID}` messages
+/// (workspace-level and playback-position updates still go to every
+/// subscriber, as in QLab).
+pub fn set_subscription_filtered(addr: SocketAddr, on: bool, cue_filter: Option<Uuid>) {
     let Ok(mut guard) = SUBSCRIBERS.lock() else { return };
     let map = guard.get_or_insert_with(HashMap::new);
     if on {
-        map.insert(addr, Instant::now());
+        map.insert(addr, (Instant::now(), cue_filter));
     } else {
         map.remove(&addr);
     }
 }
 
-/// Is this sender currently subscribed? Also prunes expired entries.
+/// Is this sender subscribed at all (any filter)? Also prunes expired entries.
 pub fn is_subscribed(addr: SocketAddr) -> bool {
-    let Ok(mut guard) = SUBSCRIBERS.lock() else { return false };
-    let Some(map) = guard.as_mut() else { return false };
+    subscription_filter(addr).is_some()
+}
+
+/// The sender's subscription state as (subscribed, cue filter).
+pub fn subscription_filter(addr: SocketAddr) -> Option<Option<Uuid>> {
+    let Ok(mut guard) = SUBSCRIBERS.lock() else { return None };
+    let Some(map) = guard.as_mut() else { return None };
+    prune(map);
+    map.get(&addr).map(|(_, filter)| *filter)
+}
+
+fn prune(map: &mut HashMap<SocketAddr, (Instant, Option<Uuid>)>) {
     let now = Instant::now();
-    map.retain(|peer, seen| is_pinned(*peer) || now.duration_since(*seen) < SUBSCRIBER_TTL);
-    map.contains_key(&addr)
+    map.retain(|peer, (seen, _)| is_pinned(*peer) || now.duration_since(*seen) < SUBSCRIBER_TTL);
 }
 
 /// QLab `/forgetMeNot {bool}` / `/udpKeepAlive {bool}`: pin the sender beyond
@@ -66,7 +85,7 @@ pub fn disconnect_client(addr: SocketAddr) {
 pub(crate) fn age_subscription_for_test(addr: SocketAddr, seconds: u64) {
     if let Ok(mut guard) = SUBSCRIBERS.lock() {
         if let Some(map) = guard.as_mut() {
-            map.insert(addr, Instant::now() - Duration::from_secs(seconds));
+            map.insert(addr, (Instant::now() - Duration::from_secs(seconds), None));
         }
     }
 }
@@ -75,8 +94,7 @@ pub(crate) fn age_subscription_for_test(addr: SocketAddr, seconds: u64) {
 pub fn has_subscribers() -> bool {
     let Ok(mut guard) = SUBSCRIBERS.lock() else { return false };
     let Some(map) = guard.as_mut() else { return false };
-    let now = Instant::now();
-    map.retain(|peer, seen| is_pinned(*peer) || now.duration_since(*seen) < SUBSCRIBER_TTL);
+    prune(map);
     !map.is_empty()
 }
 
@@ -84,7 +102,7 @@ pub fn has_subscribers() -> bool {
 pub fn touch(addr: SocketAddr) {
     if let Ok(mut guard) = SUBSCRIBERS.lock() {
         if let Some(map) = guard.as_mut() {
-            if let Some(seen) = map.get_mut(&addr) {
+            if let Some((seen, _)) = map.get_mut(&addr) {
                 *seen = Instant::now();
             }
         }
@@ -92,21 +110,38 @@ pub fn touch(addr: SocketAddr) {
 }
 
 /// Send `/update/...` messages to every live subscriber. `messages` pairs an
-/// OSC address with its arguments.
+/// OSC address with its arguments. Cue-scoped messages
+/// (`/update/workspace/{ws}/cue_id/{cueID}`) only reach subscribers whose
+/// `/updates/{cueID}` filter matches; all other messages go to everyone.
 pub fn push(messages: &[(String, Vec<rosc::OscType>)]) {
     if messages.is_empty() {
         return;
     }
-    let peers: Vec<SocketAddr> = {
+    let peers: Vec<(SocketAddr, Option<Uuid>)> = {
         let Ok(mut guard) = SUBSCRIBERS.lock() else { return };
         let Some(map) = guard.as_mut() else { return };
-        let now = Instant::now();
-        map.retain(|peer, seen| is_pinned(*peer) || now.duration_since(*seen) < SUBSCRIBER_TTL);
-        map.keys().copied().collect()
+        prune(map);
+        map.iter().map(|(peer, (_, filter))| (*peer, *filter)).collect()
     };
-    for peer in peers {
-        push_to(peer, messages);
+    for (peer, filter) in peers {
+        let routed: Vec<(String, Vec<rosc::OscType>)> = messages.iter()
+            .filter(|(addr, _)| match (cue_id_in_update(addr), filter) {
+                (Some(cue), Some(want)) => cue == want,
+                _ => true,
+            })
+            .cloned()
+            .collect();
+        push_to(peer, &routed);
     }
+}
+
+/// Extract the cue ID from a `/update/workspace/{ws}/cue_id/{cueID}` address.
+fn cue_id_in_update(addr: &str) -> Option<Uuid> {
+    let rest = addr.strip_prefix("/update/workspace/")?;
+    let mut parts = rest.splitn(2, '/');
+    parts.next()?; // skip the workspace ID
+    let cue = parts.next()?.strip_prefix("cue_id/")?;
+    cue.parse().ok()
 }
 
 /// Send messages to one peer: UDP via its reply port, or SLIP-framed over its
@@ -185,7 +220,7 @@ mod tests {
         // Age the entry past the TTL.
         if let Ok(mut guard) = SUBSCRIBERS.lock() {
             if let Some(map) = guard.as_mut() {
-                map.insert(addr, Instant::now() - Duration::from_secs(120));
+                map.insert(addr, (Instant::now() - Duration::from_secs(120), None));
             }
         }
         assert!(!is_subscribed(addr), "stale subscribers are pruned");
@@ -202,8 +237,8 @@ mod tests {
         let stale = Instant::now() - Duration::from_secs(120);
         if let Ok(mut guard) = SUBSCRIBERS.lock() {
             if let Some(map) = guard.as_mut() {
-                map.insert(pinned, stale);
-                map.insert(plain, stale);
+                map.insert(pinned, (stale, None));
+                map.insert(plain, (stale, None));
             }
         }
         assert!(is_subscribed(pinned), "pinned clients are never pruned");
@@ -212,6 +247,31 @@ mod tests {
         assert!(!is_pinned(pinned));
         assert!(!is_subscribed(pinned));
         set_subscription(plain, false);
+    }
+
+    #[test]
+    fn cue_filtered_subscriptions_route_only_matching_cue_updates() {
+        let peer: SocketAddr = "127.0.0.1:53021".parse().unwrap();
+        let cue = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let ws = Uuid::new_v4();
+
+        // Filtered subscription records the cue ID; the read form reports it.
+        assert_eq!(subscription_filter(peer), None);
+        set_subscription_filtered(peer, true, Some(cue));
+        assert_eq!(subscription_filter(peer), Some(Some(cue)));
+        assert!(is_subscribed(peer));
+        set_subscription(peer, true);
+        assert_eq!(subscription_filter(peer), Some(None), "plain /updates clears the filter");
+        set_subscription_filtered(peer, true, Some(cue));
+        set_subscription(peer, false);
+        assert_eq!(subscription_filter(peer), None);
+
+        // The routing predicate: cue_id messages only match the same cue.
+        assert_eq!(cue_id_in_update(&format!("/update/workspace/{ws}/cue_id/{cue}")), Some(cue));
+        assert_eq!(cue_id_in_update(&format!("/update/workspace/{ws}/cue_id/{other}")), Some(other));
+        assert_eq!(cue_id_in_update(&format!("/update/workspace/{ws}")), None);
+        assert_eq!(cue_id_in_update(&format!("/update/workspace/{ws}/cueList/{other}/playbackPosition")), None);
     }
 
     #[test]

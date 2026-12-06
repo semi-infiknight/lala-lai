@@ -202,6 +202,37 @@ pub fn go_cue(
     go_cue_in_list(&mut transport, cue_list, id, false, &app_handle)
 }
 
+/// MSC TIMED_GO: fire a cue — by number when `Some`, else the playhead — after
+/// `delay` has elapsed. Runs on its own thread; re-locks the workspace when the
+/// timer expires, so the event loop is never blocked.
+pub(crate) fn fire_cue_after_delay(handle: tauri::AppHandle, number: Option<String>, delay: std::time::Duration) {
+    std::thread::spawn(move || {
+        if delay > std::time::Duration::ZERO {
+            std::thread::sleep(delay);
+        }
+        let state = handle.state::<AppState>();
+        let mut ws = match state.workspace.lock() {
+            Ok(ws) => ws,
+            Err(_) => return,
+        };
+        let id = {
+            let Some(list) = ws.active_cue_list() else { return };
+            match &number {
+                Some(n) => list.unique_numbered_cue_deep(n)
+                    .filter(|cue| !cue.is_disabled())
+                    .map(|cue| cue.id()),
+                None => list.playhead_cue().map(|cue| cue.id()),
+            }
+        };
+        let Some(id) = id else { return };
+        let mut transport = Transport::new(workspace_context(&state, &ws));
+        let Some(list) = ws.active_cue_list_mut() else { return };
+        if let Err(error) = go_cue_in_list(&mut transport, list, id, false, &handle) {
+            log::warn!("MSC timed go could not fire cue {id}: {error}");
+        }
+    });
+}
+
 /// QLab video-cue OSC property (`/cue/{n}/opacity|layer|blendMode|saturation|
 /// scale|rotation|translateX|translateY`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -880,6 +911,21 @@ fn apply_write(
             let _ = app_handle.emit("workspace-modified", ());
         }
         return Ok(());
+    }
+    // QLab show-control broadcast for arm/disarm writes.
+    match action {
+        NetworkCueAction::SetArmed(armed) => {
+            if let Some(cue) = ws.cue_lists.get(index).and_then(|l| l.get_recursive(&id)) {
+                broadcast_current_cue_event(if *armed { "cue/armed" } else { "cue/disarmed" }, cue);
+            }
+        }
+        NetworkCueAction::ToggleArmed => {
+            if let Some(cue) = ws.cue_lists.get(index).and_then(|l| l.get_recursive(&id)) {
+                let event = if cue.is_disabled() { "cue/armed" } else { "cue/disarmed" };
+                broadcast_current_cue_event(event, cue);
+            }
+        }
+        _ => {}
     }
     match write_edit(action) {
         Some(edit) => apply_cue_write(ws, index, id, edit, app_handle),
@@ -1746,6 +1792,9 @@ pub fn pause_cue(
     let mut transport = Transport::new(context);
     let cue_list = ws.active_cue_list_mut().ok_or("No active cue list")?;
     transport.pause_cue(cue_list, &id).map_err(|e| e.to_string())?;
+    if let Some(cue) = ws.active_cue_list().and_then(|l| l.get_recursive(&id)) {
+        broadcast_current_cue_event("cue/pause", cue);
+    }
     let _ = app_handle.emit(
         "cue-state-changed",
         serde_json::json!({
@@ -1785,6 +1834,9 @@ pub fn resume_cue(
     let mut transport = Transport::new(context);
     let cue_list = ws.active_cue_list_mut().ok_or("No active cue list")?;
     transport.resume_cue(cue_list, &id).map_err(|e| e.to_string())?;
+    if let Some(cue) = ws.active_cue_list().and_then(|l| l.get_recursive(&id)) {
+        broadcast_current_cue_event("cue/resume", cue);
+    }
     let _ = app_handle.emit(
         "cue-state-changed",
         serde_json::json!({

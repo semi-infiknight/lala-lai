@@ -8,21 +8,24 @@ The full OSC surface, QLab-compatible where QLab defines it:
 `/resume`, `/pauseAll`, `/resumeAll`, `/panicAll`, `/stopAll`, `/hardStopAll`,
 `/reset`, `/auditionGo`, `/auditionGo/{n}`, `/save`, `/undo`, `/redo`,
 `/alwaysAudition {0|1}`, `/cue/{n}/start|stop|pause|resume|arm|disarm`,
-`/cue/{n}/audition`, `/cue/{n}/toggleArmed`.
+`/cue/{n}/audition`, `/cue/{n}/toggleArmed`, plus the plain-English aliases
+`/stepForward` and `/stepBackward` for the playhead's next/previous cue.
 
 **Workspace queries** — `/version`, `/playhead`, `/playheadID`, `/selected`,
 `/selectedID`, `/cue/{running|paused|active|armed|disarmed|flagged}`.
 
 **Cue queries** — `/cue/{n}/number|uniqueID|qName|name|displayName|type|
 running|paused|armed|flagged|preWait|postWait|duration|continueMode|notes|
-colorName|parent|runningChildren|pausedChildren|hasFileTargets|opportunity|
+colorName|colorID|parent|runningChildren|pausedChildren|hasFileTargets|opportunity|
 cueTargetID|cueTargetNumber|tempCueTargetID|tempCueTargetNumber|children|
-rate|level/{row}/{col}|opacity|infiniteLoop|sliceMarkers|liveAverageLevel/{ch}`
+rate|level/{row}/{col}|opacity|infiniteLoop|sliceMarkers|liveAverageLevel/{ch}|
+timeStarted|timeRemaining|actionElapsed|actionDuration`
 (each readable live with the `/live` suffix where supported).
 
 **Cue writes** — `/cue/{n}/armed {0|1}`, `/cue/{n}/duration`, `/cue/{n}/preWait`,
 `/cue/{n}/postWait`, `/cue/{n}/continueMode`, `/cue/{n}/colorName`,
-`/cue/{n}/notes`, `/cue/{n}/rate`, `/cue/{n}/level/{row}/{col}`.
+`/cue/{n}/notes`, `/cue/{n}/rate`, `/cue/{n}/level/{row}/{col}`,
+`/cue/{n}/colorID {0-23}` (numeric QLab colour IDs).
 
 All under the `/lalalai/` prefix (bare QLab-style paths also accepted), over
 UDP and TCP, with replies on the connection or the feedback channel. The
@@ -36,6 +39,15 @@ full catalog is in the
 Any query path can be read live: send `/lalalai/cue/3/duration` and the reply
 arrives as `/reply/cue/3/duration` with the current value. Aggregates answer
 with lists of unique IDs. This is how remotes and scripts poll the desk.
+
+## Update subscriptions
+
+Send `/lalalai/updates 1` to subscribe a receiver to every cue update, or
+`/lalalai/updates/{cueID} 1` to subscribe to a single cue only (0 unsubscribes).
+The subscription state itself is readable: `/lalalai/updates/{cueID}` replies
+with the sender's current filtered state. Subscribers receive
+`/update/workspace/{ws}/cue_id/{cue}/...` messages whenever the matching cue
+changes, which is how QLab Remote-style dashboards track one cue live.
 
 ## Scripting
 
@@ -64,6 +76,10 @@ Cue properties are addressed by name in OSC and in the settings-transfer file:
 - Drive a lighting console: a Network cue sending `/chan/1@75` to the console's
   IP:port.
 - Wall-clock cue: Inspector → Triggers → Wall clock, arm the schedule.
+- Watch the broadcast channel: `/listen` also emits `cue/armed`,
+  `cue/disarmed`, `cue/pause` and `cue/resume` alongside the transport events.
+- Timed MSC: a MIDI Show Control GO with command `0x04` and a five-byte time
+  value (hh mm ss ff at 30 fps) fires the addressed cue after that delay.
 
 Hands-on: [networking workshop](../operator-guide/automation/README.md) and
 [OSC patches](../operator-guide/midi/README.md).

@@ -1151,7 +1151,16 @@ fn tick(
                     continue;
                 }
             }
-            MidiDeskInput::ShowControl(command) => super::msc_transport::apply(&mut transport, &mut ws, command, admit_go),
+            MidiDeskInput::ShowControl(command) => {
+                // MSC TIMED_GO: schedule the fire on a timer thread instead of
+                // blocking the event loop for the time value.
+                if let crate::cue::msc::MscAction::TimedGo(number, delay) = command.action {
+                    crate::commands::transport_cmds::fire_cue_after_delay(handle.clone(), number, delay);
+                    Ok(false)
+                } else {
+                    super::msc_transport::apply(&mut transport, &mut ws, command, admit_go)
+                }
+            }
         };
         match result {
             Ok(changed) => remote_changed |= changed,

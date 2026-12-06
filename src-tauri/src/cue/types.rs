@@ -249,6 +249,69 @@ pub enum CueColor {
 }
 
 impl CueColor {
+    /// QLab OSC `/cue/{n}/colorID` read form: a stable numeric ID per colour
+    /// (declaration order, `none` = 0). Stable within a Lala Lai version so
+    /// `/cue/{n}/colorID {n}` round-trips through `from_osc_id`.
+    pub fn osc_id(self) -> i64 {
+        match self {
+            Self::None => 0,
+            Self::Red => 1,
+            Self::Orange => 2,
+            Self::Yellow => 3,
+            Self::Green => 4,
+            Self::Cyan => 5,
+            Self::Blue => 6,
+            Self::Purple => 7,
+            Self::Pink => 8,
+            Self::White => 9,
+            Self::Black => 10,
+            Self::Berry => 11,
+            Self::Crimson => 12,
+            Self::Forest => 13,
+            Self::Gray => 14,
+            Self::HotPink => 15,
+            Self::Indigo => 16,
+            Self::Lavender => 17,
+            Self::Magenta => 18,
+            Self::Midnight => 19,
+            Self::Olive => 20,
+            Self::Peach => 21,
+            Self::Plum => 22,
+            Self::SkyBlue => 23,
+        }
+    }
+
+    /// Inverse of [`CueColor::osc_id`] for `/cue/{n}/colorID {n}` writes.
+    pub fn from_osc_id(id: i64) -> Option<Self> {
+        Some(match id {
+            0 => Self::None,
+            1 => Self::Red,
+            2 => Self::Orange,
+            3 => Self::Yellow,
+            4 => Self::Green,
+            5 => Self::Cyan,
+            6 => Self::Blue,
+            7 => Self::Purple,
+            8 => Self::Pink,
+            9 => Self::White,
+            10 => Self::Black,
+            11 => Self::Berry,
+            12 => Self::Crimson,
+            13 => Self::Forest,
+            14 => Self::Gray,
+            15 => Self::HotPink,
+            16 => Self::Indigo,
+            17 => Self::Lavender,
+            18 => Self::Magenta,
+            19 => Self::Midnight,
+            20 => Self::Olive,
+            21 => Self::Peach,
+            22 => Self::Plum,
+            23 => Self::SkyBlue,
+            _ => return None,
+        })
+    }
+
     /// QLab OSC `/cue/{n}/colorName` read form: the snake_case name
     /// ("none", "green", "hot_pink", ...).
     pub fn osc_name(self) -> &'static str {
