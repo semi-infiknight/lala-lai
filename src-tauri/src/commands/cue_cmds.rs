@@ -18,12 +18,13 @@ use crate::{
         decoded_audio::{
             apply_decoded_audio_to_copy, assign_fresh_ids, assign_fresh_ids_to_copies, collect_decoded_audio,
         },
+        fade_cue::FadeCue,
         traits::Cue,
         types::{ContinueMode, CueColor, CueId, CueState, CueType, GroupMode, PlaylistSecondTrigger, SliceList, PLAY_COUNT_INFINITE},
         video_cue::VideoCue,
     },
     engine::{
-        audition::AuditionClip,
+        audition::{AuditionClip, ClipFade},
         cue_effects::CueEffect,
     },
     show::{
@@ -1937,10 +1938,54 @@ pub(crate) fn scoped_audition_cue(
     let cue = ws.cue_list_by_id(owner.list_id).and_then(|list| list.get_recursive(&cue_id))
         .ok_or("The cue is no longer in the selected list.")?;
     match cue.cue_type() {
-        CueType::Audio | CueType::Video | CueType::Group => {}
-        _ => return Err("Choose an Audio, Video or Group cue for audition.".into()),
+        CueType::Audio | CueType::Video | CueType::Group | CueType::Fade => {}
+        _ => return Err("Choose an Audio, Video, Group or Fade cue for audition.".into()),
     }
     Ok(cue)
+}
+
+/// Build the monitor clip for a Fade cue: the target Audio/Video cue's own
+/// clip with the fade's level envelope applied, so the headphone player
+/// previews the complete fade (target level → destination level over the
+/// fade duration). Pan-only fades have no level change to preview.
+pub(crate) fn audition_fade_clips(
+    ws: &Workspace,
+    owner: GroupTimelineOwner,
+    fade_id: Uuid,
+    start_ms: Option<u64>,
+    end_ms: Option<u64>,
+    monitor_db: f32,
+    with_fx: bool,
+) -> Result<Vec<(AuditionClip, Vec<CueEffect>)>, String> {
+    if ws.instance_id() != owner.workspace_id {
+        return Err("The workspace changed before audition started.".into());
+    }
+    let list = ws.cue_list_by_id(owner.list_id)
+        .ok_or("The cue is no longer in the selected list.")?;
+    let cue = list.get_recursive(&fade_id)
+        .ok_or("The cue is no longer in the selected list.")?;
+    let fade = (cue as &dyn std::any::Any).downcast_ref::<FadeCue>()
+        .ok_or("Choose a Fade cue for a fade preview.")?;
+    if !fade.fade_volume {
+        return Err("This Fade does not move the level — nothing to preview.".into());
+    }
+    let [target_id] = fade.target_cue_ids.as_slice() else {
+        return Err("The Fade needs exactly one cue target for a preview.".into());
+    };
+    let target = list.get_recursive(target_id)
+        .ok_or("The Fade's target cue is no longer in the list.")?;
+    if !matches!(target.cue_type(), CueType::Audio | CueType::Video) {
+        return Err("A fade preview needs an Audio or Video target.".into());
+    }
+    let start_db = target.serialize().get("volume_db").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let mut clips = audition_clips(target, start_ms, end_ms, monitor_db, with_fx)?;
+    // The base clip already carries the target's current level; the envelope
+    // is the relative move to the fade's destination level.
+    let end_gain = crate::cue::types::db_to_linear(fade.target_volume_db - start_db) as f32;
+    for (clip, _) in &mut clips {
+        clip.fade = Some(ClipFade { start_gain: 1.0, end_gain, duration_ms: fade.fade_duration_ms });
+    }
+    Ok(clips)
 }
 
 /// Build the monitor clip(s) for an audition target: one Audio or Video cue's
@@ -1974,6 +2019,7 @@ pub(crate) fn audition_clips(
             gain: (crate::cue::types::db_to_linear(volume_db)
                 * crate::cue::types::db_to_linear(f64::from(monitor_db))) as f32,
             pan: json["pan"].as_f64().unwrap_or(0.0) as f32,
+            fade: None,
         }, effects))
     }
     if cue.cue_type() == CueType::Group {
@@ -2024,8 +2070,11 @@ pub async fn preview_cue(
     }).await.map_err(|e| e.to_string())??;
 
     let ws = state.workspace.lock().map_err(|e| e.to_string())?;
-    let cue = scoped_audition_cue(&ws, owner, id)?;
-    let clips = audition_clips(cue, start_ms, end_ms, monitor_db, audio_fx.unwrap_or(false))?;
+    let clips = if scoped_audition_cue(&ws, owner, id)?.cue_type() == CueType::Fade {
+        audition_fade_clips(&ws, owner, id, start_ms, end_ms, monitor_db, audio_fx.unwrap_or(false))?
+    } else {
+        audition_clips(scoped_audition_cue(&ws, owner, id)?, start_ms, end_ms, monitor_db, audio_fx.unwrap_or(false))?
+    };
     let patches = ws.output_patches.iter().map(|p| p.device_id.as_str());
     let result = if clips.len() == 1 {
         let (clip, effects) = clips.into_iter().next().unwrap();
@@ -2819,6 +2868,55 @@ mod tests {
         let mut empty = GroupCue::new();
         empty.children.push(Box::new(MemoCue::new()));
         assert!(audition_clips(&empty, None, None, -18.0, false).is_err());
+    }
+
+    #[test]
+    fn fade_cue_audition_previews_the_target_with_the_level_envelope() {
+        use super::{audition_fade_clips, GroupTimelineOwner};
+        use crate::{
+            cue::{
+                audio_cue::AudioCue, fade_cue::FadeCue, memo_cue::MemoCue, traits::Cue,
+            },
+            show::{cue_list::CueList, Workspace},
+        };
+        use std::{sync::Arc, time::Duration};
+
+        let mut ws = Workspace::new("Fade preview");
+        let mut list = CueList::new("List");
+        let mut audio = AudioCue::new();
+        audio.accept_preloaded_audio(Arc::new(vec![0.5f32; 4_800]), 1, 48_000, Duration::from_millis(100));
+        let audio_id = audio.id();
+        let mut fade = FadeCue::new();
+        fade.target_cue_ids = vec![audio_id];
+        fade.target_volume_db = -6.0;
+        fade.fade_duration_ms = 100;
+        let fade_id = fade.id();
+        let mut pan_only = FadeCue::new();
+        pan_only.fade_volume = false;
+        pan_only.target_cue_ids = vec![audio_id];
+        let pan_only_id = pan_only.id();
+        list.push(Box::new(audio));
+        list.push(Box::new(fade));
+        list.push(Box::new(pan_only));
+        let owner = GroupTimelineOwner { workspace_id: ws.instance_id(), list_id: list.id };
+        ws.cue_lists.push(list);
+
+        let clips = audition_fade_clips(&ws, owner, fade_id, None, None, -18.0, false).unwrap();
+        assert_eq!(clips.len(), 1);
+        let expected = crate::cue::types::db_to_linear(-6.0) as f32;
+        let envelope = clips[0].0.fade.unwrap();
+        assert_eq!(envelope.start_gain, 1.0);
+        assert!((envelope.end_gain - expected).abs() < 1e-6);
+        assert_eq!(envelope.duration_ms, 100);
+
+        let error = audition_fade_clips(&ws, owner, pan_only_id, None, None, 0.0, false).err().unwrap();
+        assert!(error.contains("does not move the level"));
+
+        let mut no_target = FadeCue::new();
+        no_target.target_cue_ids = vec![uuid::Uuid::new_v4()];
+        let no_target_id = no_target.id();
+        ws.cue_lists[0].push(Box::new(no_target));
+        assert!(audition_fade_clips(&ws, owner, no_target_id, None, None, 0.0, false).is_err());
     }
 
     #[test]

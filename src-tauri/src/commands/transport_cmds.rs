@@ -1157,7 +1157,11 @@ async fn run_audition_go(app_handle: &tauri::AppHandle, list_id: Uuid, cue_id: C
         let ws = state.workspace.lock().map_err(|e| e.to_string())?;
         let owner = super::cue_cmds::GroupTimelineOwner { workspace_id: ws.instance_id(), list_id };
         let cue = super::cue_cmds::scoped_audition_cue(&ws, owner, cue_id)?;
-        let clips = super::cue_cmds::audition_clips(cue, None, None, 0.0, true)?;
+        let clips = if cue.cue_type() == crate::cue::types::CueType::Fade {
+            super::cue_cmds::audition_fade_clips(&ws, owner, cue_id, None, None, 0.0, true)?
+        } else {
+            super::cue_cmds::audition_clips(cue, None, None, 0.0, true)?
+        };
         let patches = ws.output_patches.iter().map(|p| p.device_id.clone()).collect::<Vec<_>>();
         (clips, patches)
     };

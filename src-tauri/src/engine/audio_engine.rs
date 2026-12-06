@@ -4052,7 +4052,7 @@ mod tests {
         engine.panic_stop_all().unwrap();
         let clip = super::super::audition::AuditionClip {
             samples: Arc::new(vec![0.5, 0.5]), channels: 2, sample_rate: 48_000,
-            start_ms: 0, end_ms: None, gain: 1.0, pan: 0.0,
+            start_ms: 0, end_ms: None, gain: 1.0, pan: 0.0, fade: None,
         };
         assert_eq!(engine.start_audition(next, "pw:phones", [], clip), Err("Audition canceled.".into()));
         assert_eq!(live.voice_state(), VoiceState::Stopped);

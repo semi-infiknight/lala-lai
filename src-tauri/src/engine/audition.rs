@@ -5,6 +5,16 @@ use std::sync::Arc;
 
 use super::cue_effects::{CueEffect, CueEffects};
 
+/// Optional level envelope applied over the clip's first `duration_ms`,
+/// used to preview a complete Fade cue on the audition output: the gain
+/// ramps linearly from `start_gain` to `end_gain` and then holds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClipFade {
+    pub start_gain: f32,
+    pub end_gain: f32,
+    pub duration_ms: u64,
+}
+
 pub struct AuditionClip {
     pub samples: Arc<Vec<f32>>,
     pub channels: usize,
@@ -13,6 +23,7 @@ pub struct AuditionClip {
     pub end_ms: Option<u64>,
     pub gain: f32,
     pub pan: f32,
+    pub fade: Option<ClipFade>,
 }
 
 fn named_node(id: &str) -> Option<&str> {
@@ -100,17 +111,24 @@ impl AuditionClip {
         let right = ((1.0 + pan) * 0.5).sqrt() * self.gain;
         let monitor_channels = self.channels.min(2);
         let right_channel = monitor_channels - 1;
+        let fade = self.fade.filter(|fade| fade.duration_ms > 0 && fade.start_gain != fade.end_gain);
         let mut effects = CueEffects::for_static_chain(effects, monitor_channels, self.sample_rate);
         let mut buffer = Vec::with_capacity(8192);
-        for frame in self.samples[frames.start * self.channels..frames.end * self.channels]
+        for (index, frame) in self.samples[frames.start * self.channels..frames.end * self.channels]
             .chunks_exact(self.channels)
+            .enumerate()
         {
+            let envelope = fade.map(|fade| {
+                let frame_ms = ((frames.start + index) as u64 * 1000) / u64::from(self.sample_rate);
+                let progress = (frame_ms as f64 / fade.duration_ms as f64).min(1.0) as f32;
+                fade.start_gain + (fade.end_gain - fade.start_gain) * progress
+            }).unwrap_or(1.0);
             let mut monitored = [frame[0], frame[right_channel]];
             if let Some(effects) = &mut effects {
                 effects.process(&mut monitored[..monitor_channels]);
             }
-            buffer.extend_from_slice(&(monitored[0] * left).clamp(-1.0, 1.0).to_ne_bytes());
-            buffer.extend_from_slice(&(monitored[right_channel] * right).clamp(-1.0, 1.0).to_ne_bytes());
+            buffer.extend_from_slice(&(monitored[0] * left * envelope).clamp(-1.0, 1.0).to_ne_bytes());
+            buffer.extend_from_slice(&(monitored[right_channel] * right * envelope).clamp(-1.0, 1.0).to_ne_bytes());
             if buffer.len() == 8192 {
                 writer.write_all(&buffer)?;
                 buffer.clear();
@@ -163,6 +181,7 @@ pub(crate) fn mix_clips(clips: &[(AuditionClip, Vec<CueEffect>)]) -> Result<Audi
         // channel at center); compensate so the summed mix renders at unity.
         gain: 2f32.sqrt(),
         pan: 0.0,
+        fade: None,
     })
 }
 
@@ -270,6 +289,7 @@ mod tests {
             end_ms: Some(2),
             gain: 0.5,
             pan: -1.0,
+            fade: None,
         }
     }
 
@@ -298,7 +318,7 @@ mod tests {
         }).collect();
         let clip = AuditionClip {
             samples: Arc::new(samples), channels: 3, sample_rate,
-            start_ms: 100, end_ms: Some(700), gain: 0.5, pan: 0.0,
+            start_ms: 100, end_ms: Some(700), gain: 0.5, pan: 0.0, fade: None,
         };
         let dry = rendered(&clip, &[]);
         assert_eq!(rendered(&clip, &[high_pass(false, 1_000.0)]), dry);
@@ -339,8 +359,29 @@ mod tests {
     fn mono_clip(samples: Vec<f32>, sample_rate: u32, gain: f32) -> AuditionClip {
         AuditionClip {
             samples: Arc::new(samples), channels: 1, sample_rate,
-            start_ms: 0, end_ms: None, gain, pan: 0.0,
+            start_ms: 0, end_ms: None, gain, pan: 0.0, fade: None,
         }
+    }
+
+    #[test]
+    fn clip_fade_envelope_ramps_gain_over_the_fade_duration() {
+        // 1000 Hz sample rate: one frame per ms; gain sqrt(2) makes the
+        // center-pan left channel unity.
+        let clip = AuditionClip {
+            samples: Arc::new(vec![1.0f32; 1000]), channels: 1, sample_rate: 1000,
+            start_ms: 0, end_ms: None, gain: 2f32.sqrt(), pan: 0.0,
+            fade: Some(ClipFade { start_gain: 1.0, end_gain: 0.0, duration_ms: 500 }),
+        };
+        let out = rendered(&clip, &[]);
+        let frame = |ms: usize| out[ms * 2];
+        assert!((frame(0) - 1.0).abs() < 1e-6);
+        assert!((frame(250) - 0.5).abs() < 0.01, "halfway through the fade");
+        assert!((frame(499) - 0.002).abs() < 0.01);
+        assert!(frame(500).abs() < 1e-6, "envelope holds at the destination");
+        assert!(frame(999).abs() < 1e-6);
+        // No envelope: the clip renders unchanged.
+        let dry = rendered(&mono_clip(vec![1.0; 1000], 1000, 2f32.sqrt()), &[]);
+        assert!(dry.iter().all(|sample| (sample - 1.0).abs() < 1e-6));
     }
 
     fn rendered_mix(clips: &[(AuditionClip, Vec<CueEffect>)]) -> Vec<f32> {
@@ -446,6 +487,7 @@ mod tests {
             end_ms: None,
             gain: 1.0,
             pan: 0.0,
+            fade: None,
         };
         let mut playing = Audition::start_with_effects("lala-lai-test-headphones", clip, effects).unwrap();
         let start = std::time::Instant::now();
