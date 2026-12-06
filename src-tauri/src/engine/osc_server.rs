@@ -845,6 +845,32 @@ fn parse_text_message(data: &[u8]) -> Option<rosc::OscMessage> {
     }) {
         return None;
     }
+    // QLab-style plain-English command words (case-insensitive). Multi-word
+    // phrases are matched on the whole line before tokenizing; each word maps
+    // to the QLab workspace address with the same meaning.
+    let english = match line.to_ascii_lowercase().as_str() {
+        "go" => Some("/go"),
+        "audition go" | "auditiongo" => Some("/auditionGo"),
+        "stop" => Some("/stop"),
+        "panic" => Some("/panic"),
+        "hard stop" | "hardstop" => Some("/hardStop"),
+        "pause" => Some("/pause"),
+        "resume" => Some("/resume"),
+        "toggle pause" | "togglepause" => Some("/togglePause"),
+        "step forward" | "stepforward" => Some("/stepForward"),
+        "step backward" | "stepbackward" => Some("/stepBackward"),
+        "reset" => Some("/reset"),
+        "save" => Some("/save"),
+        "undo" => Some("/undo"),
+        "redo" => Some("/redo"),
+        _ => None,
+    };
+    if let Some(addr) = english {
+        if matches!(resolve_action(addr, &[]), OscAction::Unmatched) {
+            return None;
+        }
+        return Some(rosc::OscMessage { addr: addr.to_owned(), args: Vec::new() });
+    }
     let mut tokens = line.split_ascii_whitespace();
     let raw = tokens.next()?;
     let address = match raw {
@@ -6035,6 +6061,40 @@ mod tests {
         let mut oversize = b"/lalalai/go".to_vec();
         oversize.resize(1025, b' ');
         assert!(parse_text_message(&oversize).is_none());
+    }
+
+    #[test]
+    fn text_accepts_plain_english_command_words() {
+        for (input, addr) in [
+            ("go", "/go"),
+            ("GO", "/go"),
+            ("audition go", "/auditionGo"),
+            ("stop", "/stop"),
+            ("panic", "/panic"),
+            ("hard stop", "/hardStop"),
+            ("HardStop", "/hardStop"),
+            ("pause", "/pause"),
+            ("resume", "/resume"),
+            ("toggle pause", "/togglePause"),
+            ("step forward", "/stepForward"),
+            ("step backward", "/stepBackward"),
+            ("reset", "/reset"),
+            ("save", "/save"),
+            ("undo", "/undo"),
+            ("redo", "/redo"),
+        ] {
+            let parsed = parse_text_message(input.as_bytes())
+                .unwrap_or_else(|| panic!("{input:?} should parse"));
+            assert_eq!(parsed.addr, addr, "{input:?}");
+            assert!(parsed.args.is_empty(), "{input:?}");
+            assert!(
+                !matches!(resolve_action(&parsed.addr, &parsed.args), OscAction::Unmatched),
+                "{input:?} should resolve"
+            );
+        }
+        // English words take no arguments and unknown words still reject.
+        assert!(parse_text_message(b"go now").is_none());
+        assert!(parse_text_message(b"frobnicate").is_none());
     }
 
     #[test]

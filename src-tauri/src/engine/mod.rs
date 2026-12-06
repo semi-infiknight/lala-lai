@@ -14,6 +14,7 @@ pub mod audio_host;
 pub mod audio_input;
 pub mod camera_enum;
 pub(crate) mod cue_effects;
+pub mod ladspa;
 mod patch_effects;
 pub mod device_manager;
 pub mod timecode_types;

@@ -323,7 +323,7 @@ mod tests {
         let dry = rendered(&clip, &[]);
         assert_eq!(rendered(&clip, &[high_pass(false, 1_000.0)]), dry);
         let filter = high_pass(true, 1_000.0);
-        let wet = rendered(&clip, &[filter]);
+        let wet = rendered(&clip, &[filter.clone()]);
         assert_eq!(wet.len(), 2 * 28_800);
         let rms = |samples: &[f32], channel: usize| {
             let selected = samples[4800 + channel..].iter().step_by(2);
@@ -331,7 +331,7 @@ mod tests {
         };
         assert!(rms(&wet, 0) < 0.04 * rms(&dry, 0));
         assert!((rms(&wet, 1) / rms(&dry, 1) - 1.0).abs() < 0.01);
-        assert_eq!(rendered(&clip, &[filter]), wet, "each pass starts with fresh filter history");
+        assert_eq!(rendered(&clip, &[filter.clone()]), wet, "each pass starts with fresh filter history");
     }
 
     #[test]

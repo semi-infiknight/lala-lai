@@ -14,9 +14,30 @@ use uuid::Uuid;
 const LISTENER_TTL: Duration = Duration::from_secs(61);
 
 /// Workspace events that carry cue arguments.
-pub const CUE_EVENTS: [&str; 5] = ["go", "auditionGo", "cue/stop", "cue/start", "playhead"];
+pub const CUE_EVENTS: [&str; 11] = [
+    "go",
+    "auditionGo",
+    "cue/stop",
+    "cue/start",
+    "cue/pause",
+    "cue/resume",
+    "cue/armed",
+    "cue/disarmed",
+    "cue/flagged",
+    "cue/unflagged",
+    "playhead",
+];
 /// Workspace events sent without arguments.
-pub const BARE_EVENTS: [&str; 6] = ["pauseAll", "resumeAll", "panicAll", "stopAll", "hardStopAll", "resetAll"];
+pub const BARE_EVENTS: [&str; 8] = [
+    "pauseAll",
+    "resumeAll",
+    "panicAll",
+    "stopAll",
+    "hardStopAll",
+    "resetAll",
+    "runningCuesChanged",
+    "pausedCuesChanged",
+];
 /// Optional detail suffixes of the scoped `/listen/{event}/{detail}` forms.
 pub const EVENT_DETAILS: [&str; 4] = ["number", "name", "uniqueID", "type"];
 

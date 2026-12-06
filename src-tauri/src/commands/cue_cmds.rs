@@ -2039,6 +2039,14 @@ pub(crate) fn audition_clips(
     Ok(vec![one_clip(cue, start_ms, end_ms, monitor_db, with_fx)?])
 }
 
+/// List every LADSPA plug-in exported by a shared library (`.so`/`.dll`/`.dylib`).
+/// LADSPA is the license-free, cross-platform plug-in standard Lala Lai hosts
+/// in place of Audio Unit / VST3.
+#[tauri::command]
+pub fn ladspa_list_plugins(path: String) -> Result<Vec<crate::engine::ladspa::PluginInfo>, String> {
+    crate::engine::ladspa::list_plugins(&path)
+}
+
 /// Monitor a trimmed clip independently of cue execution and the live mixer.
 /// Audio and Video cues audition their own decoded media (a video's
 /// soundtrack); a Group auditions its loaded Audio/Video children mixed.

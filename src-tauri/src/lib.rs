@@ -40,7 +40,7 @@ use commands::{
         move_to_top_level, remove_cue, remove_cues, remove_cue_from_group,
         set_audio_file, set_group_child_entrance, set_group_mode, set_playlist_advance_playhead,
         set_playlist_loop, set_playlist_second_trigger, set_playlist_auto_shuffle, set_image_file, set_midi_file,
-        go_to_cue_number, reset_silent_speed, revert_picture_fade, set_playhead, set_video_file, stop_preview, toggle_output_window, ungroup, update_cue,
+        go_to_cue_number, ladspa_list_plugins, reset_silent_speed, revert_picture_fade, set_playhead, set_video_file, stop_preview, toggle_output_window, ungroup, update_cue,
     },
     cue_list_window_cmds::{
         cart_window_pad, open_cart_window, open_sequential_window, read_cart_window,
@@ -616,6 +616,7 @@ pub fn run() {
             add_targeting_cue,
             set_playhead,
             go_to_cue_number,
+            ladspa_list_plugins,
             get_playhead,
             set_audio_file,
             set_video_file,

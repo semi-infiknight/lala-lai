@@ -13,7 +13,7 @@ pub(crate) const MAX_FREQUENCY: f32 = 20_000.0;
 pub(crate) const EQ_GAIN_RANGE: std::ops::RangeInclusive<f32> = -12.0..=12.0;
 const COEFFICIENT_SEGMENT_FRAMES: u32 = 16;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum CueEffect {
     HighPass {
@@ -36,53 +36,68 @@ pub(crate) enum CueEffect {
         gain_db: f32,
         q: f32,
     },
+    /// A license-free third-party LADSPA plug-in (`.so`/`.dll`/`.dylib`) —
+    /// the cross-platform answer to Audio Unit / VST3. `controls` maps to the
+    /// plug-in's control input ports in order.
+    External {
+        #[serde(default = "Uuid::new_v4")]
+        id: Uuid,
+        enabled: bool,
+        library: String,
+        label: String,
+        #[serde(default)]
+        controls: Vec<f32>,
+    },
 }
 
 impl CueEffect {
-    pub(crate) fn id(self) -> Uuid {
+    pub(crate) fn id(&self) -> Uuid {
         match self {
-            Self::HighPass { id, .. } | Self::LowPass { id, .. } | Self::Peak { id, .. } => id,
+            Self::HighPass { id, .. } | Self::LowPass { id, .. } | Self::Peak { id, .. }
+            | Self::External { id, .. } => *id,
         }
     }
 
-    fn enabled(self) -> bool {
+    fn enabled(&self) -> bool {
         match self {
             Self::HighPass { enabled, .. }
             | Self::LowPass { enabled, .. }
-            | Self::Peak { enabled, .. } => enabled,
+            | Self::Peak { enabled, .. }
+            | Self::External { enabled, .. } => *enabled,
         }
     }
 
-    pub(crate) fn processes_audio(self) -> bool {
-        self.enabled() && !matches!(self, Self::Peak { gain_db, .. } if gain_db == 0.0)
+    pub(crate) fn processes_audio(&self) -> bool {
+        self.enabled() && !matches!(self, Self::Peak { gain_db, .. } if *gain_db == 0.0)
     }
 
-    fn frequency(self) -> f32 {
+    fn frequency(&self) -> f32 {
         match self {
             Self::HighPass { frequency_hz, .. }
             | Self::LowPass { frequency_hz, .. }
-            | Self::Peak { frequency_hz, .. } => frequency_hz,
+            | Self::Peak { frequency_hz, .. } => *frequency_hz,
+            Self::External { .. } => 1_000.0,
         }
     }
 
-    pub(crate) fn enabled_cutoff(self) -> Option<f32> {
+    pub(crate) fn enabled_cutoff(&self) -> Option<f32> {
         match self {
             Self::HighPass { enabled: true, frequency_hz, .. }
-            | Self::LowPass { enabled: true, frequency_hz, .. } => Some(frequency_hz),
+            | Self::LowPass { enabled: true, frequency_hz, .. } => Some(*frequency_hz),
             _ => None,
         }
     }
 
-    pub(crate) fn enabled_eq_gain(self) -> Option<f32> {
+    pub(crate) fn enabled_eq_gain(&self) -> Option<f32> {
         match self {
-            Self::Peak { enabled: true, gain_db, .. } => Some(gain_db),
+            Self::Peak { enabled: true, gain_db, .. } => Some(*gain_db),
             _ => None,
         }
     }
 
-    fn parameter(self) -> f32 {
+    fn parameter(&self) -> f32 {
         match self {
-            Self::Peak { gain_db, .. } => gain_db,
+            Self::Peak { gain_db, .. } => *gain_db,
             filter => filter.frequency(),
         }
     }
@@ -155,6 +170,7 @@ impl Biquad {
                     1.0 - alpha / amplitude,
                 )
             }
+            CueEffect::External { .. } => (1.0, 0.0, 0.0, 1.0, 0.0),
         };
         Self {
             b0: b0 / a0,
@@ -250,6 +266,9 @@ impl ParameterAutomation {
 
 pub(super) struct CueEffects {
     stages: Box<[EffectStage]>,
+    /// Enabled external (LADSPA) plug-in inserts, run after the native chain.
+    plugins: Box<[CueEffect]>,
+    channels: usize,
     sample_rate: u32,
     automating: bool,
 }
@@ -275,19 +294,38 @@ impl CueEffects {
     }
 
     fn build(effects: &[CueEffect], channels: usize, sample_rate: u32, live: bool) -> Option<Self> {
+        let active = |effect: &CueEffect| if live { effect.enabled() } else { effect.processes_audio() };
         let stages: Box<[_]> = effects
             .iter()
-            .copied()
-            .filter(|effect| if live { effect.enabled() } else { effect.processes_audio() })
+            .cloned()
+            .filter(|effect| active(effect))
+            .filter(|effect| !matches!(effect, CueEffect::External { .. }))
             .map(|effect| EffectStage {
-                effect,
-                coefficients: Biquad::new(effect, sample_rate, effect.parameter().into()),
+                coefficients: Biquad::new(effect.clone(), sample_rate, effect.parameter().into()),
                 history: (0..channels).map(|_| History::default()).collect(),
                 automation: live.then(|| ParameterAutomation::new(effect.parameter(), effect.enabled_eq_gain().is_some())),
+                effect,
             })
             .collect();
-        (!stages.is_empty()).then_some(Self {
+        // External LADSPA plug-ins load through the shared instance cache;
+        // a library that fails to load is skipped with a log, not an error.
+        let mut plugins = Vec::new();
+        for effect in effects.iter().filter(|effect| active(effect)) {
+            if let CueEffect::External { library, label, .. } = effect {
+                if let Err(error) = super::ladspa::instance_for(library, label, sample_rate) {
+                    log::warn!("[ladspa] cannot load {library}#{label}: {error}");
+                    continue;
+                }
+                plugins.push(effect.clone());
+            }
+        }
+        if stages.is_empty() && plugins.is_empty() {
+            return None;
+        }
+        Some(Self {
             stages,
+            plugins: plugins.into_boxed_slice(),
+            channels,
             sample_rate,
             automating: false,
         })
@@ -302,7 +340,7 @@ impl CueEffects {
     }
 
     fn parameter_controls(&self, matches: fn(CueEffect) -> bool) -> impl Iterator<Item = (Uuid, Arc<ScalarFader>)> + '_ {
-        self.stages.iter().filter(move |stage| matches(stage.effect)).filter_map(|stage| {
+        self.stages.iter().filter(move |stage| matches(stage.effect.clone())).filter_map(|stage| {
             Some((stage.effect.id(), Arc::clone(&stage.automation.as_ref()?.fader)))
         })
     }
@@ -316,7 +354,7 @@ impl CueEffects {
                 let value = stage.automation.as_ref().map_or(
                     f64::from(stage.effect.parameter()), |automation| automation.value,
                 );
-                stage.coefficients = Biquad::new(stage.effect, sample_rate, value);
+                stage.coefficients = Biquad::new(stage.effect.clone(), sample_rate, value);
             }
             self.reset();
         }
@@ -359,10 +397,15 @@ impl CueEffects {
             let output = value as f32;
             *sample = if output.is_finite() { output } else { 0.0 };
         }
+        for effect in self.plugins.iter() {
+            if let CueEffect::External { library, label, controls, .. } = effect {
+                let _ = super::ladspa::run_shared(library, label, controls, frame, self.channels);
+            }
+        }
         if self.automating {
             for stage in &mut self.stages {
                 if let Some(automation) = &mut stage.automation {
-                    automation.advance(&mut stage.coefficients, stage.effect, self.sample_rate);
+                    automation.advance(&mut stage.coefficients, stage.effect.clone(), self.sample_rate);
                 }
             }
         }
@@ -381,10 +424,37 @@ mod tests {
         }
     }
 
-    fn tone_rms(effect: CueEffect, frequency: f64, rate: u32) -> f64 {
+    #[test]
+    fn external_ladspa_plugin_runs_in_the_cue_chain() {
+        let library = super::super::ladspa::build_mock_plugin();
+        let effect = CueEffect::External {
+            id: Uuid::new_v4(),
+            enabled: true,
+            library: library.clone(),
+            label: "mock_gain".into(),
+            controls: vec![0.5],
+        };
+        let mut chain = CueEffects::for_static_chain(&[effect.clone()], 2, 48_000).unwrap();
+        let mut frame = [1.0f32, -1.0, 0.5, -0.5];
+        chain.process(&mut frame);
+        assert!((frame[0] - 0.5).abs() < 1e-6 && (frame[1] + 0.5).abs() < 1e-6, "{frame:?}");
+        assert!((frame[2] - 0.25).abs() < 1e-6 && (frame[3] + 0.25).abs() < 1e-6);
+
+        // A disabled external insert is skipped entirely.
+        let chain = CueEffects::for_static_chain(&[CueEffect::External {
+            id: effect.id(),
+            enabled: false,
+            library: library.clone(),
+            label: "mock_gain".into(),
+            controls: vec![0.5],
+        }], 2, 48_000);
+        assert!(chain.is_none(), "disabled-only chain builds nothing");
+    }
+
+    fn tone_rms(effect: &CueEffect, frequency: f64, rate: u32) -> f64 {
         // Deliberately construct with a different sample rate. The test uses
         // the negotiated output clock, just as a resampled cue would.
-        let mut chain = CueEffects::for_voice(&[effect], 1, 44_100).unwrap();
+        let mut chain = CueEffects::for_voice(&[effect.clone()], 1, 44_100).unwrap();
         chain.prepare(rate);
         let count = rate / 10;
         let mut sum = 0.0;
@@ -415,11 +485,11 @@ mod tests {
             q: 2.0,
         };
         for sample_rate in [32_000, 48_000, 96_000] {
-            assert!(tone_rms(lpf, 100.0, sample_rate) > 0.70);
-            assert!(tone_rms(lpf, 8_000.0, sample_rate) < 0.014);
-            assert!(tone_rms(hpf, 100.0, sample_rate) < 0.01);
-            assert!(tone_rms(hpf, 8_000.0, sample_rate) > 0.70);
-            assert!((tone_rms(peak, 1_000.0, sample_rate) - 0.354).abs() < 0.002);
+            assert!(tone_rms(&lpf, 100.0, sample_rate) > 0.70);
+            assert!(tone_rms(&lpf, 8_000.0, sample_rate) < 0.014);
+            assert!(tone_rms(&hpf, 100.0, sample_rate) < 0.01);
+            assert!(tone_rms(&hpf, 8_000.0, sample_rate) > 0.70);
+            assert!((tone_rms(&peak, 1_000.0, sample_rate) - 0.354).abs() < 0.002);
         }
     }
 
@@ -443,7 +513,7 @@ mod tests {
         use std::time::Duration;
 
         let filter = low_pass(600.0);
-        let mut chain = CueEffects::for_voice(&[filter], 1, 48_000).unwrap();
+        let mut chain = CueEffects::for_voice(&[filter.clone()], 1, 48_000).unwrap();
         let (id, control) = chain.cutoff_controls().next().unwrap();
         assert_eq!(id, filter.id());
         let render = |chain: &mut CueEffects, frames| {
@@ -491,7 +561,7 @@ mod tests {
             enabled: true,
             frequency_hz: 600.0,
         };
-        let mut chain = CueEffects::for_voice(&[effect], 2, 48_000).unwrap();
+        let mut chain = CueEffects::for_voice(&[effect.clone()], 2, 48_000).unwrap();
         let (_, control) = chain.cutoff_controls().next().unwrap();
         let measure = |chain: &mut CueEffects| {
             let mut sum = 0.0;
@@ -515,7 +585,7 @@ mod tests {
         assert!((0.06..0.07).contains(&filtered));
         control.begin(80.0).finish();
         assert!(measure(&mut chain) > 0.68);
-        let mut new_voice = CueEffects::for_voice(&[effect], 2, 48_000).unwrap();
+        let mut new_voice = CueEffects::for_voice(&[effect.clone()], 2, 48_000).unwrap();
         assert_eq!(new_voice.cutoff_controls().next().unwrap().1.current(), 600.0);
         assert_eq!(measure(&mut new_voice), filtered);
     }
@@ -527,8 +597,8 @@ mod tests {
         let effect = CueEffect::Peak {
             id: Uuid::new_v4(), enabled: true, frequency_hz: 1_000.0, gain_db: 0.0, q: 1.0,
         };
-        assert!(CueEffects::for_static_chain(&[effect], 2, 48_000).is_none());
-        let mut chain = CueEffects::for_voice(&[effect], 2, 48_000).unwrap();
+        assert!(CueEffects::for_static_chain(&[effect.clone()], 2, 48_000).is_none());
+        let mut chain = CueEffects::for_voice(&[effect.clone()], 2, 48_000).unwrap();
         assert!(chain.cutoff_controls().next().is_none());
         let (id, control) = chain.eq_gain_controls().next().unwrap();
         assert_eq!((id, control.current()), (effect.id(), 0.0));
@@ -572,7 +642,7 @@ mod tests {
         render(&mut chain, 9600);
         assert_eq!(control.current(), -7.5);
 
-        let fresh = CueEffects::for_voice(&[effect], 2, 48_000).unwrap();
+        let fresh = CueEffects::for_voice(&[effect.clone()], 2, 48_000).unwrap();
         assert_eq!(fresh.eq_gain_controls().next().unwrap().1.current(), 0.0);
     }
 
@@ -583,8 +653,8 @@ mod tests {
             enabled: false,
             frequency_hz: 500.0,
         };
-        assert!(CueEffects::for_voice(&[bypassed], 2, 48_000).is_none());
-        assert!(validate_effects(&[bypassed; MAX_EFFECTS + 1]).is_err());
+        assert!(CueEffects::for_voice(&[bypassed.clone()], 2, 48_000).is_none());
+        assert!(validate_effects(&vec![bypassed; MAX_EFFECTS + 1]).is_err());
         assert!(validate_effects(&[low_pass(f32::NAN)]).is_err());
         assert!(validate_effects(&[low_pass(20_001.0)]).is_err());
         assert!(validate_effects(&[CueEffect::Peak {

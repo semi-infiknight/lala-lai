@@ -568,6 +568,49 @@ mod tests {
     }
 
     #[test]
+    fn mjpeg_over_http_camera_url_is_a_valid_simulated_network_source() {
+        // Simulated venue device: an NDI/Syphon-style bridge exposing MJPEG
+        // over plain HTTP, served here by a loopback tiny_http server.
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let port = match server.server_addr() {
+            tiny_http::ListenAddr::IP(addr) => addr.port(),
+        };
+        let jpeg = [0xFFu8, 0xD8, 0xFF, 0xD9];
+        std::thread::spawn(move || {
+            for request in server.incoming_requests() {
+                let mut body = b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\n".to_vec();
+                body.extend_from_slice(&jpeg);
+                let header = tiny_http::Header::from_bytes("Content-Type", "multipart/x-mixed-replace; boundary=frame").unwrap();
+                let response = tiny_http::Response::from_data(body).with_header(header);
+                let _ = request.respond(response);
+            }
+        });
+
+        let url = format!("http://127.0.0.1:{port}/stream.mjpeg");
+        let src = CameraSource::Url { url: url.clone() };
+        assert!(src.is_configured());
+        assert_eq!(src.mpv_url(), url, "network URLs pass straight to the player");
+
+        // The simulated stream actually serves MJPEG frames.
+        use std::io::{Read, Write};
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        stream.write_all(format!("GET /stream.mjpeg HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").as_bytes()).unwrap();
+        let mut response = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            match stream.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => response.extend_from_slice(&chunk[..n]),
+                Err(_) => break, // read timeout: the MJPEG stream stays open
+            }
+        }
+        let text = String::from_utf8_lossy(&response);
+        assert!(text.contains("multipart/x-mixed-replace"), "{text}");
+        assert!(response.windows(4).any(|w| w == jpeg), "JPEG frame bytes present");
+    }
+
+    #[test]
     fn device_source_builds_platform_mpv_url() {
         let src = CameraSource::Device { id: "Logitech C920".into(), name: "Logitech C920".into() };
         let url = src.mpv_url();

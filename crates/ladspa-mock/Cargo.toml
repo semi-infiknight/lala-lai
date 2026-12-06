@@ -1,0 +1,11 @@
+[package]
+name = "ladspa-mock"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Tiny LADSPA plug-in used by Lala Lai's host tests (mock_gain: out = in * gain)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]

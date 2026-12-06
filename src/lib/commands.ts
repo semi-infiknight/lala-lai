@@ -302,6 +302,24 @@ export const getVideoFilmstripRange = (
 export const listVideoScreens = () => invoke<ScreenInfo[]>("list_video_screens");
 export const listCameraDevices = () =>
   invoke<CameraDeviceInfo[]>("list_camera_devices");
+export interface LadspaPluginPort {
+  name: string;
+  is_input: boolean;
+  is_output: boolean;
+  is_control: boolean;
+  is_audio: boolean;
+  lower: number;
+  upper: number;
+}
+export interface LadspaPluginInfo {
+  unique_id: number;
+  label: string;
+  name: string;
+  maker: string;
+  ports: LadspaPluginPort[];
+}
+export const ladspaListPlugins = (path: string) =>
+  invoke<LadspaPluginInfo[]>("ladspa_list_plugins", { path });
 export const identifyOutputScreen = (screenIndex: number | null, outputId?: string | null) =>
   invoke<void>("identify_output_screen", { screenIndex, outputId: outputId ?? null });
 export interface OutputMaskImagePreview {
