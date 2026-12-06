@@ -324,7 +324,8 @@ export function InspectorPanel({ selectedCue, selectedCueIds, onRefresh, onOpenE
         {activeTab === "levels" && (isAudio || isVideo) && (
           <>
             <CueLevelMeters workspaceId={workspaceId} cueId={cueData.id}
-              active={selectedCue?.state === "running" || selectedCue?.state === "paused"} />
+              active={selectedCue?.state === "running" || selectedCue?.state === "paused"}
+              trimDb={(cueData as { trim_db?: number }).trim_db} />
             <LevelsTab cue={cueData as AudioCueData | VideoCueData} isAudio={isAudio} onSave={save} onPointMix={savePointMix} />
           </>
         )}

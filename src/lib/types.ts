@@ -667,6 +667,8 @@ export interface MapMotion {
   revision: string;
   start_mark: string;
   end_mark: string;
+  /** Intermediate marks visited in order — an arbitrary trajectory. */
+  waypoints?: string[];
 }
 
 /** Full cue data returned by get_cue for a Fade Cue. */

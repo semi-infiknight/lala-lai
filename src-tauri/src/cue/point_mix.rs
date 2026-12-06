@@ -282,25 +282,38 @@ impl PointMix {
 
 /// References one pair of marks on the exact workspace calibration that was
 /// applied to the target cue. The target retains its independently saved mix.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MapMotion {
     pub map_id: Uuid,
     pub revision: Uuid,
     pub start_mark: Uuid,
     pub end_mark: Uuid,
+    /// Intermediate marks visited in order — an arbitrary trajectory.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waypoints: Vec<Uuid>,
 }
 
 impl MapMotion {
-    pub(crate) fn valid(self) -> bool { self.start_mark != self.end_mark }
+    pub(crate) fn valid(&self) -> bool {
+        self.start_mark != self.end_mark || !self.waypoints.is_empty()
+    }
+
+    /// The full mark-id path: start, waypoints…, end.
+    pub(crate) fn mark_path(&self) -> Vec<Uuid> {
+        let mut path = Vec::with_capacity(self.waypoints.len() + 2);
+        path.push(self.start_mark);
+        path.extend(self.waypoints.iter().copied());
+        path.push(self.end_mark);
+        path
+    }
 }
 
 pub struct MapMotionRun {
     voice: Uuid,
     owner: Uuid,
     patch_id: Uuid,
-    start: Position,
-    end: Position,
+    path: Vec<Position>,
     point: PointMix,
     levels: Vec<Vec<f64>>,
     mirror_mono: bool,
@@ -321,11 +334,14 @@ impl MapMotionRun {
             return Err("The audio calibration or its output assignment changed. Reapply the current map while stopped.".into());
         }
         let find = |id| map.marks.iter().find(|mark| mark.id == id).map(|mark| mark.position.clone());
-        let start = find(motion.start_mark).ok_or("The start mark is missing.")?;
-        let end = find(motion.end_mark).ok_or("The destination mark is missing.")?;
-        if start == end {
+        let mut path = Vec::with_capacity(motion.waypoints.len() + 2);
+        for mark_id in motion.mark_path() {
+            path.push(find(mark_id).ok_or("A mark on the motion path is missing.")?);
+        }
+        if path.len() < 2 || path.iter().all(|p| *p == path[0]) {
             return Err("Choose marks at two different positions.".into());
         }
+        let start = path[0].clone();
         let live = target.live_audio_params().ok_or("Start the target Audio cue first.")?;
         if let Some(route) = context.audio_engine.named_voice_output(live.voice_id) {
             if !context.resolve_patch(Some(patch_id)).is_some_and(|patch| route.matches_patch(patch)) {
@@ -345,7 +361,7 @@ impl MapMotionRun {
         if !context.audio_engine.claim_map_motion(live.voice_id, device, owner, &expected) {
             return Err("Match the start mark on the running Audio cue and use its named main output device.".into());
         }
-        Ok(Self { voice: live.voice_id, owner, patch_id, start, end, point, levels, mirror_mono: live.matrix_mirror_mono })
+        Ok(Self { voice: live.voice_id, owner, patch_id, path, point, levels, mirror_mono: live.matrix_mirror_mono })
     }
 
     fn calibration_matches(context: &super::context::CueContext, map: &AudioMap, patch_id: Uuid) -> bool {
@@ -356,7 +372,8 @@ impl MapMotionRun {
     pub(crate) fn update(&mut self, context: &super::context::CueContext, progress: f64) -> bool {
         let Some(map) = self.point.map.as_ref() else { return false };
         if !Self::calibration_matches(context, map, self.patch_id) { return false; }
-        self.point.source = self.start.toward(&self.end, progress);
+        let Some(source) = Position::path_at(&self.path, progress) else { return false };
+        self.point.source = source;
         if self.point.apply(&mut self.levels, map.patch.channels.len()).is_err() { return false; }
         let Some(patch) = context.resolve_patch(Some(self.patch_id)) else { return false };
         let Some(matrix) = super::audio_cue::build_level_matrix(&self.levels, &patch.cue_mixer_channels(), self.mirror_mono) else {
@@ -376,6 +393,19 @@ impl Position {
             z: self.z + (end.z - self.z) * progress,
         }
     }
+
+/// Piecewise-linear position along a waypoint path at `progress` (0..=1).
+pub fn path_at(path: &[Position], progress: f64) -> Option<Position> {
+    let first = path.first()?;
+    if path.len() == 1 || progress <= 0.0 { return Some(first.clone()); }
+    let last = path.last().unwrap();
+    if progress >= 1.0 { return Some(last.clone()); }
+    let segments = (path.len() - 1) as f64;
+    let scaled = progress * segments;
+    let index = (scaled.floor() as usize).min(path.len() - 2);
+    let local = scaled - index as f64;
+    Some(path[index].toward(&path[index + 1], local))
+}
 }
 
 #[cfg(test)]
@@ -403,6 +433,37 @@ mod tests {
             map: None,
             spread: 0.0,
         }
+    }
+
+    #[test]
+    fn waypoint_path_interpolates_piecewise() {
+        let path = [
+            Position { x: 0.0, y: 0.0, z: 0.0 },
+            Position { x: 100.0, y: 0.0, z: 0.0 },
+            Position { x: 100.0, y: 100.0, z: 0.0 },
+        ];
+        assert_eq!(Position::path_at(&path, 0.0).unwrap().x, 0.0);
+        assert_eq!(Position::path_at(&path, 0.25).unwrap().x, 50.0); // halfway through segment 1
+        assert_eq!(Position::path_at(&path, 0.5).unwrap().x, 100.0); // start of segment 2
+        let mid = Position::path_at(&path, 0.75).unwrap();
+        assert_eq!((mid.x, mid.y), (100.0, 50.0));
+        assert_eq!(Position::path_at(&path, 1.0).unwrap().y, 100.0);
+        assert!(Position::path_at(&[], 0.5).is_none());
+    }
+
+    #[test]
+    fn map_motion_with_waypoints_is_valid_and_builds_the_full_path() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let c = Uuid::new_v4();
+        let motion = MapMotion { map_id: Uuid::new_v4(), revision: Uuid::new_v4(),
+            start_mark: a, end_mark: a, waypoints: vec![b, c] };
+        assert!(motion.valid());
+        assert_eq!(motion.mark_path(), vec![a, b, c, a]);
+        let plain = MapMotion { map_id: Uuid::new_v4(), revision: Uuid::new_v4(),
+            start_mark: a, end_mark: b, waypoints: Vec::new() };
+        assert!(plain.valid());
+        assert_eq!(plain.mark_path(), vec![a, b]);
     }
 
     #[test]

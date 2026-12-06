@@ -828,7 +828,7 @@ impl Cue for FadeCue {
         } else {
             SilentSpeedRun::Idle
         };
-        let map_motion_run = if let Some(motion) = self.target_map_motion {
+        let map_motion_run = if let Some(motion) = self.target_map_motion.clone() {
             self.check_map_motion()?;
             MapMotionState::Pending(self.target_cue_ids[0], motion)
         } else {
@@ -1353,7 +1353,7 @@ impl Cue for FadeCue {
             has_silent_speed_goal: self.target_silent_speed.is_some(),
             effect_destination: self.effect_destination(),
             has_picture_goal: self.has_picture_goal() && self.effect_destination().is_none(),
-            target_map_motion: self.target_map_motion,
+            target_map_motion: self.target_map_motion.clone(),
             duration_ms: self.fade_duration_ms,
             curve: self.legacy_curve(),
             stop_at_end: self.stop_at_end && self.effect_destination().is_none(),
@@ -1564,8 +1564,8 @@ impl Cue for FadeCue {
 
     fn map_motion_pending(&self) -> Option<(CueId, super::point_mix::MapMotion)> {
         if self.state != CueState::Running || self.in_pre_wait { return None; }
-        match self.map_motion_run {
-            MapMotionState::Pending(target, motion) => Some((target, motion)),
+        match &self.map_motion_run {
+            MapMotionState::Pending(target, motion) => Some((*target, motion.clone())),
             _ => None,
         }
     }

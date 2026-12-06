@@ -54,6 +54,7 @@ fn a_map_motion_resolves_the_named_live_voice_and_preserves_its_saved_start() {
     fade.fade_volume = false;
     fade.fade_duration_ms = 0;
     fade.target_map_motion = Some(MapMotion {
+        waypoints: Vec::new(),
         map_id: map.id, revision: map.revision, start_mark: map.marks[0].id, end_mark: map.marks[1].id,
     });
     list.push(Box::new(audio));

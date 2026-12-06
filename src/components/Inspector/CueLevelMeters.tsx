@@ -4,10 +4,11 @@ import { readCueLevels } from "../../lib/commands";
 type Readout = { levels: number[] } | null;
 
 /// Live per-cue meter for a running or paused cue's voice, on any device.
-export function CueLevelMeters({ workspaceId, cueId, active }: {
+export function CueLevelMeters({ workspaceId, cueId, active, trimDb }: {
   workspaceId?: string;
   cueId: string;
   active: boolean;
+  trimDb?: number;
 }) {
   const [readout, setReadout] = useState<Readout>(null);
 
@@ -34,7 +35,11 @@ export function CueLevelMeters({ workspaceId, cueId, active }: {
     <legend>Cue output meter</legend>
     {!readout ? <p role="status">Waiting for a running voice…</p>
       : <>
-        <p>Average level of this cue’s voice per metered channel</p>
+        <p>Average level of this cue’s voice per metered channel
+          {typeof trimDb === "number" && trimDb !== 0 && (
+            <small> · cue trim {trimDb > 0 ? "+" : ""}{trimDb.toFixed(1)} dB applied (meter is post-trim)</small>
+          )}
+        </p>
         {readout.levels.map((db, index) => {
           const level = db === -Infinity ? "Below −60 dBFS" : `${db.toFixed(1)} dBFS`;
           return <div className="audio-map-meter" key={index}>

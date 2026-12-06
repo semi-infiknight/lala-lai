@@ -59,8 +59,15 @@ export function MapMotionFields({ targetId, motion, onApply }: {
   const startPosition = map?.marks.find(mark => mark.id === start)?.position;
   const endPosition = map?.marks.find(mark => mark.id === end)?.position;
   const canApply = !!(startPosition && endPosition && (startPosition.x !== endPosition.x || startPosition.y !== endPosition.y));
+  const waypoints = selected?.waypoints ?? [];
   const edit = (changed: "start_mark" | "end_mark", id: string) => {
-    if (map) setDraft({ map_id: map.id, revision: map.revision, start_mark: start, end_mark: end, [changed]: id });
+    if (map) setDraft({ map_id: map.id, revision: map.revision, start_mark: start, end_mark: end, waypoints, [changed]: id });
+  };
+  const addWaypoint = (id: string) => {
+    if (map && id) setDraft({ map_id: map.id, revision: map.revision, start_mark: start, end_mark: end, waypoints: [...waypoints, id] });
+  };
+  const removeWaypoint = (index: number) => {
+    if (map) setDraft({ map_id: map.id, revision: map.revision, start_mark: start, end_mark: end, waypoints: waypoints.filter((_, i) => i !== index) });
   };
 
   return (
@@ -80,9 +87,25 @@ export function MapMotionFields({ targetId, motion, onApply }: {
             </MiniField>
           ))}
         </Grid2>
+        {waypoints.length > 0 && <MiniField label="Waypoints (in order)">
+          <ol style={{ margin: 0, paddingLeft: 18 }}>
+            {waypoints.map((id, index) => (
+              <li key={`${id}-${index}`}>
+                {map.marks.find(mark => mark.id === id)?.name ?? id}{" "}
+                <button type="button" onClick={() => removeWaypoint(index)}>Remove</button>
+              </li>
+            ))}
+          </ol>
+        </MiniField>}
+        <MiniField label="Add waypoint">
+          <Select style={inputStyle} value="" onChange={(event) => addWaypoint(event.target.value)}>
+            <option value="">Choose a mark to visit…</option>
+            {map.marks.map(mark => <option key={mark.id} value={mark.id}>{mark.name}</option>)}
+          </Select>
+        </MiniField>
         <p>Applying uses this Fade for movement only and sets it to manual continuation.</p>
         <button type="button" disabled={!canApply} onClick={() => onApply({
-          map_id: map.id, revision: map.revision, start_mark: start, end_mark: end,
+          map_id: map.id, revision: map.revision, start_mark: start, end_mark: end, waypoints,
         })}>Apply movement</button>
       </>}
       {motion && <button type="button" onClick={() => {
