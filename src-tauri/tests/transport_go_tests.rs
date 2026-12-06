@@ -217,7 +217,7 @@ fn a_missing_eq_holds_top_level_auto_continue_and_can_be_retried() {
     held.tick(&ctx).unwrap();
     assert!(held.pending_start_admission());
     assert!(!held.is_time_complete());
-    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
+    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
 
     transport.go_by_id(&mut list, &audio_id).unwrap();
     let go = transport.go(&mut list).unwrap();
@@ -318,7 +318,7 @@ fn a_peaking_eq_bypassed_during_prewait_holds_the_fade() {
     assert!(held.holds_playhead());
     assert!(!held.is_time_complete());
     assert!(calls.lock().unwrap().is_empty());
-    assert!(!schedule_list_follows(list, &[], &mut Default::default(), Instant::now()));
+    assert!(!schedule_list_follows(list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
 }
 
 #[test]
@@ -377,7 +377,7 @@ fn an_unavailable_eq_after_group_prewait_holds_group_and_inner_sequence() {
             assert_eq!(list.get_recursive(&next_id).unwrap().state(), lala_lai_lib::cue::types::CueState::Standby);
         }
         assert_eq!(list.get(&outer_next_id).unwrap().state(), lala_lai_lib::cue::types::CueState::Standby);
-        assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
+        assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
     }
 }
 
@@ -466,7 +466,7 @@ fn required_output_checks_before_and_after_prewait_without_chaining_on_loss() {
     assert_eq!(result.triggered, [audio_id]);
     assert_eq!(list.playhead_cue_id, Some(audio_id));
     assert!(matches!(calls.lock().unwrap().as_slice(), [EngineCall::AudioCheckNamedOutput { device }] if device == "hw:CARD=Venue"));
-    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
+    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
 
     Arc::make_mut(&mut ctx.output_patches)[0].device_id = "hw:CARD=Lobby".into();
     std::thread::sleep(Duration::from_millis(3));
@@ -476,7 +476,7 @@ fn required_output_checks_before_and_after_prewait_without_chaining_on_loss() {
     assert_eq!(audio.state(), CueState::Standby);
     assert_eq!(list.playhead_cue_id, Some(audio_id));
     assert!(!list.get(&next_id).unwrap().is_running());
-    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
+    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
     assert_eq!(calls.lock().unwrap().len(), 1);
 }
 
@@ -639,7 +639,7 @@ fn required_output_prewait_keeps_patch_identity_and_channel_order_through_live_e
         assert!(list.get_mut_recursive(&audio_id).unwrap().take_output_start_hold());
         assert_eq!(list.playhead_cue_id, Some(group_id));
         assert!(!list.get(&next_id).unwrap().is_running());
-        assert!(!schedule_list_follows(list, &[], &mut Default::default(), Instant::now()));
+        assert!(!schedule_list_follows(list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
         assert!(matches!(calls.lock().unwrap().as_slice(), [EngineCall::AudioCheckNamedOutput { .. }]));
     }
 }
@@ -675,7 +675,7 @@ fn required_output_prewait_holds_group_follow_until_the_child_is_admitted() {
         let result = Transport::new(ctx.clone()).go(&mut list).unwrap();
         assert_eq!(result.triggered, [group_id]);
         assert_eq!(list.playhead_cue_id, Some(group_id));
-        assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
+        assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
         std::thread::sleep(Duration::from_millis(2));
 
         let group = list.get_mut(&group_id).unwrap();
@@ -685,7 +685,7 @@ fn required_output_prewait_holds_group_follow_until_the_child_is_admitted() {
         assert!(matches!(calls.lock().unwrap().as_slice(), [
             EngineCall::AudioCheckNamedOutput { .. }, EngineCall::AudioPlayRouted { .. }
         ]));
-        assert!(schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now()));
+        assert!(schedule_list_follows(&mut list, &[], &mut Default::default(), Instant::now(), &mut Vec::new()));
     }
 }
 
@@ -1629,9 +1629,9 @@ fn a_live_follow_edit_cannot_chain_a_scheduled_run() {
 
         let mut pending = HashMap::new();
         let now = Instant::now();
-        assert!(!schedule_list_follows(&mut list, &[], &mut pending, now));
+        assert!(!schedule_list_follows(&mut list, &[], &mut pending, now, &mut Vec::new()));
         list.get_mut(&scheduled_id).unwrap().reset().unwrap();
-        assert!(!schedule_list_follows(&mut list, &[(scheduled_id, mode, Duration::ZERO)], &mut pending, now));
+        assert!(!schedule_list_follows(&mut list, &[(scheduled_id, mode, Duration::ZERO)], &mut pending, now, &mut Vec::new()));
         assert!(pending.is_empty());
         assert_eq!(list.playhead_cue_id, Some(standby_id));
         assert!(!list.get(&standby_id).unwrap().is_running());
@@ -1642,7 +1642,7 @@ fn a_live_follow_edit_cannot_chain_a_scheduled_run() {
             assert_eq!(manual.triggered, [scheduled_id, following_id]);
         } else {
             assert_eq!(manual.triggered, [scheduled_id]);
-            assert!(schedule_list_follows(&mut list, &[(scheduled_id, mode, Duration::ZERO)], &mut pending, now));
+            assert!(schedule_list_follows(&mut list, &[(scheduled_id, mode, Duration::ZERO)], &mut pending, now, &mut Vec::new()));
         }
     }
 }
@@ -2056,7 +2056,7 @@ fn start_first_and_enter_keeps_manual_standby_until_the_last_armed_child_starts(
     assert_eq!(group.active_child_id(), Some(last_id));
     assert!(!group.is_complete(), "a manual child still awaits GO");
     assert_eq!(list.playhead_cue_id, Some(group_id));
-    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), std::time::Instant::now()));
+    assert!(!schedule_list_follows(&mut list, &[], &mut Default::default(), std::time::Instant::now(), &mut Vec::new()));
     assert!(!list.get_recursive(&last_id).unwrap().is_running());
 
     assert_eq!(transport.go(&mut list).unwrap().triggered, vec![group_id]);
@@ -2804,7 +2804,7 @@ fn moving_an_active_source_preserves_the_finished_fade_and_does_not_fire_the_nex
     let list = ws.active_cue_list_mut().unwrap();
     assert_eq!(list.get(&audio_id).unwrap().playing_voice_id(), voice_id);
     assert_eq!(*log.lock().unwrap(), [EngineCall::AudioSetLevelMatrix { present: true }]);
-    assert!(!schedule_list_follows(list, &[], &mut Default::default(), std::time::Instant::now()));
+    assert!(!schedule_list_follows(list, &[], &mut Default::default(), std::time::Instant::now(), &mut Vec::new()));
     assert_eq!(list.playhead_cue_id, Some(next_id));
 }
 
@@ -3020,11 +3020,11 @@ fn wait_and_light_auto_continue_exactly_once_per_run() {
                     assert_eq!(go.triggered, [first_id, second_id]);
                 } else {
                     assert_eq!(go.triggered, [first_id]);
-                    assert!(schedule_list_follows(&mut list, &[], &mut pending, Instant::now()));
+                    assert!(schedule_list_follows(&mut list, &[], &mut pending, Instant::now(), &mut Vec::new()));
                     assert_eq!(transport.go(&mut list).unwrap().triggered, [second_id]);
                 }
                 assert!(list.get(&first_id).unwrap().is_running());
-                assert!(!schedule_list_follows(&mut list, &[], &mut pending, Instant::now()));
+                assert!(!schedule_list_follows(&mut list, &[], &mut pending, Instant::now(), &mut Vec::new()));
                 assert_eq!(list.playhead_cue_id, Some(manual_id));
                 list.get_mut(&first_id).unwrap().stop(&transport.context).unwrap();
             }

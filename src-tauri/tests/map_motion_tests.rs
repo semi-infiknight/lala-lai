@@ -32,7 +32,7 @@ fn a_map_motion_resolves_the_named_live_voice_and_preserves_its_saved_start() {
         patch: AudioMapPatch::from_output_patch(&patch),
         marks: vec![mark(0., 10., vec![0., -60.]), mark(100., 90., vec![-60., 0.])],
     };
-    let point = PointMix { input: 1, source: map.marks[0].position.clone(), speakers: vec![], map: Some(map.clone()) };
+    let point = PointMix { input: 1, source: map.marks[0].position.clone(), spread: 0.0, speakers: vec![], map: Some(map.clone()) };
     let mut saved = vec![vec![], vec![-12., -8.]];
     point.apply(&mut saved, 2).unwrap();
     let mut workspace = Workspace::new("Rehearsal");
