@@ -14,11 +14,38 @@ pub fn apply(cue: &Value, fields: &mut Map<String, Value>, outputs: &VideoOutput
     if let Some(stage) = outputs.review(cue) {
         review.push(stage.to_owned());
     }
-    let effects = cue.pointer("/videoEffects/effectEntries").and_then(Value::as_array);
-    if let Some(effects) = effects.filter(|entries| !entries.is_empty()) {
-        review.push(format!("Recreate the QLab video effect chain ({} entries)", effects.len()));
+    // QLab's ordered effect chain. Color Controls entries migrate onto the
+    // native layer color controls (last entry wins per parameter, matching the
+    // single-effect paste); every other effect type stays a review note.
+    let mut color_controls: Option<Map<String, Value>> = None;
+    let mut other_effects: Vec<String> = Vec::new();
+    if let Some(entries) = cue.pointer("/videoEffects/effectEntries").and_then(Value::as_array) {
+        for entry in entries {
+            let kind = entry.get("type").and_then(Value::as_str).unwrap_or("").to_owned();
+            let params = entry.get("parameters").and_then(Value::as_object);
+            if kind.eq_ignore_ascii_case("colorcontrols")
+                || params.is_some_and(|p| p.contains_key("inputBrightness") || p.contains_key("inputSaturation"))
+            {
+                let merged = color_controls.get_or_insert_with(Map::new);
+                if let Some(params) = params {
+                    for (key, value) in params {
+                        merged.insert(key.clone(), value.clone());
+                    }
+                }
+            } else if !kind.is_empty() {
+                other_effects.push(kind);
+            } else {
+                other_effects.push("unnamed effect".to_owned());
+            }
+        }
     } else if cue.get("doEffect").and_then(Value::as_bool) == Some(true) {
         review.push("Recreate the QLab video effect and its parameters".to_owned());
+    }
+    if !other_effects.is_empty() {
+        review.push(format!(
+            "Recreate the QLab video effect chain ({})",
+            other_effects.join(", ")
+        ));
     }
     if kind == "text" {
         // The text overlay uses a separate rendering path.
@@ -47,13 +74,29 @@ pub fn apply(cue: &Value, fields: &mut Map<String, Value>, outputs: &VideoOutput
                 fields.insert("hold_last_frame".into(), json!(hold));
             }
         }
-        fields.insert(
-            "layer_style".into(),
-            json!({
-                "layer": native_layer.map(|n| n as u32),
-                "opacity": opacity.clamp(0.0, 1.0), "blend_mode": "normal",
-            }),
-        );
+        let mut layer_style = json!({
+            "layer": native_layer.map(|n| n as u32),
+            "opacity": opacity.clamp(0.0, 1.0), "blend_mode": "normal",
+        });
+        if let Some(controls) = &color_controls {
+            // Same ranges the Layer inspector's QLab Color Controls paste enforces.
+            let take = |key: &str, min: f64, max: f64| {
+                controls.get(key).and_then(Value::as_f64).filter(|v| (min..=max).contains(v))
+            };
+            if let Some(v) = take("inputBrightness", -1.0, 1.0) {
+                layer_style["picture_brightness"] = json!(v);
+            }
+            if let Some(v) = take("inputContrast", 0.25, 4.0) {
+                layer_style["contrast"] = json!(v);
+            }
+            if let Some(v) = take("inputAngle", -180.0, 180.0) {
+                layer_style["hue_degrees"] = json!(v);
+            }
+            if let Some(v) = take("inputSaturation", 0.0, 2.0) {
+                layer_style["saturation"] = json!(v);
+            }
+        }
+        fields.insert("layer_style".into(), layer_style);
         let full_screen = cue.get("fullScreen").and_then(checkbox);
         if full_screen == Some(true) {
             let mode = full_screen_fit(cue, &mut review);
@@ -210,6 +253,41 @@ mod tests {
         assert_eq!(saved["level_matrix"][0][0], -60.0);
         let legacy = VideoCueFactory.from_json(json!({})).unwrap().serialize();
         assert_eq!(legacy["matrix_mirror_mono"], true);
+    }
+
+    #[test]
+    fn qlab_color_controls_effect_migrates_onto_the_layer_style() {
+        let mut fields = json!({"cue_type":"video"});
+        apply(
+            &json!({"videoEffects":{"effectEntries":[
+                {"type":"ColorControls","parameters":{"inputBrightness":0.2,"inputContrast":1.5,"inputAngle":-30,"inputSaturation":0.5}},
+                {"type":"Blur","parameters":{"inputRadius":8}},
+                {"type":"ColorControls","parameters":{"inputSaturation":1.25}}
+            ]}}),
+            fields.as_object_mut().unwrap(),
+            &VideoOutputs::default(),
+        );
+        // Last Color Controls entry wins per parameter; the blur stays a note.
+        assert_eq!(fields["layer_style"]["picture_brightness"], json!(0.2));
+        assert_eq!(fields["layer_style"]["contrast"], json!(1.5));
+        assert_eq!(fields["layer_style"]["hue_degrees"], json!(-30.0));
+        assert_eq!(fields["layer_style"]["saturation"], json!(1.25));
+        let note = fields["_conversion_note"].as_str().unwrap();
+        assert!(note.contains("Blur") && !note.contains("ColorControls"), "note was: {note}");
+    }
+
+    #[test]
+    fn out_of_range_color_control_values_are_dropped() {
+        let mut fields = json!({"cue_type":"video"});
+        apply(
+            &json!({"videoEffects":{"effectEntries":[
+                {"type":"ColorControls","parameters":{"inputBrightness":9.0,"inputSaturation":0.75}}
+            ]}}),
+            fields.as_object_mut().unwrap(),
+            &VideoOutputs::default(),
+        );
+        assert!(fields["layer_style"].get("picture_brightness").is_none());
+        assert_eq!(fields["layer_style"]["saturation"], json!(0.75));
     }
 
     #[test]
