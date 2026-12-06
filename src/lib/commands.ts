@@ -81,6 +81,7 @@ import type {
   VideoCueData,
   WaveformData,
   DefaultWorkspaceTemplate,
+  TemplateLibraryItem,
   WorkspaceInfo,
   WallClockTrigger,
 } from "./types";
@@ -413,6 +414,12 @@ export const getDefaultWorkspaceTemplate = () =>
   invoke<DefaultWorkspaceTemplate | null>("get_default_workspace_template");
 export const setDefaultWorkspaceTemplate = (path: string | null) =>
   invoke<DefaultWorkspaceTemplate | null>("set_default_workspace_template", { path });
+export const listWorkspaceTemplates = () =>
+  invoke<TemplateLibraryItem[]>("list_workspace_templates");
+export const addWorkspaceTemplate = (name: string, path: string) =>
+  invoke<TemplateLibraryItem[]>("add_workspace_template", { name, path });
+export const removeWorkspaceTemplate = (path: string) =>
+  invoke<TemplateLibraryItem[]>("remove_workspace_template", { path });
 export const loadWorkspace = (path: string) =>
   invoke<void>("load_workspace", { path });
 export interface AudioSheet {

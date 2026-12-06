@@ -41,9 +41,18 @@ pub(crate) fn config_base_dir() -> PathBuf {
     }
 }
 
+/// One saved entry in the machine's template library.
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
+pub struct TemplateLibraryEntry {
+    pub name: String,
+    pub path: PathBuf,
+}
+
 #[derive(serde::Deserialize, serde::Serialize)]
 struct WorkspaceTemplateConfig {
     default_template: Option<PathBuf>,
+    #[serde(default)]
+    library: Vec<TemplateLibraryEntry>,
 }
 
 fn workspace_templates_path() -> PathBuf {
@@ -55,15 +64,32 @@ pub(crate) fn load_default_workspace_template() -> anyhow::Result<Option<PathBuf
     read_workspace_template_config(&workspace_templates_path())
 }
 
-fn read_workspace_template_config(path: &Path) -> anyhow::Result<Option<PathBuf>> {
+fn read_workspace_template_config_full(path: &Path) -> anyhow::Result<WorkspaceTemplateConfig> {
     let json = match std::fs::read_to_string(path) {
         Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(WorkspaceTemplateConfig { default_template: None, library: Vec::new() })
+        }
         Err(error) => return Err(error).context("Could not read the default workspace template setting"),
     };
-    let settings: WorkspaceTemplateConfig = serde_json::from_str(&json)
-        .context("The default workspace template setting could not be read")?;
-    Ok(settings.default_template)
+    serde_json::from_str(&json).context("The workspace template settings could not be read")
+}
+
+fn read_workspace_template_config(path: &Path) -> anyhow::Result<Option<PathBuf>> {
+    read_workspace_template_config_full(path).map(|settings| settings.default_template)
+}
+
+/// The machine's template library: every saved template, default or not.
+pub(crate) fn load_template_library() -> anyhow::Result<Vec<TemplateLibraryEntry>> {
+    read_workspace_template_config_full(&workspace_templates_path()).map(|settings| settings.library)
+}
+
+/// Persist the default and the library together.
+pub(crate) fn save_template_library(
+    default_template: Option<PathBuf>,
+    library: Vec<TemplateLibraryEntry>,
+) -> anyhow::Result<()> {
+    write_workspace_template_config_full(&workspace_templates_path(), default_template, library)
 }
 
 /// Persist a reference without copying, moving or deleting the template file.
@@ -72,11 +98,21 @@ pub(crate) fn save_default_workspace_template(default_template: Option<PathBuf>)
 }
 
 fn write_workspace_template_config(path: &Path, default_template: Option<PathBuf>) -> anyhow::Result<()> {
+    // Changing only the default keeps the library intact.
+    let library = read_workspace_template_config_full(path).map(|settings| settings.library).unwrap_or_default();
+    write_workspace_template_config_full(path, default_template, library)
+}
+
+fn write_workspace_template_config_full(
+    path: &Path,
+    default_template: Option<PathBuf>,
+    library: Vec<TemplateLibraryEntry>,
+) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).context("Could not create the Lala Lai settings folder")?;
     }
-    let bytes = serde_json::to_vec_pretty(&WorkspaceTemplateConfig { default_template })?;
-    crate::recovery::write_document(path, &bytes).context("Could not save the default workspace template setting")
+    let bytes = serde_json::to_vec_pretty(&WorkspaceTemplateConfig { default_template, library })?;
+    crate::recovery::write_document(path, &bytes).context("Could not save the workspace template settings")
 }
 
 #[cfg(test)]
@@ -100,6 +136,40 @@ mod workspace_template_config_tests {
         write_workspace_template_config(&config, None).unwrap();
         assert_eq!(read_workspace_template_config(&config).unwrap(), None);
         assert_eq!(std::fs::read(&starter).unwrap(), b"template contents");
+    }
+
+    #[test]
+    fn the_library_survives_default_changes_and_stays_backward_compatible() {
+        let directory = tempfile::tempdir().unwrap();
+        let config = directory.path().join("LalaLai").join("workspace-templates.json");
+        let a = directory.path().join("House.lalalai-template");
+        let b = directory.path().join("Tour.lalalai-template");
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"b").unwrap();
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+
+        // An old config without a library key still reads.
+        std::fs::write(&config, br#"{"default_template":null}"#).unwrap();
+        assert!(load_template_library_from(&config).unwrap().is_empty());
+
+        // Saving default + library round-trips both.
+        let library = vec![
+            TemplateLibraryEntry { name: "House".into(), path: a.clone() },
+            TemplateLibraryEntry { name: "Tour".into(), path: b.clone() },
+        ];
+        write_workspace_template_config_full(&config, Some(a.clone()), library.clone()).unwrap();
+        let full = read_workspace_template_config_full(&config).unwrap();
+        assert_eq!(full.default_template, Some(a.clone()));
+        assert_eq!(full.library.len(), 2);
+        // Changing only the default keeps the library.
+        write_workspace_template_config(&config, Some(b.clone())).unwrap();
+        let full = read_workspace_template_config_full(&config).unwrap();
+        assert_eq!(full.default_template, Some(b.clone()));
+        assert_eq!(full.library.len(), 2, "default-only writes must not wipe the library");
+    }
+
+    fn load_template_library_from(path: &Path) -> anyhow::Result<Vec<TemplateLibraryEntry>> {
+        read_workspace_template_config_full(path).map(|settings| settings.library)
     }
 }
 

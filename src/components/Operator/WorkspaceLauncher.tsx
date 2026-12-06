@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { getDefaultWorkspaceTemplate, setDefaultWorkspaceTemplate } from "../../lib/commands";
-import type { DefaultWorkspaceTemplate } from "../../lib/types";
+import {
+  addWorkspaceTemplate, getDefaultWorkspaceTemplate, listWorkspaceTemplates,
+  removeWorkspaceTemplate, setDefaultWorkspaceTemplate,
+} from "../../lib/commands";
+import type { DefaultWorkspaceTemplate, TemplateLibraryItem } from "../../lib/types";
 import { OperatorDialog } from "./OperatorDialog";
 
 export const TEMPLATE_EXTENSION = "lalalai-template";
@@ -57,6 +60,57 @@ function DefaultTemplate({ onUse }: { onUse: (path: string) => void }) {
   </section>;
 }
 
+function TemplateLibrary({ onUse }: { onUse: (path: string) => void }) {
+  const [items, setItems] = useState<TemplateLibraryItem[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void listWorkspaceTemplates().then(value => { if (live) setItems(value); })
+      .catch(cause => { if (live) setError(String(cause)); });
+    return () => { live = false; };
+  }, []);
+
+  async function add() {
+    setBusy(true);
+    setError("");
+    try {
+      const chosen = await openDialog({ multiple: false, filters: [templateFilter] });
+      if (typeof chosen !== "string") return;
+      const name = chosen.split(/[\/]/).pop()?.replace(/\.lalalai-template$/i, "") ?? "Template";
+      setItems(await addWorkspaceTemplate(name, chosen));
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!items || items.length === 0) return null;
+  return <section className="workspace-launcher-template" aria-label="Template library" aria-busy={busy}>
+    <h3>Template library</h3>
+    {error && <p role="alert">{error}</p>}
+    <ul className="workspace-launcher-recent" aria-label="Saved templates">
+      {items.map(item => <li key={item.path}>
+        <button type="button" disabled={!item.available} onClick={() => onUse(item.path)}>
+          <strong>{item.name}{item.is_default ? " (default)" : ""}</strong>
+          <small>{item.path}{item.available ? "" : " — file unavailable"}</small>
+        </button>
+        <button type="button" disabled={busy} title="Remove from library"
+          onClick={async () => {
+            setBusy(true);
+            try { setItems(await removeWorkspaceTemplate(item.path)); }
+            catch (cause) { setError(String(cause)); }
+            finally { setBusy(false); }
+          }}>✕</button>
+      </li>)}
+    </ul>
+    <div className="workspace-launcher-template-actions">
+      <button type="button" disabled={busy} onClick={() => void add()}>Add template…</button>
+    </div>
+  </section>;
+}
+
 export function WorkspaceLauncher({
   recentFiles, onOpen, onBrowse, onNewBlank, onNewTemplate, onNewFromDefault, onClose,
 }: {
@@ -92,6 +146,7 @@ export function WorkspaceLauncher({
       </li>)}
     </ul> : <p role="status">{recentFiles.length ? "No matching workspaces." : "No recent workspaces."}</p>}
     <DefaultTemplate onUse={onNewFromDefault} />
+    <TemplateLibrary onUse={onNewFromDefault} />
     <footer>
       <button type="button" onClick={onBrowse}>Browse…</button>
       <button type="button" onClick={onNewBlank}>New Blank Workspace</button>

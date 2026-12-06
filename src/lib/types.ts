@@ -892,6 +892,13 @@ export interface DefaultWorkspaceTemplate {
   available: boolean;
 }
 
+export interface TemplateLibraryItem {
+  name: string;
+  path: string;
+  available: boolean;
+  is_default: boolean;
+}
+
 export interface WorkspaceInfo {
   instance_id: string;
   revision: number;

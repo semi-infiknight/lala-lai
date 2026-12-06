@@ -280,6 +280,83 @@ pub fn get_default_workspace_template() -> Result<Option<DefaultWorkspaceTemplat
         .map_err(|error| format!("{error:#}"))
 }
 
+/// One entry of the machine's template library, as the launcher lists it.
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
+pub struct TemplateLibraryItem {
+    name: String,
+    path: PathBuf,
+    available: bool,
+    is_default: bool,
+}
+
+fn library_items() -> Result<Vec<TemplateLibraryItem>, String> {
+    let default = machine_config::load_default_workspace_template().map_err(|error| format!("{error:#}"))?;
+    let entries = machine_config::load_template_library().map_err(|error| format!("{error:#}"))?;
+    let mut items: Vec<TemplateLibraryItem> = entries
+        .into_iter()
+        .map(|entry| {
+            let available = entry.path.is_file();
+            let is_default = default.as_ref() == Some(&entry.path);
+            TemplateLibraryItem {
+                name: entry.name,
+                path: entry.path,
+                available,
+                is_default,
+            }
+        })
+        .collect();
+    // The default may not be in the library yet (older configs): surface it too.
+    if let Some(default) = default {
+        if !items.iter().any(|item| item.path == default) {
+            items.push(TemplateLibraryItem {
+                name: default.file_stem().map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "Workspace template".to_owned()),
+                available: default.is_file(),
+                is_default: true,
+                path: default,
+            });
+        }
+    }
+    items.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(items)
+}
+
+/// List every template in the machine's library, marking the default.
+#[tauri::command(async)]
+pub fn list_workspace_templates() -> Result<Vec<TemplateLibraryItem>, String> {
+    library_items()
+}
+
+/// Add a template file to the library under a display name.
+#[tauri::command(async)]
+pub fn add_workspace_template(name: String, path: String) -> Result<Vec<TemplateLibraryItem>, String> {
+    let path = template_path(Path::new(&path)).map_err(|error| format!("{error:#}"))?;
+    if !path.is_file() {
+        return Err("Choose an existing workspace template file.".into());
+    }
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Give the template a name.".into());
+    }
+    let default = machine_config::load_default_workspace_template().map_err(|error| format!("{error:#}"))?;
+    let mut library = machine_config::load_template_library().map_err(|error| format!("{error:#}"))?;
+    library.retain(|entry| entry.path != path);
+    library.push(machine_config::TemplateLibraryEntry { name: name.to_owned(), path });
+    machine_config::save_template_library(default, library).map_err(|error| format!("{error:#}"))?;
+    library_items()
+}
+
+/// Remove a template from the library (the file itself is kept).
+#[tauri::command(async)]
+pub fn remove_workspace_template(path: String) -> Result<Vec<TemplateLibraryItem>, String> {
+    let path = PathBuf::from(&path);
+    let default = machine_config::load_default_workspace_template().map_err(|error| format!("{error:#}"))?;
+    let mut library = machine_config::load_template_library().map_err(|error| format!("{error:#}"))?;
+    library.retain(|entry| entry.path != path);
+    machine_config::save_template_library(default, library).map_err(|error| format!("{error:#}"))?;
+    library_items()
+}
+
 /// Change the local default after validating the selected template.
 #[tauri::command(async)]
 pub fn set_default_workspace_template(
@@ -289,12 +366,18 @@ pub fn set_default_workspace_template(
     let selected = if let Some(path) = path {
         let path = template_path(Path::new(&path)).map_err(|error| format!("{error:#}"))?;
         load_workspace_template(state.inner(), &path)?;
+        // Setting a default also shelves it in the library.
+        let mut library = machine_config::load_template_library().map_err(|error| format!("{error:#}"))?;
+        library.retain(|entry| entry.path != path);
+        let name = path.file_stem().map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "Workspace template".to_owned());
+        library.push(machine_config::TemplateLibraryEntry { name, path: path.clone() });
+        machine_config::save_template_library(Some(path.clone()), library).map_err(|error| format!("{error:#}"))?;
         Some(path)
     } else {
+        machine_config::save_default_workspace_template(None).map_err(|error| format!("{error:#}"))?;
         None
     };
-    machine_config::save_default_workspace_template(selected.clone())
-        .map_err(|error| format!("{error:#}"))?;
     Ok(selected.map(DefaultWorkspaceTemplate::from_path))
 }
 

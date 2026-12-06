@@ -119,7 +119,7 @@ Start with the rows your show actually uses. The reference is QLab 5.6.5 with al
 | Retarget a cue | Program a Target cue and confirm the next GO uses the new target. Check how reset and panic affect temporary targets. |
 | Arm or disarm a cue | Compare its status before and after an Arm/Disarm cue and rehearse the next sequence. |
 | Run a script | Audit interpreter, paths, applications and permissions. Existing macOS AppleScript needs a portable replacement on Linux. |
-| Start a show from a workspace template | Save cues, lists, carts and settings to a local template file. Start a separate unsaved show with fresh standby. The Launcher can choose or clear one machine-local default. A multi-template library remains open. [Template exercise](../settings/README.md#start-a-show-from-a-workspace-template) |
+| Start a show from a workspace template | Save cues, lists, carts and settings to a local template file. Start a separate unsaved show with fresh standby. The Launcher can choose or clear one machine-local default. A multi-template library is shipped: the Workspace Launcher lists every saved template (add/remove from the library, each marked when it is the default), and setting a default shelves it there automatically. [Template exercise](../settings/README.md#start-a-show-from-a-workspace-template) |
 | Transfer workspace settings | Export or selectively import desk preferences with a before-and-after review. Stage, patch and device settings still require separate migration. [Settings exercise](../settings/README.md) |
 | Fade patch parameters | Inventory level, routing and effect parameters individually. General patch-parameter automation remains open. |
 

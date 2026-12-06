@@ -122,6 +122,7 @@ use commands::{
         collect_and_save_workspace, get_workspace_info, import_qlab_workspace, open_operator_rehearsal, load_workspace,
         get_default_workspace_template, new_workspace, new_workspace_from_template,
         save_workspace, save_workspace_template, set_default_workspace_template,
+        list_workspace_templates, add_workspace_template, remove_workspace_template,
     },
 };
 use engine::{AudioEngine, DmxEngine, OscServer, OutputEngine};
@@ -667,6 +668,9 @@ pub fn run() {
             new_workspace_from_template,
             get_default_workspace_template,
             set_default_workspace_template,
+            list_workspace_templates,
+            add_workspace_template,
+            remove_workspace_template,
             load_workspace,
             import_qlab_workspace,
             open_operator_rehearsal,
