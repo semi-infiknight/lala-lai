@@ -250,6 +250,9 @@ pub enum FixtureColorModel {
     Cmy,
     Hsi,
     Hsv,
+    /// Additive RGB — the model QLab's virtual color map produces for
+    /// RGB(A/W) fixtures imported from a QLab definition.
+    Rgb,
 }
 
 impl FixtureColorModel {
@@ -258,6 +261,7 @@ impl FixtureColorModel {
             Self::Cmy => "CMY",
             Self::Hsi => "HSI",
             Self::Hsv => "HSV",
+            Self::Rgb => "RGB",
         }
     }
 
@@ -267,6 +271,7 @@ impl FixtureColorModel {
             Self::Cmy => [Cyan, Magenta, Yellow],
             Self::Hsi => [Hue, Saturation, HsiIntensity],
             Self::Hsv => [Hue, Saturation, HsvValue],
+            Self::Rgb => [Red, Green, Blue],
         }
     }
 }
@@ -320,7 +325,7 @@ impl PatchedFixture {
     ) -> Result<[PatchedChannel; 3], String> {
         let params = &self.fixture_type.parameters;
         let other_hue_model = match model {
-            FixtureColorModel::Cmy => None,
+            FixtureColorModel::Cmy | FixtureColorModel::Rgb => None,
             FixtureColorModel::Hsi => Some(ParamKind::HsvValue),
             FixtureColorModel::Hsv => Some(ParamKind::HsiIntensity),
         };

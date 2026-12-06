@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
-  dmxClearFixtures, dmxSetFixtureCmy, dmxSetFixtureHsi, dmxSetFixtureHsv, dmxSetGroupColor,
+  dmxClearFixtures, dmxSetFixtureCmy, dmxSetFixtureHsi, dmxSetFixtureHsv, dmxSetFixtureRgb, dmxSetGroupColor,
   dmxSetFixtureParam, loadFixtureDashboard,
 } from "../../lib/commands";
 import type { DmxUniverseSnapshot, FixtureGroup, FixtureParam, PatchedFixture } from "../../lib/types";
@@ -18,7 +18,7 @@ import { channelSlots, fixtureChannelFits, fixtureParameterAddress } from "../..
 import { fixtureColorBindings, groupColorBindings, groupColorLevels, paramIndexOfKind, rgbChannelChanges, rgbToHex } from "../../lib/fixtureColor";
 import { FixtureColorControl } from "./FixtureColorControl";
 
-const applyFixtureColor = { cmy: dmxSetFixtureCmy, hsi: dmxSetFixtureHsi, hsv: dmxSetFixtureHsv };
+const applyFixtureColor = { cmy: dmxSetFixtureCmy, hsi: dmxSetFixtureHsi, hsv: dmxSetFixtureHsv, rgb: dmxSetFixtureRgb };
 
 /** Read a parameter's current normalised value (0–1) from a universe snapshot. */
 function valueFromSnapshot(fixture: PatchedFixture, param: FixtureParam, snap: DmxUniverseSnapshot[]): number {

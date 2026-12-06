@@ -468,6 +468,18 @@ pub fn dmx_set_fixture_hsi(
     set_fixture_color(workspace_id, fixture_id, expected, levels, FixtureColorModel::Hsi, &state)
 }
 
+/// Apply an additive RGB mix (QLab virtual color map) on the live engine.
+#[tauri::command]
+pub fn dmx_set_fixture_rgb(
+    workspace_id: Uuid,
+    fixture_id: Uuid,
+    expected: [PatchedChannel; 3],
+    levels: [f64; 3],
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    set_fixture_color(workspace_id, fixture_id, expected, levels, FixtureColorModel::Rgb, &state)
+}
+
 /// Apply explicit hue, saturation and HSV value together on the live engine.
 #[tauri::command]
 pub fn dmx_set_fixture_hsv(
@@ -699,6 +711,7 @@ mod tests {
             ("CMY (3ch)", FixtureColorModel::Cmy),
             ("HSI (3ch)", FixtureColorModel::Hsi),
             ("HSV (3ch)", FixtureColorModel::Hsv),
+            ("RGB (3ch)", FixtureColorModel::Rgb),
         ] {
             let fixture_type = builtin_fixture_types()
                 .into_iter()

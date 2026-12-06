@@ -780,6 +780,8 @@ export const dmxSetFixtureHsi = (workspaceId: string, fixtureId: string, expecte
   invoke<void>("dmx_set_fixture_hsi", { workspaceId, fixtureId, expected, levels });
 export const dmxSetFixtureHsv = (workspaceId: string, fixtureId: string, expected: [PatchedChannel, PatchedChannel, PatchedChannel], levels: [number, number, number]) =>
   invoke<void>("dmx_set_fixture_hsv", { workspaceId, fixtureId, expected, levels });
+export const dmxSetFixtureRgb = (workspaceId: string, fixtureId: string, expected: [PatchedChannel, PatchedChannel, PatchedChannel], levels: [number, number, number]) =>
+  invoke<void>("dmx_set_fixture_rgb", { workspaceId, fixtureId, expected, levels });
 export const dmxSetGroupColor = (
   workspaceId: string, groupId: string, model: FixtureColorModel, expected: FixtureColorChannels[], levels: [number, number, number],
 ) => invoke<void>("dmx_set_group_color", { workspaceId, groupId, model, expected, levels });

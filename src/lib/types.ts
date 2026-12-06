@@ -1174,7 +1174,7 @@ export interface FixtureGroup {
   fixture_ids: string[];
 }
 
-export type FixtureColorModel = "cmy" | "hsi" | "hsv";
+export type FixtureColorModel = "cmy" | "hsi" | "hsv" | "rgb";
 export type ColorLevels = [number, number, number];
 
 /** A scalar fixture parameter, a group parameter role, or a native group color. */

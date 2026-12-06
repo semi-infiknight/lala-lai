@@ -71,7 +71,7 @@ use commands::{
     light_cmds::{
         add_fixture, add_fixture_group, capture_live_targets, dmx_clear_fixtures, dmx_get_blackout,
         dmx_get_outputs, dmx_get_snapshot, dmx_set_blackout, dmx_set_channel, dmx_set_fixture_cmy,
-        dmx_set_fixture_hsi, dmx_set_fixture_hsv, dmx_set_fixture_param, dmx_set_group_color,
+        dmx_set_fixture_hsi, dmx_set_fixture_hsv, dmx_set_fixture_rgb, dmx_set_fixture_param, dmx_set_group_color,
         dmx_set_outputs, dmx_test_fixture,
         export_fixture_profile, get_fixture_conflicts, list_builtin_fixture_types, list_fixture_groups, list_fixture_library, list_fixtures,
         load_fixture_dashboard, load_fixture_patch, patch_imported_fixture, patch_library_fixture, read_fixture_profile,
@@ -816,6 +816,7 @@ pub fn run() {
             dmx_set_fixture_cmy,
             dmx_set_fixture_hsi,
             dmx_set_fixture_hsv,
+            dmx_set_fixture_rgb,
             dmx_set_group_color,
             dmx_clear_fixtures,
             capture_live_targets,

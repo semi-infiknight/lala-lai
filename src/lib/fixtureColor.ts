@@ -30,11 +30,12 @@ export function rgbChannelChanges(params: { kind: string }[], hex: string) {
     Object.prototype.hasOwnProperty.call(values, p.kind) ? [{ paramIndex, value: values[p.kind] }] : []);
 }
 
-const colorModels = ["cmy", "hsi", "hsv"] as const;
+const colorModels = ["cmy", "hsi", "hsv", "rgb"] as const;
 const colorRoles = {
   cmy: ["cyan", "magenta", "yellow"],
   hsi: ["hue", "saturation", "hsi_intensity"],
   hsv: ["hue", "saturation", "hsv_value"],
+  rgb: ["red", "green", "blue"],
 } as const;
 
 type ColorMember = FixtureColorChannels & { indices: [number, number, number] };
@@ -83,7 +84,7 @@ export function fixtureColorBinding(fixture: PatchedFixture, model: FixtureColor
 } | null {
   const params = fixture.fixture_type.parameters;
   const otherHueRole = model === "hsi" ? "hsv_value" : "hsi_intensity";
-  if (model !== "cmy" && params.some(param => param.kind === otherHueRole)) return null;
+  if ((model === "hsi" || model === "hsv") && params.some(param => param.kind === otherHueRole)) return null;
   const roles = colorRoles[model];
   const indices = roles.map(role => params.flatMap((param, index) => param.kind === role ? [index] : []));
   if (indices.some(matches => matches.length !== 1)) return null;

@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { cmyToHex, hexToCmy, hsiToHex, hsvToHex } from "../../lib/fixtureColor";
+import { cmyToHex, hexToCmy, hsiToHex, hsvToHex, rgbToHex, hexToRgb } from "../../lib/fixtureColor";
 import type { DisplayColorLevels } from "../../lib/fixtureColor";
 import type { ColorLevels, FixtureColorModel } from "../../lib/types";
 
 const controls = {
   cmy: { title: "Subtractive color (CMY)", labels: ["Cyan %", "Magenta %", "Yellow %"], scales: [100, 100, 100], preview: cmyToHex },
+  rgb: { title: "Additive color (RGB)", labels: ["Red %", "Green %", "Blue %"], scales: [100, 100, 100],
+    preview: (levels: ColorLevels) => rgbToHex(levels[0], levels[1], levels[2]) },
   hsi: { title: "Native color (HSI)", labels: ["Hue °", "Saturation %", "HSI intensity %"], scales: [360, 100, 100], preview: hsiToHex },
   hsv: { title: "Native color (HSV)", labels: ["Hue °", "Saturation %", "HSV value %"], scales: [360, 100, 100], preview: hsvToHex },
 };
@@ -51,9 +53,10 @@ export function FixtureColorControl({ model, levels, onApply, live = false }: {
 
   return <fieldset disabled={busy} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
     <legend>{title}</legend>
-    {previewLevels && (model === "cmy"
+    {previewLevels && (model === "cmy" || model === "rgb"
       ? <input type="color" aria-label={previewLabel} value={preview(previewLevels)}
-          onChange={event => { setError(""); setDraft(displayLevels(hexToCmy(event.currentTarget.value), scales)); }} />
+          onChange={event => { setError(""); setDraft(displayLevels(
+            model === "cmy" ? hexToCmy(event.currentTarget.value) : hexToRgb(event.currentTarget.value), scales)); }} />
       : <span role="img" aria-label={previewLabel} title={previewLabel}
           style={{ backgroundColor: preview(previewLevels), width: 26, height: 20, border: "1px solid var(--wc-text)", borderRadius: 3 }} />)}
     {draft.map((value, index) => <label key={labels[index]}>{labels[index]}
