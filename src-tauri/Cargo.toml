@@ -1,6 +1,6 @@
 [package]
 name = "lala-lai"
-version = "1.4.16"
+version = "1.4.17"
 edition = "2021"
 description = "Professional, cross-platform show-control application for live events"
 authors = ["Lala Lai contributors"]

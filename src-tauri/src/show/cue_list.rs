@@ -1551,8 +1551,8 @@ impl CueList {
             None => BTreeMap::new(),
         };
         let wall_clock_triggers: BTreeMap<CueId, WallClockTrigger> = match value.get("wall_clock_triggers") {
+            Some(serde_json::Value::Null) | None => BTreeMap::new(),
             Some(saved) => serde_json::from_value(saved.clone())?,
-            None => BTreeMap::new(),
         };
         let second_triggers: BTreeMap<CueId, SecondTrigger> = match value.get("second_triggers") {
             Some(saved) => serde_json::from_value(saved.clone())?,

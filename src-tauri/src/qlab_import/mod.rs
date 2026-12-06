@@ -219,6 +219,77 @@ struct CueMetadata {
     second_colors: BTreeMap<String, CueColor>,
 }
 
+/// Parse a QLab wall-clock (schedule) trigger attached to a cue. QLab 5
+/// stores triggers in the cue's `triggers` array; the entry class contains
+/// "WallClock". Time may be "HH:MM:SS" or seconds since midnight; weekdays a
+/// bitmask (bit 0 = Monday, matching the native trigger) or a day list.
+/// Returns the native `{"time","weekdays"}` JSON, or None when unparsable.
+fn wall_clock_trigger(entry: &Value) -> Option<Value> {
+    let is_wall_clock = entry.get("__class__").and_then(Value::as_str)
+        .is_some_and(|class| class.to_ascii_lowercase().contains("wallclock"));
+    if !is_wall_clock {
+        return None;
+    }
+    let time = entry.get("time").or_else(|| entry.get("wallClockTime")).or_else(|| entry.get("seconds"));
+    let time = match time {
+        Some(Value::String(text)) => {
+            let mut parts = text.split(':');
+            let h: u32 = parts.next()?.trim().parse().ok()?;
+            let m: u32 = parts.next().unwrap_or("0").trim().parse().ok()?;
+            let s: u32 = parts.next().unwrap_or("0").trim().parse().ok()?;
+            Some((h, m, s))
+        }
+        Some(value) => value.as_f64().map(|secs| {
+            let secs = secs.max(0.0) as u32;
+            (secs / 3600, (secs % 3600) / 60, secs % 60)
+        }),
+        None => None,
+    }?;
+    let weekdays = match entry.get("weekdays").or_else(|| entry.get("days")) {
+        Some(Value::Number(n)) => n.as_u64().map(|bits| bits as u8).filter(|b| (1..=127).contains(b)),
+        Some(Value::Array(days)) => {
+            // Day names or 1-7 (Monday=1) numbers fold into the bitmask.
+            let mut bits = 0u8;
+            for day in days {
+                let idx = match day.as_str().map(|d| d.to_ascii_lowercase()) {
+                    Some(name) => ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+                        .iter().position(|d| *d == name),
+                    None => day.as_u64().and_then(|n| (1..=7).contains(&n).then(|| (n - 1) as usize)),
+                };
+                bits |= 1 << idx?;
+            }
+            (bits != 0).then_some(bits)
+        }
+        _ => Some(127u8), // no day restriction: every day
+    }?;
+    Some(json!({"time": format!("{:02}:{:02}:{:02}", time.0, time.1, time.2), "weekdays": weekdays}))
+}
+
+/// Collect wall-clock triggers from a source cue and its group children.
+fn collect_wall_clock_triggers(cue: &Value, out: &mut serde_json::Map<String, Value>, unparsed: &mut Vec<String>) {
+    if let Some(triggers) = cue.get("triggers").and_then(Value::as_array) {
+        for entry in triggers {
+            if entry.get("__class__").and_then(Value::as_str)
+                .is_some_and(|class| class.to_ascii_lowercase().contains("wallclock"))
+            {
+                match wall_clock_trigger(entry) {
+                    Some(trigger) => {
+                        if let Some(id) = cue.get("uniqueID").and_then(Value::as_str) {
+                            out.insert(id.to_owned(), trigger);
+                        }
+                    }
+                    None => unparsed.push(cue.get("name").and_then(Value::as_str).unwrap_or("?").to_owned()),
+                }
+            }
+        }
+    }
+    if let Some(children) = cue.get("cues").and_then(Value::as_array) {
+        for child in children {
+            collect_wall_clock_triggers(child, out, unparsed);
+        }
+    }
+}
+
 fn map_cue_list(list: &Value, ctx: &mut MapContext, report: &mut Vec<ImportedCue>) -> Value {
     let mut metadata = CueMetadata::default();
 
@@ -236,6 +307,25 @@ fn map_cue_list(list: &Value, ctx: &mut MapContext, report: &mut Vec<ImportedCue
         cues.first().map(|c| c["id"].clone()).unwrap_or(Value::Null)
     };
 
+    // QLab wall-clock schedules import onto the native per-list triggers.
+    let mut triggers = serde_json::Map::new();
+    let mut unparsed = Vec::new();
+    if let Some(items) = list.get("cues").and_then(Value::as_array) {
+        for cue in items {
+            collect_wall_clock_triggers(cue, &mut triggers, &mut unparsed);
+        }
+    }
+    if !unparsed.is_empty() {
+        report.push(ImportedCue {
+            qlab_class: "WallClockTrigger".into(),
+            cue_number: None,
+            cue_name: unparsed.join(", "),
+            lala_lai_type: "wall-clock trigger".into(),
+            note: Some("Review the QLab wall-clock trigger(s) on this cue: the time or weekday fields were not recognised.".into()),
+        });
+    }
+    let wall_clock_triggers = (!triggers.is_empty()).then(|| Value::Object(triggers));
+
     json!({
         "id": list.get("uniqueID").and_then(Value::as_str)
             .and_then(|s| uuid::Uuid::parse_str(s).ok())
@@ -248,6 +338,7 @@ fn map_cue_list(list: &Value, ctx: &mut MapContext, report: &mut Vec<ImportedCue
         "playhead_cue_id": playhead,
         "flagged_cues": metadata.flagged_cues,
         "second_colors": metadata.second_colors,
+        "wall_clock_triggers": wall_clock_triggers.unwrap_or(Value::Null),
         "cues": cues,
     })
 }
@@ -552,6 +643,36 @@ fn count_media(document: &Value, base_dir: &Path) -> (usize, Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn qlab_wall_clock_schedules_import_onto_the_native_triggers() {
+        let patches = Patches::default();
+        let outputs = VideoOutputs::default();
+        let pans = std::collections::HashMap::new();
+        let mut ctx = MapContext { legacy_v3: false, modern_group_modes: true, patches: &patches, outputs: &outputs, pan_starts: &pans };
+        let mut report = Vec::new();
+        let cue_id = "47b93380-a2d5-4c88-8eb4-21b2050f161e";
+        let list = json!({
+            "uniqueID": "11111111-2222-3333-4444-555555555555",
+            "cues": [
+                {"__class__": "MemoCue", "uniqueID": cue_id, "name": "Open",
+                 "triggers": [{"__class__": "WallClockTrigger", "time": "19:30:00", "weekdays": 62}]},
+                {"__class__": "GroupCue", "groupMode": 0, "cues": [
+                    {"__class__": "MemoCue", "uniqueID": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                     "triggers": [{"__class__": "WallClockTrigger", "seconds": 3600, "days": ["saturday", "sunday"]}]}
+                ]},
+                {"__class__": "MemoCue", "uniqueID": "bbbbbbbb-cccc-dddd-eeee-ffffffffffff",
+                 "triggers": [{"__class__": "WallClockTrigger", "time": "nope"}]}
+            ]
+        });
+        let mapped = map_cue_list(&list, &mut ctx, &mut report);
+        let triggers = mapped["wall_clock_triggers"].as_object().unwrap();
+        assert_eq!(triggers[cue_id], json!({"time": "19:30:00", "weekdays": 62}));
+        // Nested group child: 3600 s = 01:00:00, Sat+Sun = bits 5,6 = 96.
+        assert_eq!(triggers["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"], json!({"time": "01:00:00", "weekdays": 96}));
+        // The unparsable one lands in the report instead.
+        assert!(report.iter().any(|c| c.note.as_deref().is_some_and(|n| n.contains("wall-clock"))));
+    }
 
     #[test]
     fn main_trim_migrates_to_independent_volume_and_trim() {
