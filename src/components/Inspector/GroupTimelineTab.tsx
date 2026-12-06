@@ -8,6 +8,7 @@ import {
   dragEntranceMs, matchingTimelineOwner, MAX_PRE_WAIT_MS, nudgeTimelineEntrance, parseEntranceSeconds,
   snapTimelineEntrance, timelineGuideTimes, timelinePointerDelta, timelineSpanMs,
   timelineActionTime, timelineDuration, timelineReferenceOrder, timelineZoomScrollLeft, TIMELINE_ZOOM_LEVELS,
+  collectNestedGroups,
 } from "./groupTimeline";
 import "./groupTimeline.css";
 
@@ -218,6 +219,9 @@ export function GroupTimelineTab({ group, workspaceId, listId, onRefresh }: Time
   const [zoomIndex, setZoomIndex] = useState(0);
   const zoom = TIMELINE_ZOOM_LEVELS[zoomIndex];
   const tickCount = zoom * 4;
+  const [drillId, setDrillId] = useState<string | null>(null);
+  const nestedGroups = collectNestedGroups(group);
+  const current = nestedGroups.find(candidate => candidate.id === drillId) ?? group;
 
   function changeZoom(next: number) {
     const index = Math.max(0, Math.min(TIMELINE_ZOOM_LEVELS.length - 1, next));
@@ -278,10 +282,10 @@ export function GroupTimelineTab({ group, workspaceId, listId, onRefresh }: Time
   }
 
   const owner = matchingTimelineOwner(group.timeline_owner, workspaceId, listId);
-  const children = group.children ?? [];
+  const children = current.children ?? [];
   const spanMs = timelineSpanMs(children.map(child => child.supports_timeline_entrance ? child
     : { pre_wait_ms: 0, duration_ms: 0 }));
-  const active = group.state === "running" || group.state === "paused";
+  const active = current.state === "running" || current.state === "paused";
   const commit = async (child: CueSummary, expected: number, ms: number) => {
     if (!owner || active || saving.current) return;
     saving.current = true;
@@ -289,7 +293,7 @@ export function GroupTimelineTab({ group, workspaceId, listId, onRefresh }: Time
     setError("");
     try {
       await setGroupChildEntrance({
-        ...owner, group_id: group.id, child_id: child.id,
+        ...owner, group_id: current.id, child_id: child.id,
         expected_pre_wait_ms: expected, pre_wait_ms: ms,
       });
     } catch (cause) {
@@ -310,7 +314,19 @@ export function GroupTimelineTab({ group, workspaceId, listId, onRefresh }: Time
       onKeyDown={handleZoomShortcut}>
       <header className="group-timeline-heading">
         <div>
-          <h3>Child entrances</h3>
+          <h3>Child entrances{nestedGroups.length > 1 ? ` — ${[current.number, current.name || "Untitled group"].filter(Boolean).join(" ")}` : ""}</h3>
+          {nestedGroups.length > 1 && (
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              Group
+              <select value={current.id} onChange={event => setDrillId(event.target.value)}>
+                {nestedGroups.map(candidate => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {[candidate.number, candidate.name || "Untitled group"].filter(Boolean).join(" ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <p>{guideMs === null ? "Relative to the group’s start" : `Aligned at ${guideMs / 1000} s`}</p>
         </div>
         <span>Pre-Wait (s)</span>

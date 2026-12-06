@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragEntranceMs, matchingTimelineOwner, MAX_PRE_WAIT_MS, nudgeTimelineEntrance, parseEntranceSeconds, snapTimelineEntrance, timelineActionTime, timelineGuideTimes, timelinePointerDelta, timelineReferenceOrder, timelineSpanMs, timelineZoomScrollLeft } from "../groupTimeline";
+import { dragEntranceMs, matchingTimelineOwner, MAX_PRE_WAIT_MS, nudgeTimelineEntrance, parseEntranceSeconds, snapTimelineEntrance, timelineActionTime, timelineGuideTimes, timelinePointerDelta, timelineReferenceOrder, timelineSpanMs, timelineZoomScrollLeft , collectNestedGroups } from "../groupTimeline";
 
 describe("Group Timeline entrances", () => {
   it("uses only the owner captured with the displayed group and its rows", () => {
@@ -102,6 +102,16 @@ describe("Group Timeline entrances", () => {
     expect(snapTimelineEntrance(3950, guides, 400, 4000)).toBe(4000);
     expect(snapTimelineEntrance(3800, guides, 400, 4000)).toBeNull();
     expect(snapTimelineEntrance(20, guides, 400, 4000)).toBe(0);
+  });
+
+  it("collects the group and every nested group depth-first for timeline drill-in", () => {
+    const leaf = { id: "leaf", cue_type: "wait" } as never;
+    const inner = { id: "inner", cue_type: "group", children: [leaf] } as never;
+    const root = { id: "root", cue_type: "group", children: [
+      { id: "a", cue_type: "audio" } as never, inner,
+      { id: "outer2", cue_type: "group", children: [{ id: "deep", cue_type: "group" } as never] } as never,
+    ] } as never;
+    expect(collectNestedGroups(root).map(group => group.id)).toEqual(["root", "inner", "outer2", "deep"]);
   });
 
   it("nudges by 100 ms or 10 ms without leaving the playable range", () => {

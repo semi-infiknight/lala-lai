@@ -107,3 +107,14 @@ export function parseEntranceSeconds(text: string): number | null {
   if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_PRE_WAIT_MS / 1000) return null;
   return Math.round(seconds * 1000);
 }
+
+/** The group itself plus every nested group, depth-first (for timeline drill-in). */
+export function collectNestedGroups(group: CueSummary): CueSummary[] {
+  const out: CueSummary[] = [group];
+  const walk = (cue: CueSummary) => {
+    if (cue.cue_type === "group") out.push(cue);
+    (cue.children ?? []).forEach(walk);
+  };
+  (group.children ?? []).forEach(walk);
+  return out;
+}
