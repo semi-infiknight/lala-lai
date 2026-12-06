@@ -731,12 +731,15 @@ fn tcp_connection_loop(
             }
         }
     }
+    // Release the per-sender session (pin, subscriptions, reply settings)
+    // before unregistering the connection, so an observer that sees the
+    // connection gone also sees the pin gone — never the reverse.
+    apply_client_session(ClientSessionAction::Disconnect, src);
     if let Ok(mut guard) = TCP_CONNECTIONS.lock() {
         if let Some(map) = guard.as_mut() {
             map.remove(&src);
         }
     }
-    apply_client_session(ClientSessionAction::Disconnect, src);
 }
 
 /// Clients that sent `/alwaysReply 1` get a `/reply{addr}` for every message.
@@ -4887,7 +4890,9 @@ mod tests {
         // on loaded CI runners.
         drop(stream);
         let deadline = Instant::now() + Duration::from_secs(30);
-        while tcp_connection(peer).is_some() && Instant::now() < deadline {
+        while (tcp_connection(peer).is_some() || crate::engine::osc_updates::is_pinned(peer))
+            && Instant::now() < deadline
+        {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(tcp_connection(peer).is_none(), "the connection is unregistered on close");
