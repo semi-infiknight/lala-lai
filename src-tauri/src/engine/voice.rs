@@ -314,6 +314,7 @@ pub struct VoiceInner {
     pub(super) effects: UnsafeCell<Option<super::cue_effects::CueEffects>>,
     pub(super) cutoff_controls: Box<[(Uuid, Arc<super::rate_fader::ScalarFader>)]>,
     pub(super) eq_gain_controls: Box<[(Uuid, Arc<super::rate_fader::ScalarFader>)]>,
+    pub(super) plugin_controls: Box<[(Uuid, usize, Arc<super::rate_fader::ScalarFader>)]>,
     /// Active fade, if any.  Mutated exclusively from inside the callback.
     /// SAFETY: only ever accessed from the single RT callback thread.
     pub fade: UnsafeCell<Option<FadeState>>,
@@ -663,6 +664,7 @@ impl Voice {
                 effects: UnsafeCell::new(None),
                 cutoff_controls: Box::new([]),
                 eq_gain_controls: Box::new([]),
+                plugin_controls: Box::new([]),
                 natural_fade_out: AtomicU64::new(0),
                 fade: UnsafeCell::new(None),
                 end_frame: UnsafeCell::new(None),
@@ -716,6 +718,7 @@ impl Voice {
                 effects: UnsafeCell::new(None),
                 cutoff_controls: Box::new([]),
                 eq_gain_controls: Box::new([]),
+                plugin_controls: Box::new([]),
                 natural_fade_out: AtomicU64::new(0),
                 fade: UnsafeCell::new(None),
                 end_frame: UnsafeCell::new(None),
@@ -745,6 +748,7 @@ impl Voice {
         );
         inner.cutoff_controls = processor.iter().flat_map(|effects| effects.cutoff_controls()).collect();
         inner.eq_gain_controls = processor.iter().flat_map(|effects| effects.eq_gain_controls()).collect();
+        inner.plugin_controls = processor.iter().flat_map(|effects| effects.plugin_controls()).collect();
         *inner.effects.get_mut() = processor;
         self
     }

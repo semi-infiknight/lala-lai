@@ -19,6 +19,7 @@
 pub mod blend;
 pub(crate) mod confidence;
 mod crossfade;
+mod frame_clock;
 mod lifecycle;
 mod mask_image;
 mod mpv_events;
@@ -208,6 +209,8 @@ pub struct OutputEngine {
     /// Extra outputs being opened in the background.
     creating: Mutex<HashSet<OutputId>>,
     config: Mutex<OutputsConfig>,
+    /// Outputs currently failed over to another screen (mid-show screen loss).
+    failed_over: Mutex<HashSet<OutputId>>,
     /// The timer OSD style, applied to every output (whichever shows it).
     timer_style: Mutex<Option<TimerOsdStyle>>,
     /// The engine itself, for work it hands to its own threads.
@@ -250,6 +253,7 @@ impl OutputEngine {
             outputs: Mutex::new(HashMap::new()),
             creating: Mutex::new(HashSet::new()),
             config: Mutex::new(OutputsConfig::default()),
+            failed_over: Mutex::new(HashSet::new()),
             timer_style: Mutex::new(None),
             me: me.clone(),
         });
@@ -284,6 +288,7 @@ impl OutputEngine {
             outputs: Mutex::new(HashMap::new()),
             creating: Mutex::new(HashSet::new()),
             config: Mutex::new(OutputsConfig::default()),
+            failed_over: Mutex::new(HashSet::new()),
             timer_style: Mutex::new(None),
             me: me.clone(),
         })
@@ -619,6 +624,48 @@ impl OutputEngine {
         }
     }
 
+    /// Device-aware failover, called on every event-loop tick: when a live
+    /// output's configured screen disappears mid-show, the **main** output
+    /// keeps showing on the fallback (primary) display with a health banner,
+    /// and an **extra** output keeps its last picture with a banner (never on
+    /// the operator's own screen).  When the screen returns, the window moves
+    /// back to its configured screen and the banner clears.
+    pub fn check_screen_failover(&self) {
+        if self.lib.is_none() {
+            return;
+        }
+        let config = self.config.lock().unwrap().clone();
+        let screens = self.list_screens();
+        for output in self.live_outputs() {
+            let configured = config.screen_of(output.id);
+            let was = self.failed_over.lock().unwrap().contains(&output.id);
+            match failover_decision(configured, &screens, was) {
+                ScreenFailover::Keep => {}
+                ScreenFailover::FailOver => {
+                    self.failed_over.lock().unwrap().insert(output.id);
+                    if output.id == MAIN_OUTPUT {
+                        // place_output_at falls back to the primary + banner.
+                        let _ = self.place_output_at(&output, configured);
+                    } else {
+                        crate::health::set(crate::health::HealthAlert::new(
+                            screen_alert_id(output.id),
+                            crate::health::HealthLevel::Warning,
+                            format!(
+                                "Output '{}' lost its screen mid-show — keeping the last picture.                                  Check Preferences → Outputs.",
+                                output.name(),
+                            ),
+                        ));
+                    }
+                }
+                ScreenFailover::Restore => {
+                    self.failed_over.lock().unwrap().remove(&output.id);
+                    crate::health::clear(&screen_alert_id(output.id));
+                    let _ = self.place_output(&output);
+                }
+            }
+        }
+    }
+
     // ── Unified content display ──────────────────────────────────────────────
 
     /// Display content (video, image or live feed) on an output.
@@ -822,16 +869,23 @@ impl OutputEngine {
             return false;
         }
         let Some(slot) = output::slot_for_voice(voice_id) else { return false };
-        let zoom = {
+        let (zoom, rotation_prop) = {
             let Ok(mut state) = slot.state.lock() else { return false };
             if state.voice_id != Some(voice_id) || state.geometry_owner != Some(owner) || state.pending_unload {
                 return false;
             }
+            let mut rotation_prop = None;
             if let Some(angle) = update.rotation_degrees {
                 if !state.accepts_rotation_fade() {
                     return false;
                 }
                 state.geometry.source_rotation_degrees = Some(angle);
+                if state.still_raster.is_none() {
+                    // Moving sources rotate live through mpv's video-rotate.
+                    let rounded = (angle.rem_euclid(360.0).round() as u32) % 360;
+                    state.geometry.rotation = rounded;
+                    rotation_prop = Some(rounded);
+                }
             }
             if let Some(x) = x { state.geometry.pan_x = x; }
             if let Some(y) = y { state.geometry.pan_y = y; }
@@ -841,10 +895,11 @@ impl OutputEngine {
                 slot.wake();
                 return true;
             }
-            update.scale.map(|scale| {
+            let zoom = update.scale.map(|scale| {
                 state.geometry.scale = scale;
                 state.geometry.mpv_video_zoom()
-            })
+            });
+            (zoom, rotation_prop)
         };
         // The show transport serializes cue loads and edits. Keep the state lock
         // out of libmpv calls so its event and render threads remain independent.
@@ -852,6 +907,7 @@ impl OutputEngine {
             if let Some(x) = x { prop_str(&slot.lib, slot.mpv_ctx.0, "video-pan-x", &x.to_string()); }
             if let Some(y) = y { prop_str(&slot.lib, slot.mpv_ctx.0, "video-pan-y", &y.to_string()); }
             if let Some(zoom) = zoom { prop_str(&slot.lib, slot.mpv_ctx.0, "video-zoom", &zoom.to_string()); }
+            if let Some(angle) = rotation_prop { prop_str(&slot.lib, slot.mpv_ctx.0, "video-rotate", &angle.to_string()); }
         }
         slot.wake();
         true
@@ -1696,6 +1752,27 @@ impl OutputEngine {
     }
 }
 
+/// Pure mid-show failover decision for one output, given its configured
+/// screen, the currently connected screens and whether it is already failed
+/// over.  Factored out of [`OutputEngine::check_screen_failover`] so the
+/// simulated-rig tests can drive it without a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScreenFailover {
+    Keep,
+    FailOver,
+    Restore,
+}
+
+fn failover_decision(configured: Option<u32>, screens: &[ScreenInfo], was_failed_over: bool) -> ScreenFailover {
+    let Some(idx) = configured else { return ScreenFailover::Keep };
+    let connected = screens.iter().any(|s| s.index == idx);
+    match (connected, was_failed_over) {
+        (false, false) => ScreenFailover::FailOver,
+        (true, true) => ScreenFailover::Restore,
+        _ => ScreenFailover::Keep,
+    }
+}
+
 /// The banner for an output whose screen is missing when the show opens.
 fn missing_screen_on_load(output: &Output, idx: u32) -> String {
     if output.id == MAIN_OUTPUT {
@@ -1901,6 +1978,25 @@ mod tests {
         assert!(!mkv.matches_format("mkv_oc/mkv"));
         assert!(!mkv.matches_format("mov,mp4,m4a,3gp,3g2,mj2"));
         assert!(SilentMovieSource::from_path(Path::new("rehearsal.webm")).is_none());
+    }
+
+    #[test]
+    fn simulated_screen_loss_fails_over_and_restores() {
+        let screens = |n: u32| (0..n).map(|i| ScreenInfo {
+            index: i, width: 1920, height: 1080, x: i as i32 * 1920, y: 0, is_primary: i == 0,
+        }).collect::<Vec<_>>();
+        // A floating output never fails over.
+        assert_eq!(failover_decision(None, &screens(2), false), ScreenFailover::Keep);
+        // Configured screen connected: keep.
+        assert_eq!(failover_decision(Some(1), &screens(2), false), ScreenFailover::Keep);
+        // Projector unplugged mid-show: fail over once.
+        assert_eq!(failover_decision(Some(1), &screens(1), false), ScreenFailover::FailOver);
+        // Still gone on later ticks: no repeated window moves.
+        assert_eq!(failover_decision(Some(1), &screens(1), true), ScreenFailover::Keep);
+        // Projector returns: restore the configured screen.
+        assert_eq!(failover_decision(Some(1), &screens(2), true), ScreenFailover::Restore);
+        // Already restored: keep.
+        assert_eq!(failover_decision(Some(1), &screens(2), false), ScreenFailover::Keep);
     }
 
     #[test]

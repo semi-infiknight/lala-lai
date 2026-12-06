@@ -1403,6 +1403,20 @@ impl AudioEngine {
         self.voice_effect_fader(voice_id, filter_id, |voice| &voice.inner.eq_gain_controls)
     }
 
+    /// Find a live voice's fader for one control port of a LADSPA plug-in insert.
+    pub fn voice_plugin_fader(
+        &self, voice_id: VoiceId, plugin_id: Uuid, port: usize,
+    ) -> Option<Arc<super::rate_fader::ScalarFader>> {
+        self.with_voice(voice_id, |voice| {
+            if !matches!(voice.voice_state(), VoiceState::Playing | VoiceState::Paused | VoiceState::FadingOut) {
+                return None;
+            }
+            voice.inner.plugin_controls.iter()
+                .find(|(id, p, _)| *id == plugin_id && *p == port)
+                .map(|(_, _, fader)| Arc::clone(fader))
+        }).flatten()
+    }
+
     fn voice_effect_fader(
         &self, voice_id: VoiceId, filter_id: Uuid,
         controls: fn(&Voice) -> &[(Uuid, Arc<super::rate_fader::ScalarFader>)],
@@ -3836,6 +3850,52 @@ mod tests {
             assert!(wet[4094 + output_channel].abs() < 1e-6);
             assert!(wet.iter().skip(1 - output_channel).step_by(2).all(|sample| *sample == 0.0));
         }
+    }
+
+    #[test]
+    fn two_simulated_output_devices_render_sample_aligned_from_a_shared_clock() {
+        // Simulated venue rig: two output devices (different channel counts,
+        // one at a different period) driven by the same hardware clock,
+        // rendering identical voices started in the same batch. Channel 0 of
+        // both devices must be bit-identical and both voices must land on the
+        // same source frame — that is cross-device sample alignment.
+        use std::sync::atomic::{AtomicU32, Ordering};
+
+        let frames = 4096;
+        let pcm: Vec<f32> = (0..frames).map(|i| (i as f32 * 0.01).sin()).collect();
+        let make_voice = || {
+            let voice = Arc::new(Voice::new(Arc::new(pcm.clone()), 1, 48_000, 1.0, -1.0));
+            voice.set_playing();
+            voice
+        };
+        let render_device = |channels: usize, period: u32, blocks: u32| {
+            let voice = make_voice();
+            let pool = rt_pool(vec![Arc::clone(&voice)]);
+            let feeds = Arc::new(Mutex::new(Vec::new()));
+            let (_, mut cmd) = HeapRb::<AudioCommand>::new(16).split();
+            let (mut status, _) = HeapRb::<AudioStatus>::new(16).split();
+            let master = Arc::new(AtomicU32::new(1.0_f32.to_bits()));
+            let period_arc = Arc::new(AtomicU32::new(period));
+            let mut out = Vec::new();
+            let mut clock = 1_000_000_u64; // shared hardware clock in µs
+            for _ in 0..blocks {
+                let mut block = vec![0.0_f32; period as usize * channels];
+                fill_buffer(clock, &mut block, channels, 48_000, &pool, &feeds, &mut cmd, &mut status, &master, &period_arc);
+                clock += u64::from(period) * 1_000_000 / 48_000;
+                out.extend_from_slice(&block);
+            }
+            (out, voice.frame_pos.load(Ordering::Relaxed))
+        };
+
+        let (a, pos_a) = render_device(2, 1024, 4);
+        let (b, pos_b) = render_device(6, 512, 8); // same timeline, finer blocks
+        assert_eq!(a.len(), 4096 * 2);
+        assert_eq!(b.len(), 4096 * 6);
+        for i in 0..4096 {
+            assert_eq!(a[i * 2], b[i * 6], "frame {i} diverged between the two devices");
+        }
+        assert_eq!(pos_a, 4096, "device A voice advanced off the shared clock");
+        assert_eq!(pos_b, 4096, "device B voice advanced off the shared clock");
     }
 
     /// Call fill_buffer for `output_frames` output frames and return the

@@ -694,6 +694,7 @@ export interface FadeCueData extends CueSummary {
   /** Absolute cutoff on a saved filter. This Fade runs only the selected filter. */
   target_cutoff?: { filter_id: string; frequency_hz: number } | null;
   target_eq_gain?: { filter_id: string; gain_db: number } | null;
+  target_plugin_control?: { filter_id: string; port: number; value: number } | null;
   /** Absolute picture position, in fractions of its scaled width and height. */
   target_translation?: { x: number | null; y: number | null } | null;
   /** Intermediate X/Y positions in playback order. */

@@ -556,7 +556,11 @@ impl OutputEngineApi for RecOutput {
     fn begin_voice_rotation_fade(&self, voice: VoiceId, owner: Uuid) -> Option<VideoGeometry> {
         let mut geometry = self.geometry.lock().unwrap();
         let (current, claimed) = geometry.get_mut(&voice)?;
-        current.source_rotation_degrees?;
+        // Mirror the real engine: stills carry `source_rotation_degrees`,
+        // moving sources fall back to their live `rotation` angle.
+        if current.source_rotation_degrees.is_none() {
+            current.source_rotation_degrees = Some(f64::from(current.rotation));
+        }
         *claimed = Some(owner);
         Some(*current)
     }

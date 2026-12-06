@@ -372,8 +372,11 @@ fn bind_geometry_target(cue_list: &mut CueList, ctx: &CueContext, fade_id: CueId
     };
     let voice = cue_list.cue_with_arming(&target_id)
         .filter(|(target, armed)| {
+            // Rotation fades accept any visual target: moving sources rotate
+            // live, stills through the opted-in raster (the slot claim still
+            // declines a still without a saved angle).
+            let _ = needs_still_rotation;
             *armed && supports_geometry_fade(*target) && (target.is_running() || target.is_paused())
-                && (!needs_still_rotation || target.is_still_rotation_target())
         })
         .and_then(|(target, _)| target.playing_voice_id());
     if let Some(fade) = cue_list.get_mut_recursive(&fade_id) {
@@ -440,6 +443,9 @@ fn bind_effect_target(cue_list: &mut CueList, ctx: &CueContext, fade_id: CueId) 
         .and_then(|voice| match destination {
             EffectDestination::Cutoff(filter) => ctx.audio_engine.voice_cutoff_fader(voice, filter.filter_id),
             EffectDestination::EqGain(eq) => ctx.audio_engine.voice_eq_gain_fader(voice, eq.filter_id),
+            EffectDestination::PluginControl(plugin) => {
+                ctx.audio_engine.voice_plugin_fader(voice, plugin.filter_id, plugin.port)
+            }
         });
     if let Some(fade) = cue_list.get_mut_recursive(&fade_id) {
         fade.set_effect_fader(fader, ctx);

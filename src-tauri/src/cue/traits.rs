@@ -449,13 +449,22 @@ pub trait Cue: Send + std::any::Any {
 
     fn audio_eq_gains(&self) -> Vec<(CueId, f32)> { Vec::new() }
 
+    /// Ids of external (LADSPA) plug-in inserts on this cue.
+    fn audio_plugin_ids(&self) -> Vec<CueId> { Vec::new() }
+
     fn accepts_effect_destination(&self, destination: super::types::EffectDestination) -> bool {
         use super::types::EffectDestination;
-        let (values, effect_id) = match destination {
-            EffectDestination::Cutoff(filter) => (self.audio_filter_cutoffs(), filter.filter_id),
-            EffectDestination::EqGain(eq) => (self.audio_eq_gains(), eq.filter_id),
-        };
-        values.iter().any(|(id, _)| *id == effect_id)
+        match destination {
+            EffectDestination::Cutoff(filter) => {
+                self.audio_filter_cutoffs().iter().any(|(id, _)| *id == filter.filter_id)
+            }
+            EffectDestination::EqGain(eq) => {
+                self.audio_eq_gains().iter().any(|(id, _)| *id == eq.filter_id)
+            }
+            EffectDestination::PluginControl(plugin) => {
+                self.audio_plugin_ids().contains(&plugin.filter_id)
+            }
+        }
     }
 
     /// Inject resolved audio voice IDs (and their current gains) into this cue,

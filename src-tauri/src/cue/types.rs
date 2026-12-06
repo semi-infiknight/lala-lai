@@ -547,10 +547,20 @@ pub struct EqGainDestination {
     pub gain_db: f32,
 }
 
+/// One control port of an external (LADSPA) plug-in insert on an Audio cue.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PluginControlDestination {
+    pub filter_id: Uuid,
+    pub port: usize,
+    pub value: f32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum EffectDestination {
     Cutoff(CutoffDestination),
     EqGain(EqGainDestination),
+    PluginControl(PluginControlDestination),
 }
 
 impl EffectDestination {
@@ -558,6 +568,7 @@ impl EffectDestination {
         match self {
             Self::Cutoff(destination) => destination.frequency_hz,
             Self::EqGain(destination) => destination.gain_db,
+            Self::PluginControl(destination) => destination.value,
         }
     }
 }

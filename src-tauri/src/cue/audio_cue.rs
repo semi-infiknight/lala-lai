@@ -1180,6 +1180,13 @@ impl Cue for AudioCue {
             .collect()
     }
 
+    fn audio_plugin_ids(&self) -> Vec<CueId> {
+        self.effects.iter()
+            .filter(|effect| effect.is_external())
+            .map(|effect| effect.id())
+            .collect()
+    }
+
     fn serialize(&self) -> Value {
         json!({
             "type": "audio",

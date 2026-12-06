@@ -151,6 +151,7 @@ fn capture_checks(
                     issues.push(CueIssue::error(match destination {
                         crate::cue::types::EffectDestination::Cutoff(_) => "Choose an enabled high-pass or low-pass filter on the target Audio cue",
                         crate::cue::types::EffectDestination::EqGain(_) => "Choose an enabled peaking EQ on the target Audio cue",
+                        crate::cue::types::EffectDestination::PluginControl(_) => "Choose an enabled LADSPA plug-in insert on the target Audio cue",
                     }));
                 }
             }

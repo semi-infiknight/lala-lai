@@ -319,22 +319,22 @@ fn render_thread_main(
     let mut capture_pack = None;
     let mut stage_readback: Option<StageReadback> = None;
 
-    // Opt-in output frame-rate cap (Linux).  `LALA_LAI_OUTPUT_FPS=30` makes the render
-    // loop present at most ~30 fps, halving the output window's GPU compositing load so
-    // a weak shared-memory iGPU keeps headroom for the WebKitGTK UI during playback.
-    // Off by default (0/unset = uncapped) — it trades some video smoothness, so it is a
-    // knob the operator turns on only if the UI still lags after hwdec/XWayland.
-    #[cfg(target_os = "linux")]
+    // Opt-in shared frame clock.  `LALA_LAI_OUTPUT_FPS=30` puts every output's
+    // render loop on one process-wide present grid (paired projectors stay
+    // frame-locked) and caps presents at ~30 fps, halving the output window's
+    // GPU compositing load so a weak shared-memory iGPU keeps headroom for the
+    // UI during playback.  Off by default (unset = uncapped, each output on
+    // its own vsync) — it trades some video smoothness, so it is a knob the
+    // operator turns on only if the UI still lags.
     let min_present_interval: Option<Duration> = std::env::var("LALA_LAI_OUTPUT_FPS").ok()
         .and_then(|s| s.trim().parse::<u32>().ok())
         .filter(|&fps| fps > 0)
         .map(|fps| Duration::from_micros(1_000_000 / fps as u64));
-    #[cfg(target_os = "linux")]
+    super::frame_clock::configure(min_present_interval);
     if let Some(iv) = min_present_interval {
-        log::info!("[render] output FPS cap enabled: ~{} fps", 1_000_000 / iv.as_micros().max(1) as u64);
+        log::info!("[render] shared frame clock enabled: ~{} fps on one grid", 1_000_000 / iv.as_micros().max(1) as u64);
     }
-    #[cfg(target_os = "linux")]
-    let mut last_present = std::time::Instant::now();
+    let mut last_present_us = super::frame_clock::clock_now_us();
 
     loop {
         // The output is being destroyed: hand every render context back while
@@ -507,9 +507,10 @@ fn render_thread_main(
         // Opt-in FPS cap: drop video frames arriving faster than the target interval.
         // Never throttle a fade animation or a Text overlay redraw (must stay smooth);
         // mpv wakes us again on the next frame, so the latest one still presents.
-        #[cfg(target_os = "linux")]
-        if let Some(iv) = min_present_interval {
-            if !needs_animation && !text_active && !warp_dirty && last_present.elapsed() < iv {
+        if min_present_interval.is_some() {
+            if !needs_animation && !text_active && !warp_dirty
+                && !super::frame_clock::should_present(last_present_us)
+            {
                 continue;
             }
         }
@@ -688,7 +689,7 @@ fn render_thread_main(
             }
         }
         #[cfg(target_os = "linux")]
-        { last_present = std::time::Instant::now(); }
+        { last_present_us = super::frame_clock::clock_now_us(); }
     }
 }
 

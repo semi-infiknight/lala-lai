@@ -766,6 +766,8 @@ fn tick(
     // workspace (no-op unless it actually changed — covers open/new/recovery
     // without hooking every load path).
     output_engine.sync_outputs_config(&ws.outputs_config());
+    // Mid-show screen loss: move failed-over outputs to their fallback and back.
+    output_engine.check_screen_failover();
     let ws_osc_patches    = ws.osc_patches.clone();
     let ws_fixtures       = ws.fixtures.clone();
     let ws_fixture_groups = ws.fixture_groups.clone();

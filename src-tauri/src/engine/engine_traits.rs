@@ -82,6 +82,9 @@ pub trait AudioEngineApi: Send + Sync {
     fn voice_eq_gain_fader(&self, _voice_id: VoiceId, _filter_id: uuid::Uuid) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
         None
     }
+    fn voice_plugin_fader(&self, _voice_id: VoiceId, _plugin_id: uuid::Uuid, _port: usize) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        None
+    }
     /// Edit a file Audio voice's automatic end fade.
     fn set_voice_natural_fade_out(&self, _voice: VoiceId, _duration_ms: u32, _curve: FadeCurve) {}
     fn sample_rate(&self) -> u32;
@@ -178,6 +181,10 @@ impl AudioEngineApi for AudioEngine {
     }
     fn voice_eq_gain_fader(&self, voice_id: VoiceId, filter_id: uuid::Uuid) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
         AudioEngine::voice_eq_gain_fader(self, voice_id, filter_id)
+    }
+
+    fn voice_plugin_fader(&self, voice_id: VoiceId, plugin_id: uuid::Uuid, port: usize) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        AudioEngine::voice_plugin_fader(self, voice_id, plugin_id, port)
     }
     fn set_voice_natural_fade_out(&self, voice: VoiceId, duration_ms: u32, curve: FadeCurve) {
         AudioEngine::set_voice_natural_fade_out(self, voice, duration_ms, curve);

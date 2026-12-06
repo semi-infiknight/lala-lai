@@ -67,6 +67,10 @@ impl CueEffect {
         }
     }
 
+    pub(crate) fn is_external(&self) -> bool {
+        matches!(self, Self::External { .. })
+    }
+
     pub(crate) fn processes_audio(&self) -> bool {
         self.enabled() && !matches!(self, Self::Peak { gain_db, .. } if *gain_db == 0.0)
     }
@@ -264,10 +268,27 @@ impl ParameterAutomation {
     }
 }
 
+/// One external (LADSPA) plug-in insert with its live control values.  Each
+/// control port can carry a [`PluginParamAutomation`] so a Fade can sweep any
+/// plug-in parameter, not just the native filter/EQ parameters.
+pub(super) struct PluginStage {
+    id: Uuid,
+    library: String,
+    label: String,
+    controls: Vec<f32>,
+    automation: Box<[Option<PluginParamAutomation>]>,
+}
+
+struct PluginParamAutomation {
+    fader: Arc<ScalarFader>,
+    slew: ScalarSlew,
+    value: f64,
+}
+
 pub(super) struct CueEffects {
     stages: Box<[EffectStage]>,
     /// Enabled external (LADSPA) plug-in inserts, run after the native chain.
-    plugins: Box<[CueEffect]>,
+    plugins: Box<[PluginStage]>,
     channels: usize,
     sample_rate: u32,
     automating: bool,
@@ -311,12 +332,33 @@ impl CueEffects {
         // a library that fails to load is skipped with a log, not an error.
         let mut plugins = Vec::new();
         for effect in effects.iter().filter(|effect| active(effect)) {
-            if let CueEffect::External { library, label, .. } = effect {
+            if let CueEffect::External { id, library, label, controls, .. } = effect {
                 if let Err(error) = super::ladspa::instance_for(library, label, sample_rate) {
                     log::warn!("[ladspa] cannot load {library}#{label}: {error}");
                     continue;
                 }
-                plugins.push(effect.clone());
+                let automation: Box<[Option<PluginParamAutomation>]> = controls
+                    .iter()
+                    .map(|&value| live.then(|| PluginParamAutomation {
+                        fader: Arc::new(ScalarFader::default()),
+                        slew: ScalarSlew::default(),
+                        value: f64::from(value),
+                    }))
+                    .collect();
+                // Initialize each fader at the saved value so a Fade always
+                // starts from the plug-in's current setting.
+                for (param, &value) in automation.iter().zip(controls.iter()) {
+                    if let Some(param) = param {
+                        param.fader.initialize(value);
+                    }
+                }
+                plugins.push(PluginStage {
+                    id: *id,
+                    library: library.clone(),
+                    label: label.clone(),
+                    controls: controls.clone(),
+                    automation,
+                });
             }
         }
         if stages.is_empty() && plugins.is_empty() {
@@ -337,6 +379,15 @@ impl CueEffects {
 
     pub(super) fn eq_gain_controls(&self) -> impl Iterator<Item = (Uuid, Arc<ScalarFader>)> + '_ {
         self.parameter_controls(|effect| effect.enabled_eq_gain().is_some())
+    }
+
+    /// `(plug-in id, control port, fader)` for every automatable LADSPA port.
+    pub(super) fn plugin_controls(&self) -> impl Iterator<Item = (Uuid, usize, Arc<ScalarFader>)> + '_ {
+        self.plugins.iter().flat_map(|plugin| {
+            plugin.automation.iter().enumerate().filter_map(|(port, param)| {
+                param.as_ref().map(|param| (plugin.id, port, Arc::clone(&param.fader)))
+            })
+        })
     }
 
     fn parameter_controls(&self, matches: fn(CueEffect) -> bool) -> impl Iterator<Item = (Uuid, Arc<ScalarFader>)> + '_ {
@@ -364,12 +415,25 @@ impl CueEffects {
             stage.segment_remaining = 0;
             self.automating |= stage.slew.remaining() > 0;
         }
+        // Plug-in control ports anchor their slew at the start of the buffer;
+        // process() advances them per frame like the native stages.
+        for plugin in self.plugins.iter_mut() {
+            for param in plugin.automation.iter_mut().flatten() {
+                param.value = param.slew.begin_buffer(&param.fader, sample_rate, false);
+                self.automating |= param.slew.remaining() > 0;
+            }
+        }
     }
 
     pub(super) fn finish_buffer(&mut self) {
         if self.automating {
             for stage in self.stages.iter_mut().filter_map(|stage| stage.automation.as_mut()) {
                 stage.slew.finish_buffer(&stage.fader, stage.value);
+            }
+            for plugin in self.plugins.iter_mut() {
+                for param in plugin.automation.iter_mut().flatten() {
+                    param.slew.finish_buffer(&param.fader, param.value);
+                }
             }
         }
     }
@@ -397,10 +461,14 @@ impl CueEffects {
             let output = value as f32;
             *sample = if output.is_finite() { output } else { 0.0 };
         }
-        for effect in self.plugins.iter() {
-            if let CueEffect::External { library, label, controls, .. } = effect {
-                let _ = super::ladspa::run_shared(library, label, controls, frame, self.channels);
+        for plugin in self.plugins.iter_mut() {
+            for (port, param) in plugin.automation.iter_mut().enumerate().filter_map(|(p, a)| a.as_mut().map(|a| (p, a))) {
+                param.slew.advance(&mut param.value);
+                if let Some(control) = plugin.controls.get_mut(port) {
+                    *control = param.value as f32;
+                }
             }
+            let _ = super::ladspa::run_shared(&plugin.library, &plugin.label, &plugin.controls, frame, self.channels);
         }
         if self.automating {
             for stage in &mut self.stages {
@@ -449,6 +517,54 @@ mod tests {
             controls: vec![0.5],
         }], 2, 48_000);
         assert!(chain.is_none(), "disabled-only chain builds nothing");
+    }
+
+    #[test]
+    fn a_fade_can_sweep_a_ladspa_control_port() {
+        use std::time::Duration;
+
+        let library = super::super::ladspa::build_mock_plugin();
+        let effect = CueEffect::External {
+            id: Uuid::new_v4(),
+            enabled: true,
+            library,
+            label: "mock_gain".into(),
+            controls: vec![1.0],
+        };
+        let mut chain = CueEffects::for_voice(&[effect.clone()], 1, 48_000).unwrap();
+        let (id, port, fader) = chain.plugin_controls().next().unwrap();
+        assert_eq!((id, port), (effect.id(), 0));
+        assert_eq!(fader.current(), 1.0);
+
+        let render = |chain: &mut CueEffects, frames: usize| -> f32 {
+            chain.prepare(48_000);
+            let mut out = 0.0;
+            for _ in 0..frames {
+                let mut frame = [0.5f32];
+                chain.process(&mut frame);
+                out = frame[0];
+            }
+            chain.finish_buffer();
+            out
+        };
+
+        // Sweep the plug-in's gain port from 1.0 to 0.0 over 16 ms: the mock
+        // multiplies by the control, so the output tracks the fader.
+        let fade = fader.begin(0.0);
+        fade.update(1.0, 1.0, Duration::from_millis(16));
+        let first = render(&mut chain, 192);
+        assert!(first < 0.5, "gain fade started: {first}");
+        render(&mut chain, 768);
+        render(&mut chain, 768);
+        let last = render(&mut chain, 768);
+        assert!(last.abs() < 1e-6, "gain faded to zero: {last}");
+        assert_eq!(fader.current(), 0.0);
+        fade.finish();
+
+        // A manual edit takes over from the fade, like the native params.
+        fader.manual(0.25);
+        let manual = render(&mut chain, 300);
+        assert!((manual - 0.125).abs() < 1e-6, "manual control value applied: {manual}");
     }
 
     fn tone_rms(effect: &CueEffect, frequency: f64, rate: u32) -> f64 {

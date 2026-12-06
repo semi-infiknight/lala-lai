@@ -200,7 +200,8 @@ fn manual_geometry_takes_over_rotation_and_ineligible_targets_receive_no_fade_wr
     let mut fade = rotation_fade(target_id, 10);
     fade.stop_at_end = true;
     let fade_id = fade.id();
-    let invalid = rotatable_image(&registry, "legacy.bmp");
+    // A non-visual target is ineligible for a picture Rotation Fade.
+    let invalid = registry.create(&CueType::Wait).unwrap();
     let invalid_id = invalid.id();
     let mut invalid_fade = rotation_fade(invalid_id, 0);
     invalid_fade.fade_brightness = true;
@@ -231,6 +232,21 @@ fn manual_geometry_takes_over_rotation_and_ineligible_targets_receive_no_fade_wr
     run_for(&mut list, &ctx, Duration::from_millis(20));
     assert!(rotations(&log).is_empty());
     assert!(opacity_writes(&log).is_empty());
+
+    // A moving Video source is eligible: the rotation fade binds and writes
+    // angles from the live `rotation` field (mpv video-rotate path).
+    let clip = video(&registry, "clip.mp4");
+    let clip_id = clip.id();
+    let mut clip_fade = rotation_fade(clip_id, 10);
+    clip_fade.stop_at_end = true;
+    let clip_fade_id = clip_fade.id();
+    let mut list2 = list_of(vec![clip, Box::new(clip_fade)]);
+    go(&mut transport, &mut list2, clip_id);
+    let clip_voice = list2.get(&clip_id).unwrap().playing_voice_id().unwrap();
+    go(&mut transport, &mut list2, clip_fade_id);
+    run_for(&mut list2, &ctx, Duration::from_millis(50));
+    assert!(!rotations(&log).is_empty(), "video rotation fade wrote angles");
+    assert!(rotations(&log).iter().all(|(v, _)| *v == clip_voice));
 }
 
 #[test]

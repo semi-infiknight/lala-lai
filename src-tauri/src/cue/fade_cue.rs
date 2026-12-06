@@ -41,7 +41,7 @@ use super::{
     context::{CueContext, CueEvent},
     curve::{CurveKind, FadeShapes},
     traits::{Cue, CueFactory},
-    types::{ContinueMode, CueColor, CueId, CueState, CueType, CutoffDestination, EffectDestination, EqGainDestination, FadeAction, FadeCrossfade, FadeCurve, CUE_TICK_INTERVAL},
+    types::{ContinueMode, CueColor, CueId, CueState, CueType, CutoffDestination, EffectDestination, EqGainDestination, FadeAction, FadeCrossfade, FadeCurve, PluginControlDestination, CUE_TICK_INTERVAL},
 };
 
 // ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ use super::{
 const MAX_TRANSLATION_WAYPOINTS: usize = 16;
 const SCALE_DESTINATION_RANGE: std::ops::RangeInclusive<f64> = 0.05..=8.0;
 const ROTATION_TURN_RANGE: std::ops::RangeInclusive<f64> = -3600.0..=3600.0;
-const ROTATION_TARGET_REQUIRED: &str = "A Rotation Fade needs one still PNG or JPEG Image with continuous still rotation enabled";
+const ROTATION_TARGET_REQUIRED: &str = "A Rotation Fade needs one Video, Image, or Camera target";
 
 #[derive(Default)]
 enum VisualGeometryRun {
@@ -118,8 +118,12 @@ impl VisualGeometryRun {
                 (x.is_some() || y.is_some()).then_some(VideoTranslation { x, y })
             });
             let scale = saved(origin.scale, destination.scale).filter(|scale| *scale > 0.0);
-            let rotation_degrees = origin.source_rotation_degrees
-                .filter(|&angle| VideoGeometryUpdate::valid_rotation(angle))
+            // Moving sources carry their angle in `rotation`; stills in
+            // `source_rotation_degrees`. Fall back so Rotation fades can
+            // target Video and Camera cues, not just opted-in stills.
+            let origin_angle = origin.source_rotation_degrees.unwrap_or(f64::from(origin.rotation));
+            let rotation_degrees = VideoGeometryUpdate::valid_rotation(origin_angle)
+                .then_some(origin_angle)
                 .and_then(|angle| saved(angle, destination.rotation_degrees));
             (translation.is_some() || scale.is_some() || rotation_degrees.is_some())
                 .then_some(VideoGeometryUpdate { translation, scale, rotation_degrees })
@@ -215,15 +219,21 @@ fn sample_visual_geometry(
     VideoGeometryUpdate {
         translation,
         scale: destination.scale.map(|scale| sample(start.scale.max(0.01), scale)),
-        rotation_degrees: start.source_rotation_degrees.zip(destination.rotation_degrees)
-            .map(|(from, to)| {
+        rotation_degrees: {
+            // Moving sources carry their angle in `rotation`; stills in
+            // `source_rotation_degrees`.
+            let from = start.source_rotation_degrees.unwrap_or(f64::from(start.rotation));
+            destination.rotation_degrees.and_then(|to| {
+                VideoGeometryUpdate::valid_rotation(from).then_some((from, to))
+            }).map(|(from, to)| {
                 if let Some(delta) = rotation_delta_degrees {
                     let from = wrap_rotation(from);
                     wrap_rotation(sample_picture_value(from, from + delta, rising, falling, elapsed))
                 } else {
                     sample_absolute_rotation(from, to, rising, falling, elapsed)
                 }
-            }),
+            })
+        },
     }
 }
 
@@ -357,6 +367,8 @@ pub struct FadeCue {
     pub target_silent_speed: Option<f64>,
     pub target_cutoff: Option<CutoffDestination>,
     pub target_eq_gain: Option<EqGainDestination>,
+    /// One control port of an external (LADSPA) plug-in insert on the Audio target.
+    pub target_plugin_control: Option<PluginControlDestination>,
     /// Optional absolute on-screen position for one Video, Image or Camera cue.
     pub target_translation: Option<VideoTranslation>,
     /// Intermediate X/Y coordinates, in playback order between live start and destination.
@@ -465,6 +477,7 @@ impl FadeCue {
             target_silent_speed: None,
             target_cutoff: None,
             target_eq_gain: None,
+            target_plugin_control: None,
             target_translation: None,
             translation_waypoints: Vec::new(),
             smooth_translation_path: false,
@@ -606,10 +619,13 @@ impl FadeCue {
     fn effect_destination(&self) -> Option<EffectDestination> {
         self.target_cutoff.map(EffectDestination::Cutoff)
             .or(self.target_eq_gain.map(EffectDestination::EqGain))
+            .or(self.target_plugin_control.map(EffectDestination::PluginControl))
     }
 
     fn validate_effect_destination(&self) -> Result<()> {
-        anyhow::ensure!(self.target_cutoff.is_none() || self.target_eq_gain.is_none(),
+        anyhow::ensure!(
+            [self.target_cutoff.is_some(), self.target_eq_gain.is_some(), self.target_plugin_control.is_some()]
+                .iter().filter(|set| **set).count() <= 1,
             "Choose one effect parameter per Fade cue");
         if let Some(destination) = self.target_cutoff {
             anyhow::ensure!((MIN_FREQUENCY..=MAX_FREQUENCY).contains(&destination.frequency_hz),
@@ -1529,7 +1545,7 @@ impl Cue for FadeCue {
         if rotation && start.is_none() {
             crate::health::set(crate::health::HealthAlert::new(
                 format!("rotation-fade-{}", self.id), crate::health::HealthLevel::Warning,
-                format!("{}: Start the armed PNG or JPEG Image target with continuous still rotation enabled before this Fade.", self.name),
+                format!("{}: Start the armed Video, Image, or Camera target before this Fade (stills need continuous still rotation enabled).", self.name),
             ));
             self.geometry_run = VisualGeometryRun::Declined;
             return;
@@ -1556,8 +1572,9 @@ impl Cue for FadeCue {
             };
         }
 
-        if let Some((angle, delta)) =
-            start.and_then(|origin| origin.source_rotation_degrees).zip(rotation_delta_degrees)
+        if let Some((angle, delta)) = start.map(|origin| {
+            origin.source_rotation_degrees.unwrap_or(f64::from(origin.rotation))
+        }).zip(rotation_delta_degrees)
         {
             // Keep full turns in the path but make a whole turn land exactly
             // on its starting angle, including when checking for Revert.
@@ -1639,7 +1656,9 @@ impl Cue for FadeCue {
         }
         if self.has_picture_goal() {
             if self.has_rotation_goal() {
-                if !matches!(self.target_cue_ids.as_slice(), [target] if ctx.rotation_cue_ids.contains(target)) {
+                // Rotation fades target any visual cue: stills rotate through
+                // the decoded raster, moving sources through mpv's video-rotate.
+                if !matches!(self.target_cue_ids.as_slice(), [target] if ctx.visual_cue_ids.contains(target)) {
                     issues.push(CueIssue::error(ROTATION_TARGET_REQUIRED));
                 }
             } else if !matches!(self.target_cue_ids.as_slice(), [target] if ctx.visual_cue_ids.contains(target)) {
@@ -1696,6 +1715,7 @@ impl Cue for FadeCue {
             "target_silent_speed": self.target_silent_speed,
             "target_cutoff": self.target_cutoff,
             "target_eq_gain": self.target_eq_gain,
+            "target_plugin_control": self.target_plugin_control,
             "target_translation": self.target_translation,
             "translation_waypoints": self.translation_waypoints,
             "smooth_translation_path": self.smooth_translation_path && !self.translation_waypoints.is_empty(),
@@ -1827,6 +1847,9 @@ impl CueFactory for FadeCueFactory {
         }
         if let Some(gain) = value.get("target_eq_gain").filter(|value| !value.is_null()) {
             cue.target_eq_gain = Some(serde_json::from_value(gain.clone())?);
+        }
+        if let Some(plugin) = value.get("target_plugin_control").filter(|value| !value.is_null()) {
+            cue.target_plugin_control = Some(serde_json::from_value(plugin.clone())?);
         }
         cue.validate_effect_destination()?;
         if let Some(translation) = value.get("target_translation").filter(|value| !value.is_null()) {
@@ -2047,6 +2070,22 @@ mod tests {
         let midpoint = sample_visual_geometry(start, destination, None, &[], false, (0.5, 0.5, 0.5));
         assert_eq!(midpoint.rotation_degrees, Some(0.5));
         assert_eq!((midpoint.translation, midpoint.scale), (None, None));
+    }
+
+    #[test]
+    fn rotation_fade_reads_the_live_angle_of_a_moving_source() {
+        // A Video/Camera slot carries its angle in `rotation` with no
+        // `source_rotation_degrees`; the fade must still animate it.
+        let origin = VideoGeometry { rotation: 90, ..Default::default() };
+        let destination = VideoGeometryUpdate { rotation_degrees: Some(180.0), ..Default::default() };
+        let midpoint = sample_visual_geometry(origin, destination, None, &[], false, (0.5, 0.5, 0.5));
+        assert_eq!(midpoint.rotation_degrees, Some(135.0));
+        let done = sample_visual_geometry(origin, destination, None, &[], false, (1.0, 1.0, 1.0));
+        assert_eq!(done.rotation_degrees, Some(180.0));
+        // A signed turn from a moving source wraps like a still.
+        let turned = sample_visual_geometry(origin, VideoGeometryUpdate { rotation_degrees: Some(90.0), ..Default::default() },
+            Some(360.0), &[], false, (0.5, 0.5, 0.5));
+        assert_eq!(turned.rotation_degrees, Some(270.0));
     }
 
     #[test]

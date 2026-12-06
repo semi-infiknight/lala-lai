@@ -372,9 +372,13 @@ impl SlotState {
     }
 
     pub(super) fn accepts_rotation_fade(&self) -> bool {
-        self.still_raster.is_some()
-            && self.first_frame_ready
-            && self.geometry.source_rotation_degrees.is_some_and(f64::is_finite)
+        if !self.first_frame_ready {
+            return false;
+        }
+        // Stills rotate through the decoded raster path and need a saved
+        // angle; moving sources rotate live through mpv's `video-rotate`.
+        self.still_raster.is_none()
+            || self.geometry.source_rotation_degrees.is_some_and(f64::is_finite)
     }
 
     pub(super) fn claim_geometry(
@@ -2644,6 +2648,16 @@ mod tests {
         assert!(state.claim_geometry(Uuid::new_v4(), rotation_owner, true).is_none());
         assert_eq!(state.geometry_owner, Some(owner));
         assert_eq!(state.claim_geometry(voice, rotation_owner, true).unwrap().source_rotation_degrees, Some(350.5));
+
+        // A moving source (no still raster) with a decoded first frame also
+        // accepts a rotation claim — it rotates live through video-rotate.
+        let mut video = SlotState::idle();
+        video.voice_id = Some(voice);
+        assert!(video.claim_geometry(voice, rotation_owner, true).is_none());
+        video.first_frame_ready = true;
+        let claimed = video.claim_geometry(voice, rotation_owner, true).unwrap();
+        assert_eq!(claimed.rotation, 0);
+        assert_eq!(video.geometry_owner, Some(rotation_owner));
     }
 
     #[test]
