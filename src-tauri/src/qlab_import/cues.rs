@@ -205,6 +205,25 @@ pub(super) fn master_trim_review(cue: &Value) -> Option<String> {
     ))
 }
 
+/// Split QLab's master crosspoint into the native independent controls:
+/// `volume_db` from `initialLevel` and `trim_db` from `trimLevel`, which
+/// multiply exactly like QLab's two controls. Returns false when there is
+/// no usable non-unity trim (unity trim needs no split; invalid gains stay
+/// in review).
+pub(super) fn split_master_trim(cue: &Value, out: &mut Map<String, Value>) -> bool {
+    let Some(levels) = cue.get("levels") else { return false };
+    let Some(master) = crosspoint(levels, 0, 0) else { return false };
+    let (Some(initial), Some(trim)) = (master["initialLevel"].as_f64(), master["trimLevel"].as_f64())
+    else { return false };
+    if trim == 1.0 || !(trim.is_finite() && trim > 0.0) || !(initial.is_finite() && initial > 0.0) {
+        return false;
+    }
+    let db = |gain: f64| (20.0 * gain.log10()).clamp(-60.0, 12.0);
+    out.insert("volume_db".into(), json!(db(initial)));
+    out.insert("trim_db".into(), json!(db(trim)));
+    true
+}
+
 /// QLab stores a cue's independent trim as `trimLevel` (linear gain, 1.0 = 0 dB)
 /// on the master crosspoint. Map it to the native per-cue `trim_db` for cue
 /// types that have one (Mic, Video).

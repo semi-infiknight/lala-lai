@@ -428,8 +428,14 @@ fn map_cue(
 
     let mut mapped = mapped;
     if class == "AudioCue" && !ctx.legacy_v3 {
-        if let (Some(fields), Some(review)) = (mapped.as_object_mut(), cues::master_trim_review(cue)) {
-            cues::add_note(fields, &review);
+        if let Some(fields) = mapped.as_object_mut() {
+            // A non-unity master trim migrates automatically onto the native
+            // independent trim; only unusable values still go to review.
+            if !cues::split_master_trim(cue, fields) {
+                if let Some(review) = cues::master_trim_review(cue) {
+                    cues::add_note(fields, &review);
+                }
+            }
         }
     }
     if matches!(mapped["cue_type"].as_str(), Some("audio" | "video")) {
@@ -548,7 +554,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn main_trim_review_reaches_the_import_report_and_saved_audio_cue_notes() {
+    fn main_trim_migrates_to_independent_volume_and_trim() {
         let patches = Patches::default();
         let outputs = VideoOutputs::default();
         let pans = std::collections::HashMap::new();
@@ -559,7 +565,30 @@ mod tests {
             "levels":{"entries":[{"row":0,"column":0,"initialLevel":0.5,"trimLevel":0.5}]}
         });
         let audio = map_cue(&source, &mut ctx, &mut report, &mut CueMetadata::default(), true);
-        assert!((audio["volume_db"].as_f64().unwrap() + 12.041199826).abs() < 1e-8);
+        // volume = initialLevel, trim = trimLevel, both -6.0206 dB; their
+        // product equals the old folded import (-12.0412 dB).
+        assert!((audio["volume_db"].as_f64().unwrap() + 6.020599913).abs() < 1e-8);
+        assert!((audio["trim_db"].as_f64().unwrap() + 6.020599913).abs() < 1e-8);
+        assert_eq!(audio["is_disabled"], false);
+        assert!(audio.get("_conversion_note").is_none());
+        assert!(report[0].note.is_none(), "no review note when the split succeeds");
+        assert_eq!(audio["notes"], json!("Previous note"));
+    }
+
+    #[test]
+    fn main_trim_review_reaches_the_import_report_and_saved_audio_cue_notes() {
+        let patches = Patches::default();
+        let outputs = VideoOutputs::default();
+        let pans = std::collections::HashMap::new();
+        let mut ctx = MapContext { legacy_v3: false, modern_group_modes: true, patches: &patches, outputs: &outputs, pan_starts: &pans };
+        let mut report = Vec::new();
+        // An invalid (zero) trim cannot be split, so it stays in review.
+        let source = json!({
+            "__class__":"AudioCue", "number":"A4", "notes":"Previous note",
+            "levels":{"entries":[{"row":0,"column":0,"initialLevel":0.5,"trimLevel":0.0}]}
+        });
+        let audio = map_cue(&source, &mut ctx, &mut report, &mut CueMetadata::default(), true);
+        assert_eq!(audio["volume_db"], json!(-60.0));
         assert_eq!(audio["is_disabled"], false);
         assert!(audio.get("trim_db").is_none());
         assert!(audio.get("_conversion_note").is_none());
