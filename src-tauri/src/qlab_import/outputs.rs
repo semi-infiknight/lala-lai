@@ -29,6 +29,18 @@ pub struct VideoOutputs {
     /// QLab viewport / surface key → Lala Lai output id (`None` = main output).
     by_qlab_key: HashMap<String, Option<String>>,
     review_by_key: HashMap<String, String>,
+    /// QLab viewport / surface key → stage raster (width, height) in pixels,
+    /// when the archive carries the stage/surface bounds.
+    bounds_by_key: HashMap<String, (f64, f64)>,
+}
+
+/// Read a `{width, height}` (or `{w, h}`) rectangle from a stage, its
+/// `viewport`, or a surface object.
+fn bounds_of(v: &Value) -> Option<(f64, f64)> {
+    let b = v.get("bounds").unwrap_or(v);
+    let w = b.get("width").or_else(|| b.get("w")).and_then(Value::as_f64)?;
+    let h = b.get("height").or_else(|| b.get("h")).and_then(Value::as_f64)?;
+    (w > 0.0 && h > 0.0).then_some((w, h))
 }
 
 impl VideoOutputs {
@@ -59,6 +71,9 @@ impl VideoOutputs {
                     .to_string()
             });
             let name = stage.get("name").and_then(Value::as_str).unwrap_or("QLab Stage");
+            if let Some(size) = stage.get("viewport").and_then(bounds_of).or_else(|| bounds_of(stage)) {
+                self.bounds_by_key.insert(viewport.to_string(), size);
+            }
             self.add(viewport.to_string(), id, name);
             if let Some(regions) = stage.get("regions").and_then(Value::as_array) {
                 let needs_alignment = regions.len() > 1 || regions.iter().any(region_needs_alignment);
@@ -82,6 +97,9 @@ impl VideoOutputs {
             let Some(qlab_id) = surface_id(surface) else { continue };
             let id = (Some(qlab_id) != main).then(|| surface_output_id(qlab_id));
             let name = surface.get("name").and_then(Value::as_str).unwrap_or("QLab Surface");
+            if let Some(size) = bounds_of(surface) {
+                self.bounds_by_key.insert(qlab_id.to_string(), size);
+            }
             self.add(qlab_id.to_string(), id, name);
         }
     }
@@ -99,6 +117,18 @@ impl VideoOutputs {
 
     /// The Lala Lai output a QLab cue plays on — `None` for the main output,
     /// including a cue that names a stage the workspace no longer has.
+    /// The stage raster (width, height) behind a cue's viewport/surface, when
+    /// the archive carries bounds — used to convert QLab's stage-pixel
+    /// translations into Lala Lai's normalised pan.
+    pub fn stage_size(&self, cue: &Value) -> Option<(f64, f64)> {
+        let key = cue
+            .get("viewportID")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| cue.get("surfaceID").and_then(Value::as_i64).map(|id| id.to_string()))?;
+        self.bounds_by_key.get(&key).copied()
+    }
+
     pub fn output_of(&self, cue: &Value) -> Option<String> {
         let key = cue
             .get("viewportID")

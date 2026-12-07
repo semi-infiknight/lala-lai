@@ -588,6 +588,8 @@ pub struct FadeAction {
     pub target_rate: Option<f64>,
     pub has_silent_speed_goal: bool,
     pub effect_destination: Option<EffectDestination>,
+    /// Output Patch whose effect chain this effect Fade animates.
+    pub patch_target_pending: Option<CueId>,
     /// This Fade uses the current playback of a single visual target.
     pub has_picture_goal: bool,
     pub target_map_motion: Option<super::point_mix::MapMotion>,

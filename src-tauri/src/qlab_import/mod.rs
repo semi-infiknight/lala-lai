@@ -463,7 +463,7 @@ fn map_cue(
         "MIDICue" => cues::midi(cue, ctx.patches),
         "MIDIFileCue" => cues::midi_file(cue, ctx.patches),
         "TimecodeCue" => cues::timecode(cue, ctx.patches),
-        "FadeCue" => cues::fade(cue),
+        "FadeCue" => cues::fade(cue, ctx.outputs),
         "StopCue" => cues::stop(cue),
         "DevampCue" => cues::devamp(cue),
         "WaitCue" => cues::wait(cue),

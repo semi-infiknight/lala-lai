@@ -856,10 +856,15 @@ impl Cue for FadeCue {
             MapMotionState::Idle
         };
         let effect_run = if let Some(destination) = self.effect_destination() {
-            let [target] = self.target_cue_ids.as_slice() else {
-                anyhow::bail!("An effect Fade needs one Audio cue target");
-            };
-            EffectRun::Pending { target: *target, destination }
+            if let [target] = self.target_cue_ids.as_slice() {
+                EffectRun::Pending { target: *target, destination }
+            } else if let Some(patch) = self.patch_target_id {
+                // Effect Fade aimed at an Output Patch: animate one of the
+                // patch's own effect parameters instead of a cue's.
+                EffectRun::Pending { target: patch, destination }
+            } else {
+                anyhow::bail!("An effect Fade needs one Audio cue or Output Patch target");
+            }
         } else {
             EffectRun::Idle
         };
@@ -1383,6 +1388,7 @@ impl Cue for FadeCue {
             target_rate: self.target_rate.filter(|_| self.effect_destination().is_none()),
             has_silent_speed_goal: self.target_silent_speed.is_some(),
             effect_destination: self.effect_destination(),
+            patch_target_pending: self.patch_target_pending(),
             has_picture_goal: self.has_picture_goal() && self.effect_destination().is_none(),
             target_map_motion: self.target_map_motion.clone(),
             duration_ms: self.fade_duration_ms,
@@ -1469,6 +1475,10 @@ impl Cue for FadeCue {
             self.rate_runs = faders.iter().map(|fader| fader.begin(target)).collect();
             self.rate_needs_tick = true;
         }
+    }
+
+    fn patch_target_pending(&self) -> Option<CueId> {
+        self.effect_destination().is_some().then_some(self.patch_target_id).flatten()
     }
 
     fn effect_target_pending(&self) -> Option<(CueId, EffectDestination)> {
@@ -1643,8 +1653,8 @@ impl Cue for FadeCue {
             if let Err(error) = self.validate_effect_destination() {
                 issues.push(CueIssue::error(error.to_string()));
             }
-            if self.target_cue_ids.len() != 1 {
-                issues.push(CueIssue::error("An effect Fade needs one Audio cue target"));
+            if self.target_cue_ids.len() != 1 && self.patch_target_id.is_none() {
+                issues.push(CueIssue::error("An effect Fade needs one Audio cue or Output Patch target"));
             }
             return issues;
         }

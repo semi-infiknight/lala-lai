@@ -737,9 +737,97 @@ fn normalise_id(id: &str) -> String {
         .to_string()
 }
 
+/// Yaw angle in degrees of a QLab quaternion that is a pure Z-axis turn
+/// (x = y = 0); `None` for genuinely 3D rotations.
+pub(super) fn quaternion_yaw_degrees(q: &Value) -> Option<f64> {
+    let w = q.get("w").and_then(Value::as_f64)?;
+    let x = q.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+    let y = q.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+    let z = q.get("z").and_then(Value::as_f64).unwrap_or(0.0);
+    if x.abs() > 1e-9 || y.abs() > 1e-9 {
+        return None;
+    }
+    let deg = 2.0 * z.atan2(w).to_degrees();
+    Some(deg.rem_euclid(360.0))
+}
+
+/// Migrate a QLab Fade cue's geometry goals (translation / scale / rotation)
+/// onto the native fade fields. QLab measures translation in stage pixels, so
+/// the archive's stage bounds convert it to Lala Lai's normalised pan.
+fn migrate_geo_fade(cue: &Value, out: &mut Map<String, Value>, outputs: &super::outputs::VideoOutputs) {
+    let geo = cue.get("geoFade").and_then(Value::as_object);
+    let val = |key: &str| {
+        geo.and_then(|g| g.get(key).and_then(Value::as_f64))
+            .or_else(|| cue.get(key).and_then(Value::as_f64))
+    };
+    let relative = geo.and_then(|g| g.get("fadeType").and_then(Value::as_str)) == Some("relative");
+    let stage = outputs.stage_size(cue);
+    let to_pan = |pixels: f64, size: f64| (pixels / (size / 2.0)).clamp(-1.0, 1.0);
+    let mut notes: Vec<String> = Vec::new();
+
+    let do_translation = cue.get("doTranslation").and_then(Value::as_bool) == Some(true);
+    let do_scale = cue.get("doScale").and_then(Value::as_bool) == Some(true);
+    let do_rotation = cue.get("doRotation").and_then(Value::as_bool) == Some(true);
+
+    if do_translation {
+        match stage {
+            Some((w, h)) => {
+                let translation = json!({ "x": to_pan(val("translationX").unwrap_or(0.0), w), "y": to_pan(val("translationY").unwrap_or(0.0), h) });
+                if relative {
+                    merge_relative(out, json!({ "translation": translation }));
+                } else {
+                    out.insert("target_translation".into(), translation);
+                }
+            }
+            None => notes.push("QLab translation fade needs the stage bounds to convert pixels to the normalised pan — recreate the position destination manually".to_owned()),
+        }
+    }
+    if do_scale {
+        let sx = val("scaleX").unwrap_or(1.0);
+        let sy = val("scaleY").unwrap_or(1.0);
+        if (sx - sy).abs() < 1e-6 && sx > 0.0 {
+            if relative {
+                merge_relative(out, json!({ "scale_factor": sx }));
+            } else {
+                out.insert("target_scale".into(), json!(sx));
+            }
+        } else {
+            notes.push(format!("QLab independent axis scale {sx} × {sy} has no native equivalent — set the uniform scale manually"));
+        }
+    }
+    if do_rotation {
+        let angle = val("rotation")
+            .or_else(|| geo.and_then(|g| g.get("quaternion")).and_then(quaternion_yaw_degrees))
+            .or_else(|| cue.get("quaternion").and_then(quaternion_yaw_degrees));
+        match angle {
+            Some(a) => {
+                if relative {
+                    out.insert("target_rotation_delta_degrees".into(), json!(a));
+                } else {
+                    out.insert("target_rotation_degrees".into(), json!(a));
+                }
+            }
+            None => notes.push("QLab 3D quaternion rotation has no native equivalent — recreate the turn manually".to_owned()),
+        }
+    }
+    if !notes.is_empty() {
+        add_note(out, &notes.join(". "));
+    }
+}
+
+/// Merge one relative-geometry component into `target_relative_geometry`.
+fn merge_relative(out: &mut Map<String, Value>, component: Value) {
+    let entry = out.entry("target_relative_geometry".to_owned()).or_insert_with(|| json!({}));
+    if let (Some(obj), Some(comp)) = (entry.as_object_mut(), component.as_object()) {
+        for (k, v) in comp {
+            obj.insert(k.clone(), v.clone());
+        }
+    }
+}
+
 /// A QLab Fade cue. A pan-only fade must not move the level, hence
 /// `fade_volume: false` when the master crosspoint is untouched.
-pub fn fade(cue: &Value) -> Value {
+pub fn fade(cue: &Value, outputs: &super::outputs::VideoOutputs) -> Value {
     let mut out = common(cue, "fade");
     let target_db = fade_target_db(cue);
     let target_pan = fade_target_pan(cue);
@@ -780,11 +868,16 @@ pub fn fade(cue: &Value) -> Value {
     }
     let moves_image = ["doTranslation", "doScale", "doRotation", "doCrop", "doOrigin"]
         .iter().any(|key| cue.get(*key).and_then(Value::as_bool) == Some(true));
-    if moves_image || (target_db.is_none() && target_pan.is_none() && !changes_opacity) {
+    if moves_image {
+        migrate_geo_fade(cue, &mut out, outputs);
+    }
+    if moves_image && ["doCrop", "doOrigin"].iter().any(|key| cue.get(*key).and_then(Value::as_bool) == Some(true)) {
+        add_note(&mut out, "[Review QLab crop/origin animation on this fade]");
+    }
+    if target_db.is_none() && target_pan.is_none() && !changes_opacity && !moves_image {
         add_note(
             &mut out,
-            "[Review QLab geometry and effects on this fade. Recreate animated position, \
-             rotation, scale or crop against the original show]",
+            "[Review QLab geometry and effects on this fade. Recreate animated position, rotation, scale or crop against the original show]",
         );
     }
     Value::Object(out)
@@ -891,6 +984,52 @@ mod tests {
     use super::*;
 
     #[test]
+    fn geo_fade_goals_migrate_with_stage_bounds() {
+        let outputs = super::super::outputs::VideoOutputs::from_settings(&json!({
+            "Video": { "stages": [ { "uniqueID": "S1", "name": "Stage",
+                "viewport": { "uniqueID": "VP1", "bounds": { "width": 1920, "height": 1080 } } } ] }
+        }));
+        let cue = json!({
+            "doTranslation": true, "doScale": true, "doRotation": true,
+            "geoFade": { "fadeType": "absolute", "translationX": 480, "translationY": -270,
+                         "scaleX": 1.5, "scaleY": 1.5, "rotation": 90 },
+            "viewportID": "VP1", "duration": 2.0
+        });
+        let out = fade(&cue, &outputs);
+        assert_eq!(out["target_translation"], json!({ "x": 0.5, "y": -0.5 }));
+        assert_eq!(out["target_scale"], json!(1.5));
+        assert_eq!(out["target_rotation_degrees"], json!(90.0));
+        assert!(out.get("_conversion_note").is_none());
+    }
+
+    #[test]
+    fn relative_geo_fade_and_quaternion_rotation_migrate() {
+        let outputs = super::super::outputs::VideoOutputs::from_settings(&json!({
+            "Video": { "stages": [ { "uniqueID": "S1", "name": "Stage",
+                "viewport": { "uniqueID": "VP1", "bounds": { "width": 1000, "height": 500 } } } ] }
+        }));
+        // Pure Z turn of 90 degrees: w = cos(45), z = sin(45).
+        let cue = json!({
+            "doTranslation": true, "doRotation": true,
+            "geoFade": { "fadeType": "relative", "translationX": 250,
+                         "quaternion": { "w": std::f64::consts::FRAC_1_SQRT_2, "x": 0.0, "y": 0.0, "z": std::f64::consts::FRAC_1_SQRT_2 } },
+            "viewportID": "VP1"
+        });
+        let out = fade(&cue, &outputs);
+        assert_eq!(out["target_relative_geometry"]["translation"], json!({ "x": 0.5, "y": 0.0 }));
+        let delta = out["target_rotation_delta_degrees"].as_f64().unwrap();
+        assert!((delta - 90.0).abs() < 1e-6, "{delta}");
+    }
+
+    #[test]
+    fn independent_axis_scale_stays_a_review_note() {
+        let cue = json!({ "doScale": true, "geoFade": { "fadeType": "absolute", "scaleX": 2.0, "scaleY": 1.0 } });
+        let out = fade(&cue, &Default::default());
+        assert!(out["target_scale"].is_null());
+        assert!(out["_conversion_note"].as_str().unwrap().contains("axis scale"));
+    }
+
+    #[test]
     fn qlab_mic_import_keeps_static_matrix_and_requires_review_for_wider_input() {
         use crate::cue::{mic_cue::MicCueFactory, traits::CueFactory};
         let mut source = json!({"channels": 2, "channelOffset": 4, "levels": {"entries": [
@@ -915,16 +1054,16 @@ mod tests {
             "duration": 2.0, "doRate": true, "rate": 0.5,
             "fade": { "entries": [] },
         });
-        let imported = fade(&source);
+        let imported = fade(&source, &Default::default());
         assert_eq!(imported["target_rate"], json!(0.5));
         // Without doRate the field stays empty.
         source["doRate"] = json!(false);
-        let imported = fade(&source);
+        let imported = fade(&source, &Default::default());
         assert!(imported["target_rate"].is_null());
         // doRate without a recognisable key leaves a review note.
         source["doRate"] = json!(true);
         source.as_object_mut().unwrap().remove("rate");
-        let imported = fade(&source);
+        let imported = fade(&source, &Default::default());
         assert!(imported["target_rate"].is_null());
         assert!(imported["_conversion_note"].as_str().unwrap().contains("rate fade"));
     }

@@ -2080,6 +2080,38 @@ fn start_first_and_enter_can_park_standby_on_a_cue_inside_a_nested_subgroup() {
 }
 
 #[test]
+fn start_first_and_enter_runs_a_media_cue_parked_at_the_group_boundary() {
+    let reg = full_registry();
+    let (ctx, _) = test_context();
+    let mut transport = Transport::new(ctx.clone());
+
+    // Lead memo + final Audio child — media at the group boundary.
+    let lead = memo(&reg, "Lead", ContinueMode::DoNotContinue, Duration::ZERO);
+    let lead_id = lead.id();
+    let data = reg.create(&CueType::Audio).unwrap().serialize();
+    let mut media = reg.from_json(data).unwrap();
+    media.accept_preloaded_audio(Arc::new(vec![0.1; 9600]), 1, 48_000, Duration::from_millis(100));
+    let media_id = media.id();
+    let mut group = GroupCue::new();
+    group.mode = GroupMode::StartFirstAndEnter;
+    group.children = vec![lead, media];
+    let group_id = group.id();
+    let outside = memo(&reg, "Outside", ContinueMode::DoNotContinue, Duration::ZERO);
+    let mut list = list_of(vec![Box::new(group), outside]);
+
+    // Park standby on the final media child (the boundary).
+    list.set_playhead(Some(media_id)).unwrap();
+    assert_eq!(list.get(&group_id).unwrap().active_child_id(), Some(media_id));
+
+    // GO enters the group and starts the parked media child, not the lead.
+    let go = transport.go(&mut list).unwrap();
+    assert_eq!(go.triggered, vec![group_id]);
+    assert_eq!(list.get(&media_id).unwrap().state(), CueState::Running,
+        "the boundary media cue started through the enter group");
+    assert_eq!(list.get(&lead_id).unwrap().state(), CueState::Standby);
+}
+
+#[test]
 fn start_first_and_enter_keeps_manual_standby_until_the_last_armed_child_starts() {
     use lala_lai_lib::show::event_loop::{release_admitted_playhead, schedule_list_follows};
 

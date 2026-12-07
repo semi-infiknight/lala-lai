@@ -23,8 +23,10 @@ const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 
 type ReviewResult = Result<Value, (u16, String)>;
 
+/// Bind the review endpoint on all interfaces so a second desk on the LAN
+/// can reach it; access is still gated by the per-grant Bearer token.
 pub(super) fn bind() -> io::Result<TcpListener> {
-    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    let listener = TcpListener::bind(("0.0.0.0", 0))?;
     listener.set_nonblocking(true)?;
     Ok(listener)
 }
@@ -37,9 +39,11 @@ pub(super) fn serve(
 ) -> io::Result<()> {
     while open.load(Ordering::Acquire) {
         match listener.accept() {
-            Ok((mut stream, peer)) => {
+            Ok((mut stream, _peer)) => {
                 let deadline = Deadline::new(open, REQUEST_TIMEOUT);
-                if peer.ip().is_loopback() && stream.set_nonblocking(true).is_ok() {
+                // LAN peers are accepted too — the per-grant Bearer token in
+                // read_request is the gate, not the source address.
+                if stream.set_nonblocking(true).is_ok() {
                     let result = match read_request(&mut stream, &deadline, authorization) {
                         Ok((method, path, body)) if deadline.check().is_ok() => dispatch(method, &path, &body),
                         Ok(_) => Err((408, "Review request timed out".into())),
@@ -341,6 +345,13 @@ fn respond(stream: &mut TcpStream, open: &AtomicBool, result: ReviewResult) -> i
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn review_endpoint_binds_all_interfaces_for_lan_desks() {
+        let listener = super::bind().unwrap();
+        let addr = listener.local_addr().unwrap();
+        assert!(addr.ip().is_unspecified(), "review endpoint must listen on all interfaces, got {addr}");
+    }
+
     use super::*;
     use std::{
         io::{BufRead, BufReader},
@@ -360,7 +371,12 @@ mod tests {
     impl TestServer {
         fn start(dispatch: impl FnMut(&str, &str, &[u8]) -> ReviewResult + Send + 'static) -> Self {
             let listener = bind().unwrap();
-            let address = listener.local_addr().unwrap();
+            // The endpoint binds all interfaces for LAN desks; tests connect
+            // over loopback.
+            let address = std::net::SocketAddr::new(
+                std::net::Ipv4Addr::LOCALHOST.into(),
+                listener.local_addr().unwrap().port(),
+            );
             let open = Arc::new(AtomicBool::new(true));
             let worker_open = Arc::clone(&open);
             let thread =

@@ -452,6 +452,9 @@ pub trait Cue: Send + std::any::Any {
     /// Ids of external (LADSPA) plug-in inserts on this cue.
     fn audio_plugin_ids(&self) -> Vec<CueId> { Vec::new() }
 
+    /// The Output Patch whose effect chain an effect Fade should animate.
+    fn patch_target_pending(&self) -> Option<CueId> { None }
+
     fn accepts_effect_destination(&self, destination: super::types::EffectDestination) -> bool {
         use super::types::EffectDestination;
         match destination {

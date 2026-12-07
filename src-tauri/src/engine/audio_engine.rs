@@ -234,6 +234,8 @@ struct AuditionSlot {
 /// The audio engine.
 pub struct AudioEngine {
     pub patch_faders: super::patch_fader::PatchFaders,
+    /// Live effect-control faders of each active Output Patch bus, by patch id.
+    patch_effect_controls: Mutex<std::collections::HashMap<uuid::Uuid, super::patch_effects::PatchEffectControls>>,
     // Keep the voice pool alive until the main output callback has shut down.
     _stream: Mutex<Option<MainOutput>>,
     pub device_manager: Mutex<DeviceManager>,
@@ -400,6 +402,7 @@ impl EngineCore {
             aux_streams: Mutex::new(Vec::new()),
             named_output_withdrawals: Mutex::default(),
             patch_faders: Default::default(),
+            patch_effect_controls: Mutex::new(std::collections::HashMap::new()),
             input_feeds: self.input_feeds,
             _stream: Mutex::new(stream),
             sample_rate: std::sync::atomic::AtomicU32::new(sample_rate),
@@ -705,7 +708,13 @@ impl AudioEngine {
             if route.has_audio_effects() {
                 voice.patch_effects = Some(match self.available_patch_bus(route)? {
                     Some(bus) => bus,
-                    None => Arc::new(PatchBus::new(route.clone(), self.output_channels() as usize, self.sample_rate())?),
+                    None => {
+                        let bus = Arc::new(PatchBus::new(route.clone(), self.output_channels() as usize, self.sample_rate())?);
+                        if let Ok(mut controls) = self.patch_effect_controls.lock() {
+                            controls.insert(route.patch_id, bus.controls.clone());
+                        }
+                        bus
+                    }
                 });
             }
         }
@@ -1401,6 +1410,27 @@ impl AudioEngine {
 
     pub fn voice_eq_gain_fader(&self, voice_id: VoiceId, filter_id: Uuid) -> Option<Arc<super::rate_fader::ScalarFader>> {
         self.voice_effect_fader(voice_id, filter_id, |voice| &voice.inner.eq_gain_controls)
+    }
+
+    /// Fader for one enabled filter on an active Output Patch's effect chain.
+    pub fn patch_cutoff_fader(&self, patch_id: Uuid, effect_id: Uuid) -> Option<Arc<super::rate_fader::ScalarFader>> {
+        let controls = self.patch_effect_controls.lock().ok()?;
+        let controls = controls.get(&patch_id)?;
+        controls.cutoff.iter().find(|(id, _)| *id == effect_id).map(|(_, f)| Arc::clone(f))
+    }
+
+    /// Fader for one enabled peaking EQ on an active Output Patch's chain.
+    pub fn patch_eq_gain_fader(&self, patch_id: Uuid, effect_id: Uuid) -> Option<Arc<super::rate_fader::ScalarFader>> {
+        let controls = self.patch_effect_controls.lock().ok()?;
+        let controls = controls.get(&patch_id)?;
+        controls.eq_gain.iter().find(|(id, _)| *id == effect_id).map(|(_, f)| Arc::clone(f))
+    }
+
+    /// Fader for one LADSPA control port on an active Output Patch's chain.
+    pub fn patch_plugin_fader(&self, patch_id: Uuid, effect_id: Uuid, port: usize) -> Option<Arc<super::rate_fader::ScalarFader>> {
+        let controls = self.patch_effect_controls.lock().ok()?;
+        let controls = controls.get(&patch_id)?;
+        controls.plugin.iter().find(|(id, p, _)| *id == effect_id && *p == port).map(|(_, _, f)| Arc::clone(f))
     }
 
     /// Find a live voice's fader for one control port of a LADSPA plug-in insert.
@@ -3478,6 +3508,49 @@ mod tests {
         ordinary_pcm.inner.loops_remaining.store(u32::MAX, Relaxed);
         assert!(engine.voices.push(Arc::clone(&ordinary_pcm)).is_ok());
         assert!(!engine.release_whole_audio_loop(ordinary_pcm.id));
+    }
+
+    #[test]
+    fn one_shared_sound_object_carries_independent_per_patch_object_trims() {
+        // Simulated venue rig: the same decoded media (one Arc-shared PCM
+        // buffer, the shared sound object) played through two one-to-one
+        // Output Patches, each with its own object trim — QLab's per-object
+        // trim without multi-patch routing.  Stereo voices on separate
+        // output channel pairs, like the physical patches.
+        let pcm = Arc::new(vec![0.5f32; 48000 * 2]);
+        let mut a = Voice::new(Arc::clone(&pcm), 2, 1000, 1.0, 0.0)
+            .with_output_trims(&[0, 1], &[0.5, 0.5]);
+        a.out_l = 0;
+        a.out_r = 1;
+        a.set_playing();
+        let mut b = Voice::new(Arc::clone(&pcm), 2, 1000, 1.0, 0.0)
+            .with_output_trims(&[2, 3], &[1.0, 1.0]);
+        b.out_l = 2;
+        b.out_r = 3;
+        b.set_playing();
+        let pool = rt_pool(vec![Arc::new(a), Arc::new(b)]);
+        let (_, mut commands) = HeapRb::<AudioCommand>::new(8).split();
+        let (mut status, _) = HeapRb::<AudioStatus>::new(16).split();
+        let mut render = |frames: u32| {
+            let mut output = vec![0.0f32; frames as usize * 4];
+            fill_buffer(audio_clock_us(), &mut output, 4, 1000, &pool,
+                &Arc::new(Mutex::new(Vec::new())), &mut commands, &mut status,
+                &Arc::new(1.0_f32.to_bits().into()), &Arc::new(std::sync::atomic::AtomicU32::new(frames)));
+            output
+        };
+        for _ in 0..4 { render(2048); } // let the dB-domain trim slews settle
+        let output = render(8);
+        // A global per-voice routing constant applies to every channel; what
+        // matters is that patch A's channels carry half of patch B's level —
+        // the independent object trims on the same shared sound object.
+        let [a0, a1, b0, b1] = [output[0], output[1], output[2], output[3]];
+        assert_eq!(a0, a1, "patch A's two channels match");
+        assert_eq!(b0, b1, "patch B's two channels match");
+        assert!((a0 / b0 - 0.5).abs() < 1e-6, "trim ratio: {a0} vs {b0}");
+        assert!(b0 > 0.0, "patch B renders the shared object at unity trim");
+        for frame in output.chunks_exact(4).skip(1) {
+            assert!((frame[0] / frame[2] - 0.5).abs() < 1e-6);
+        }
     }
 
     #[test]

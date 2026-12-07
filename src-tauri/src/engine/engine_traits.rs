@@ -85,6 +85,15 @@ pub trait AudioEngineApi: Send + Sync {
     fn voice_plugin_fader(&self, _voice_id: VoiceId, _plugin_id: uuid::Uuid, _port: usize) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
         None
     }
+    fn patch_cutoff_fader(&self, _patch_id: uuid::Uuid, _effect_id: uuid::Uuid) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        None
+    }
+    fn patch_eq_gain_fader(&self, _patch_id: uuid::Uuid, _effect_id: uuid::Uuid) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        None
+    }
+    fn patch_plugin_fader(&self, _patch_id: uuid::Uuid, _effect_id: uuid::Uuid, _port: usize) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        None
+    }
     /// Edit a file Audio voice's automatic end fade.
     fn set_voice_natural_fade_out(&self, _voice: VoiceId, _duration_ms: u32, _curve: FadeCurve) {}
     fn sample_rate(&self) -> u32;
@@ -185,6 +194,15 @@ impl AudioEngineApi for AudioEngine {
 
     fn voice_plugin_fader(&self, voice_id: VoiceId, plugin_id: uuid::Uuid, port: usize) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
         AudioEngine::voice_plugin_fader(self, voice_id, plugin_id, port)
+    }
+    fn patch_cutoff_fader(&self, patch_id: uuid::Uuid, effect_id: uuid::Uuid) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        AudioEngine::patch_cutoff_fader(self, patch_id, effect_id)
+    }
+    fn patch_eq_gain_fader(&self, patch_id: uuid::Uuid, effect_id: uuid::Uuid) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        AudioEngine::patch_eq_gain_fader(self, patch_id, effect_id)
+    }
+    fn patch_plugin_fader(&self, patch_id: uuid::Uuid, effect_id: uuid::Uuid, port: usize) -> Option<std::sync::Arc<super::rate_fader::ScalarFader>> {
+        AudioEngine::patch_plugin_fader(self, patch_id, effect_id, port)
     }
     fn set_voice_natural_fade_out(&self, voice: VoiceId, duration_ms: u32, curve: FadeCurve) {
         AudioEngine::set_voice_natural_fade_out(self, voice, duration_ms, curve);

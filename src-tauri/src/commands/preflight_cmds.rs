@@ -143,10 +143,20 @@ fn capture_checks(
             issues.push(CueIssue::warning("Flagged for operator review"));
         }
         if let Some(fade) = cue.fade_specification() {
-            if let (Some(destination), [target]) = (fade.effect_destination, fade.target_cue_ids.as_slice()) {
-                let filter_exists = list.get_recursive(target).is_some_and(|audio| {
-                    audio.accepts_effect_destination(destination)
-                });
+            let patch_target = fade.patch_target_pending;
+            let targets: &[uuid::Uuid] = if fade.target_cue_ids.is_empty() && patch_target.is_some() {
+                std::slice::from_ref(patch_target.as_ref().unwrap())
+            } else {
+                fade.target_cue_ids.as_slice()
+            };
+            if let (Some(destination), [target]) = (fade.effect_destination, targets) {
+                let filter_exists = if patch_target == Some(*target) {
+                    true // patch effect chains are validated when the patch bus is built
+                } else {
+                    list.get_recursive(target).is_some_and(|audio| {
+                        audio.accepts_effect_destination(destination)
+                    })
+                };
                 if !filter_exists {
                     issues.push(CueIssue::error(match destination {
                         crate::cue::types::EffectDestination::Cutoff(_) => "Choose an enabled high-pass or low-pass filter on the target Audio cue",

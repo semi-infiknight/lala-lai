@@ -102,16 +102,54 @@ pub fn apply(cue: &Value, fields: &mut Map<String, Value>, outputs: &VideoOutput
             let mode = full_screen_fit(cue, &mut review);
             fields.insert("geometry".into(), json!({"fit_mode": mode}));
         } else if full_screen == Some(false) {
-            // QLab custom scale is relative to native pixels; Lala Lai scales
-            // relative to the fitted frame. Without the media and the stage's
-            // final display raster, treating the multipliers alike is incorrect.
+            // Migrate QLab's custom geometry onto the native one. Translation
+            // is in stage pixels, so the archive's stage bounds convert it to
+            // the normalised pan; a pure-Z quaternion becomes the 2D angle.
             let scalar = |key, default| cue.get(key).and_then(Value::as_f64).unwrap_or(default);
-            review.push(format!("Set custom geometry against the stage (QLab position {}, {} pixels, scale {} × {}, origin {}, {})",
-                scalar("translationX", 0.0), scalar("translationY", 0.0),
-                scalar("scaleX", 1.0), scalar("scaleY", 1.0),
-                scalar("originX", 0.0), scalar("originY", 0.0)));
-            if let Some(rotation) = cue.get("quaternion").filter(|v| !v.is_null()) {
-                review.push(format!("Recreate the source rotation {rotation}"));
+            let mut geometry = fields.get("geometry").cloned().unwrap_or_else(|| json!({}));
+            let mut needs_review = false;
+            let tx = scalar("translationX", 0.0);
+            let ty = scalar("translationY", 0.0);
+            if tx != 0.0 || ty != 0.0 {
+                match outputs.stage_size(cue) {
+                    Some((w, h)) => {
+                        geometry["pan_x"] = json!((tx / (w / 2.0)).clamp(-1.0, 1.0));
+                        geometry["pan_y"] = json!((ty / (h / 2.0)).clamp(-1.0, 1.0));
+                    }
+                    None => needs_review = true,
+                }
+            }
+            let sx = scalar("scaleX", 1.0);
+            let sy = scalar("scaleY", 1.0);
+            if (sx - sy).abs() < 1e-6 {
+                if (sx - 1.0).abs() > 1e-9 {
+                    // QLab scales relative to native pixels; Lala Lai relative
+                    // to the fitted frame — set the value and ask for a check.
+                    geometry["scale"] = json!(sx);
+                    review.push(format!("Verify the imported scale {sx} against the stage raster (QLab scale is relative to native pixels)"));
+                }
+            } else {
+                needs_review = true;
+            }
+            let rotation = cue.get("rotation").and_then(Value::as_f64)
+                .or_else(|| cue.get("quaternion").filter(|v| !v.is_null()).and_then(super::cues::quaternion_yaw_degrees));
+            match rotation {
+                Some(angle) => {
+                    geometry["rotation"] = json!(((angle.round() as i64).rem_euclid(360)) as u32);
+                    geometry["source_rotation_degrees"] = json!(angle);
+                }
+                None => {
+                    if cue.get("quaternion").filter(|v| !v.is_null()).is_some() {
+                        needs_review = true;
+                    }
+                }
+            }
+            if geometry != json!({}) {
+                fields.insert("geometry".into(), geometry);
+            }
+            if needs_review {
+                review.push(format!("Set custom geometry against the stage (QLab position {tx}, {ty} pixels, scale {sx} × {sy}, origin {}, {})",
+                    scalar("originX", 0.0), scalar("originY", 0.0)));
             }
         }
         let crop = ["cropLeft", "cropRight", "cropTop", "cropBottom"]
@@ -229,7 +267,7 @@ mod tests {
         let mapped = super::super::cues::fade(&json!({
             "doOpacity":true,"opacity":0.75,"duration":5.0,"stopTargetWhenDone":true,
             "geoFade":{"fadeType":"absolute"}
-        }));
+        }), &Default::default());
         assert_eq!(mapped["target_brightness_pct"], 75.0);
         assert_eq!(mapped["fade_duration_ms"], 5000);
         assert_eq!(mapped["fade_brightness"], true);
@@ -292,11 +330,11 @@ mod tests {
 
     #[test]
     fn audio_only_and_relative_fades_leave_visual_brightness_unchanged() {
-        let audio_only = super::super::cues::fade(&json!({"doOpacity": false}));
+        let audio_only = super::super::cues::fade(&json!({"doOpacity": false}), &Default::default());
         assert_eq!(audio_only["fade_brightness"], false);
         let relative = super::super::cues::fade(&json!({
             "doOpacity": true, "opacity": 0.5, "geoFade": {"fadeType": "relative"}
-        }));
+        }), &Default::default());
         assert_eq!(relative["fade_brightness"], false);
         assert!(relative["_conversion_note"]
             .as_str()

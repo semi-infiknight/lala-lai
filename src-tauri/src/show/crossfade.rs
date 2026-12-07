@@ -436,17 +436,33 @@ fn bind_effect_target(cue_list: &mut CueList, ctx: &CueContext, fade_id: CueId) 
     else {
         return;
     };
-    let fader = cue_list.cue_with_arming(&target_id)
-        .filter(|(cue, armed)| *armed && (cue.is_running() || cue.is_paused())
-            && cue.accepts_effect_destination(destination))
-        .and_then(|(cue, _)| cue.playing_voice_id())
-        .and_then(|voice| match destination {
-            EffectDestination::Cutoff(filter) => ctx.audio_engine.voice_cutoff_fader(voice, filter.filter_id),
-            EffectDestination::EqGain(eq) => ctx.audio_engine.voice_eq_gain_fader(voice, eq.filter_id),
+    // An effect Fade can target an Audio cue's inserts or, when the Fade also
+    // names an Output Patch, the patch's own effect chain (patch-parameter
+    // automation).
+    let patch_target = cue_list.get_recursive(&fade_id)
+        .and_then(|fade| fade.patch_target_pending())
+        .filter(|patch| *patch == target_id);
+    let fader = if patch_target.is_some() {
+        match destination {
+            EffectDestination::Cutoff(filter) => ctx.audio_engine.patch_cutoff_fader(target_id, filter.filter_id),
+            EffectDestination::EqGain(eq) => ctx.audio_engine.patch_eq_gain_fader(target_id, eq.filter_id),
             EffectDestination::PluginControl(plugin) => {
-                ctx.audio_engine.voice_plugin_fader(voice, plugin.filter_id, plugin.port)
+                ctx.audio_engine.patch_plugin_fader(target_id, plugin.filter_id, plugin.port)
             }
-        });
+        }
+    } else {
+        cue_list.cue_with_arming(&target_id)
+            .filter(|(cue, armed)| *armed && (cue.is_running() || cue.is_paused())
+                && cue.accepts_effect_destination(destination))
+            .and_then(|(cue, _)| cue.playing_voice_id())
+            .and_then(|voice| match destination {
+                EffectDestination::Cutoff(filter) => ctx.audio_engine.voice_cutoff_fader(voice, filter.filter_id),
+                EffectDestination::EqGain(eq) => ctx.audio_engine.voice_eq_gain_fader(voice, eq.filter_id),
+                EffectDestination::PluginControl(plugin) => {
+                    ctx.audio_engine.voice_plugin_fader(voice, plugin.filter_id, plugin.port)
+                }
+            })
+    };
     if let Some(fade) = cue_list.get_mut_recursive(&fade_id) {
         fade.set_effect_fader(fader, ctx);
     }
