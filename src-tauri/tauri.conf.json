@@ -24,7 +24,8 @@
         "resizable": true,
         "fullscreen": false,
         "maximized": false,
-        "decorations": false
+        "decorations": false,
+        "backgroundColor": "#0b1418"
       },
       {
         "label": "preferences",
@@ -83,7 +84,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": { "resources/rehearsal/*": "rehearsal/" },
+    "resources": {
+      "resources/rehearsal/*": "rehearsal/"
+    },
     "createUpdaterArtifacts": true,
     "license": "GPL-3.0-or-later",
     "licenseFile": "../LICENSE",
@@ -100,19 +103,31 @@
     "macOS": {
       "minimumSystemVersion": "12.0",
       "hardenedRuntime": true,
-      "entitlements": "Entitlements.plist"
+      "entitlements": "Entitlements.plist",
+      "dmg": {
+        "background": "installer/dmg-background.jpg"
+      }
     },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "languages": ["English"],
+        "languages": [
+          "English"
+        ],
         "displayLanguageSelector": false,
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "headerImage": "installer/nsis-header.png",
+        "sidebarImage": "installer/nsis-sidebar.png"
       }
     },
     "linux": {
       "deb": {
-        "depends": ["libmpv2 | libmpv1", "libxkbcommon-x11-0", "libpipewire-0.3-0t64 | libpipewire-0.3-0", "pipewire-bin"]
+        "depends": [
+          "libmpv2 | libmpv1",
+          "libxkbcommon-x11-0",
+          "libpipewire-0.3-0t64 | libpipewire-0.3-0",
+          "pipewire-bin"
+        ]
       }
     }
   }

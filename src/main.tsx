@@ -35,3 +35,11 @@ root.render(
     )}
   </React.StrictMode>
 );
+
+// First paint done — fade the loading splash out and remove it.
+requestAnimationFrame(() => {
+  const splash = document.getElementById("splash");
+  if (!splash) return;
+  splash.classList.add("splash-hide");
+  setTimeout(() => splash.remove(), 300);
+});
