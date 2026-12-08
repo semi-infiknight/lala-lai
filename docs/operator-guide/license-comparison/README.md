@@ -190,3 +190,24 @@ All rows of the QLab 5 "Features by License Type" chart, checked against this bu
 | Script cues | Script cues import disarmed with the source in notes (AppleScript needs rewriting) - the one intentional review row. |
 | Workspace settings import & export | Settings transfer files between workspaces; QLab settings import via the workspace importer. |
 | Fade patch parameters | Fades animate patch level and patch effect parameters (filter/EQ/LADSPA). |
+
+
+## QLab 5 shop / license tiers (qlab.app/shop) — what paying unlocks
+
+QLab 5 sells four paid licenses (Audio, Video, Lighting, Pro = all of them) over a
+free tier. Lala Lai has **no licenses and no tiers** — everything below is in every
+build, on every platform:
+
+| QLab 5 paid gate | QLab limit (paid) | Lala Lai |
+| --- | --- | --- |
+| Channels of audio output | 128 (Audio/Pro) vs 2 free | 128-output matrix, always |
+| Channels of audio per file | 24 (Audio/Pro) vs 2 free | 24 discrete source channels, always |
+| Single-output video stages | unlimited (Video/Pro) | Main output + unlimited extra outputs, always |
+| Multi-output video stages | unlimited (Video/Pro) | Unlimited, always (shared frame clock, device-aware failover) |
+| Patchable DMX addresses | unlimited (Lighting/Pro) vs 16 free | Unlimited fixtures; the only bound is the physical 512-address DMX universe (`fixture.rs` validates fit within 1-512, no fixture-count cap) |
+| Addressable universes | unlimited (all paid tiers) | Unlimited Art-Net/sACN universes, always |
+| Collaboration remotes | 2-3 seats | Unlimited per-workspace review credentials over LAN, always (per-grant Bearer token, opt-in programming permissions) |
+| Every other row of the feature chart | tier-gated | Included — see the row-by-row table above |
+
+Prices on qlab.app/shop are per-Mac, per-seat; a Lala Lai workspace runs on as many
+Windows/macOS/Linux desks as you grant, with no per-seat anything.
