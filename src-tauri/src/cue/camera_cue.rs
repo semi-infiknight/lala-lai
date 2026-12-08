@@ -574,6 +574,8 @@ mod tests {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let port = match server.server_addr() {
             tiny_http::ListenAddr::IP(addr) => addr.port(),
+            #[cfg(unix)]
+            tiny_http::ListenAddr::Unix(_) => 0,
         };
         let jpeg = [0xFFu8, 0xD8, 0xFF, 0xD9];
         std::thread::spawn(move || {
