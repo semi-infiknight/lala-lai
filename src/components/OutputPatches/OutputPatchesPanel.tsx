@@ -14,6 +14,8 @@ import {
   setOutputPatchRequireDevice,
   removeOutputPatch,
   setDefaultOutputPatch,
+  setOutputPatchMute,
+  setOutputPatchSolo,
 } from "../../lib/commands";
 import { Select } from "../common/Select";
 import { OrderedAudioEffects } from "../Inspector/AudioEffectsTab";
@@ -147,6 +149,15 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
     } catch (e) { console.error(e); }
   };
 
+  const handleMuteSolo = async (id: string, kind: "mute" | "solo", value: boolean) => {
+    try {
+      setPatchError(undefined);
+      if (kind === "mute") await setOutputPatchMute(id, value);
+      else await setOutputPatchSolo(id, value);
+      await reload();
+    } catch (e) { setPatchError({ id, message: String(e) }); }
+  };
+
   const setRequireDevice = async (id: string, required: boolean) => {
     if (!workspaceId) return;
     try {
@@ -199,7 +210,7 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
           key={patch.id}
           style={{
             display: "grid",
-            gridTemplateColumns: "18px 1fr 1.4fr 70px 24px",
+            gridTemplateColumns: "18px 1fr 1.4fr 70px 24px 24px 24px",
             gap: 6, alignItems: "center", marginBottom: 4,
           }}
         >
@@ -252,6 +263,28 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
               void commit(patch);
             }}
           />
+          <button
+            style={{
+              ...btnStyle, padding: "4px 6px",
+              ...(patch.muted ? { background: "#b45309", color: "#fff", borderColor: "#b45309" } : {}),
+            }}
+            title={patch.muted ? "Unmute output patch" : "Mute output patch"}
+            aria-pressed={Boolean(patch.muted)}
+            onClick={() => void handleMuteSolo(patch.id, "mute", !patch.muted)}
+          >
+            M
+          </button>
+          <button
+            style={{
+              ...btnStyle, padding: "4px 6px",
+              ...(patch.soloed ? { background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8" } : {}),
+            }}
+            title={patch.soloed ? "Unsolo output patch" : "Solo output patch"}
+            aria-pressed={Boolean(patch.soloed)}
+            onClick={() => void handleMuteSolo(patch.id, "solo", !patch.soloed)}
+          >
+            S
+          </button>
           <button
             style={{ ...btnStyle, padding: "4px 6px" }}
             title="Remove patch"

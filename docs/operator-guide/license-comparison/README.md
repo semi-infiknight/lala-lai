@@ -211,3 +211,15 @@ build, on every platform:
 
 Prices on qlab.app/shop are per-Mac, per-seat; a Lala Lai workspace runs on as many
 Windows/macOS/Linux desks as you grant, with no per-seat anything.
+
+
+## UI surface parity — QLab screenshots vs Lala Lai (shipped build)
+
+| QLab UI (screenshot) | Lala Lai equivalent | Status |
+| --- | --- | --- |
+| Audio Patch window: patch name, audio device dropdown, cue-output faders, crosspoint routing matrix, device-output faders, "Set from other patch or defaults…" | `src/components/OutputPatches/OutputPatchesPanel.tsx` — patch name field, device dropdown (with unavailable-device warning), channel-mapping editor (1-based device channels), per-channel names, per-patch and per-cue-output effect chains, require-named-device, default patch, mute **M** / solo **S** buttons | Shipped. Routing is edited as a channel list rather than a graphical crosspoint matrix; the matrix grid itself is the one visual delta |
+| Video cue inspector: Basics/Triggers/I/O/Geometry/Time & Loops/Video FX tabs, Mode, Layer, Crop, Opacity, Translation, Scale + lock, Rotation X/Y/Z, Anchor, live preview | `Inspector/GeometryTab.tsx` (fit mode, position & scale with lock, rotation + pivot, crop), `Inspector/LayerTab.tsx` (layer, opacity, blend, color), `Inspector/LayerTab` + stage preview / `MediaThumbnail` | Shipped |
+| Fade Curve editor: Custom Curve picker, Duration, draggable points with bends, Reset to Default Shape | `src/components/Curve/CurveEditor.tsx` + `CurveEditorDock.tsx` + `common/CurveSelect.tsx` + `Inspector/FadeTab.tsx` | Shipped |
+| Connect to Remote Workspace: Bonjour network browser, workspace/computer list, Connect | LAN review server (primary, binds all interfaces) + in-app `Operator/AgentPanel.tsx` (`agentReviewConnect` with workspace + credential) + `tools/lala-lai-inspect review` terminal client | Shipped, different discovery model: no mDNS/Bonjour browser — remotes connect by LAN address + per-grant Bearer token |
+| Cue Cart: colored cue buttons with fire buttons + durations, Preview pane, transport, "Add control cue…", list/cart tree, New List / New Cart / Open in New Window, Grid Size rows × columns | `src/components/CueList/CartView.tsx` (colored cells, fire, durations, running/paused borders), `CartLayoutControls.tsx` (rows × columns), `CueListTabs.tsx` (cart mode, add list/cart, `openCartWindow`), `Transport/Masthead.tsx` (GO shows "Preview" on carts) | Shipped |
+| Object audio map: speaker map with waypoints/paths, Spread / Smooth path / Merge, Monitor, zoom, level faders, input matrix, Absolute/Preview | `Inspector/AudioMapEditor.tsx` (map, marks, plan/elevation projection, draggable markers), `PointPanner.tsx` (point mix, spread, speaker targets, `previewPointMix`), `MapMotionFields.tsx` (waypoint motion between marks with fade), `LevelsTab.tsx` + `LevelMatrixGrid.tsx` (output faders + input matrix), `AudioMapOutputMeters.tsx` / `Operator/AudioMapConfidence.tsx` (monitor/meters) | Shipped |
