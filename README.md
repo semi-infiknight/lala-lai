@@ -1,8 +1,8 @@
 <div align="center">
 
-# Lala Lai
+# Lala Lai — 劇団ララライ
 
-**A professional, cross-platform show-control application.**
+**Gekidan Rararai** — a professional, cross-platform show-control application.
 
 Cue lists for live events — theatre, concerts, corporate shows — with a focus on
 reliability, low latency, and an extensible cue architecture.

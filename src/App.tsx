@@ -1624,6 +1624,17 @@ export default function App() {
           </span>
           <span
             data-tauri-drag-region
+            style={{
+              fontSize: 11,
+              color: "var(--wc-text-faint)",
+              flexShrink: 0,
+              fontFamily: "'Hiragino Sans','Yu Gothic','Noto Sans CJK JP',sans-serif",
+            }}
+          >
+            劇団ララライ
+          </span>
+          <span
+            data-tauri-drag-region
             style={{ fontSize: 12, color: "var(--wc-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           >
             {titleBarName}

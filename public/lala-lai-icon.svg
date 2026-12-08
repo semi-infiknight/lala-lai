@@ -1,5 +1,6 @@
 <svg width="32" height="32" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Lala Lai favicon — simplified: teal square, gold ray, GO triangle, dot. -->
+  <!-- Lala Lai favicon — teal square, gold rays, GO triangle, spotlight dot,
+       and the 劇 hanko seal (劇団ララライ / Gekidan Rararai). -->
   <defs>
     <clipPath id="sq"><rect x="0" y="0" width="1024" height="1024" rx="204.8"/></clipPath>
   </defs>
@@ -12,4 +13,8 @@
   <polygon points="452,338 452,742 764,540" fill="#E8672E"/>
   <polygon points="428,314 428,718 740,516" fill="#F5EAD3"/>
   <circle cx="330" cy="300" r="52" fill="#E9B44C"/>
+  <rect x="684" y="684" width="256" height="256" rx="48" fill="#C0392B"/>
+  <text x="812" y="818" text-anchor="middle" dominant-baseline="central"
+        font-size="158" font-weight="700" fill="#F5EAD3"
+        font-family="'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans CJK JP','Noto Sans JP',sans-serif">劇</text>
 </svg>

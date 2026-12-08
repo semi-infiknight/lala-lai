@@ -1,8 +1,8 @@
 [package]
 name = "lala-lai"
-version = "1.4.42"
+version = "1.4.43"
 edition = "2021"
-description = "Professional, cross-platform show-control application for live events"
+description = "Professional, cross-platform show-control application for live events — 劇団ララライ (Gekidan Rararai)"
 authors = ["Lala Lai contributors"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/semi-infiknight/lala-lai"

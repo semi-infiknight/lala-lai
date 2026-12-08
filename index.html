@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/lala-lai-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Lala Lai</title>
+    <title>Lala Lai — 劇団ララライ</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Limelight&display=swap" rel="stylesheet" />
@@ -126,6 +126,14 @@
         position: relative; text-align: center; color: #f4efe2;
         font-family: "Space Grotesk", sans-serif;
       }
+      #splash .splash-row { display: flex; align-items: center; gap: 30px; }
+      #splash .splash-kanji {
+        writing-mode: vertical-rl; text-orientation: upright;
+        font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+        font-size: 30px; font-weight: 600; letter-spacing: 0.32em; color: #f4efe2;
+        border: 1px solid rgba(244,239,226,0.4); border-radius: 12px;
+        padding: 20px 11px; background: rgba(11,20,24,0.4);
+      }
       #splash .splash-card img { width: 96px; height: 96px; border-radius: 22px; }
       #splash .splash-card h1 {
         margin: 14px 0 4px; font-family: "Limelight", "Space Grotesk", sans-serif;
@@ -156,9 +164,14 @@
   <body>
     <div id="splash">
       <div class="splash-card">
-        <img src="/lala-lai-icon.svg" alt="" />
-        <h1>Lala Lai</h1>
-        <p>Loading the desk…</p>
+        <div class="splash-row">
+          <div class="splash-kanji">劇団ララライ</div>
+          <div>
+            <img src="/lala-lai-icon.svg" alt="" />
+            <h1>Lala Lai</h1>
+            <p>Gekidan Rararai · Loading the desk…</p>
+          </div>
+        </div>
       </div>
     </div>
     <div id="root"></div>

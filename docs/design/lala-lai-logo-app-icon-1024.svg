@@ -1,5 +1,6 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Lala Lai brand mark — an art-deco spotlight fan behind a GO triangle.
+  <!-- Lala Lai brand mark — an art-deco spotlight fan behind a GO triangle,
+       with a vermillion 劇 hanko seal (劇団ララライ / Gekidan Rararai).
        Flat, high-contrast shapes inspired by jazz-age theatre poster art. -->
   <defs>
     <clipPath id="square">
@@ -26,4 +27,9 @@
   <!-- the spotlight dot -->
   <circle cx="330" cy="300" r="52" fill="#E9B44C"/>
   <circle cx="330" cy="300" r="24" fill="#F5EAD3" opacity="0.9"/>
+  <!-- hanko seal: 劇団ララライ -->
+  <rect x="684" y="684" width="256" height="256" rx="48" fill="#C0392B"/>
+  <text x="812" y="818" text-anchor="middle" dominant-baseline="central"
+        font-size="158" font-weight="700" fill="#F5EAD3"
+        font-family="'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans CJK JP','Noto Sans JP',sans-serif">劇</text>
 </svg>

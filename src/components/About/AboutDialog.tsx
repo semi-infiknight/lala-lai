@@ -47,6 +47,14 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <LalaLaiMark size={28} />
           <span style={{ fontSize: 20, fontWeight: 700, color: "var(--wc-text-bright)" }}>Lala Lai</span>
+          <span
+            style={{
+              fontSize: 12, color: "var(--wc-text-muted)",
+              fontFamily: "'Hiragino Sans','Yu Gothic','Noto Sans CJK JP',sans-serif",
+            }}
+          >
+            劇団ララライ · Gekidan Rararai
+          </span>
           <span style={{ fontSize: 13, color: "var(--wc-text-muted)" }}>v{version}</span>
           {import.meta.env.MODE === "rehearsal" ? <span>Operator rehearsal build</span> : <button
             onClick={() => void checkForUpdates()}
@@ -81,6 +89,9 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
 
         <div style={{ fontSize: 12, color: "var(--wc-text-secondary)", marginBottom: 20 }}>
           Professional show control — cross-platform, open source.
+          <br />
+          <span style={{ fontFamily: "'Hiragino Sans','Yu Gothic','Noto Sans CJK JP',sans-serif" }}>劇団ララライ</span>
+          {" · "}Gekidan Rararai — the theatre troupe this desk is built for.
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, color: "var(--wc-text-secondary)", marginBottom: 20 }}>
