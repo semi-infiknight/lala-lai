@@ -2627,7 +2627,7 @@ dependencies = [
 
 [[package]]
 name = "lala-lai"
-version = "1.4.41"
+version = "1.4.42"
 dependencies = [
  "anyhow",
  "arc-swap",
