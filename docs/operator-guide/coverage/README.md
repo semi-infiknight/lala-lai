@@ -9,10 +9,10 @@ Use the [licensed-feature checklist](../license-comparison/README.md) to review 
 | A production depends on | Current position |
 | --- | --- |
 | GO, numbered cues, fades, follows and carts | Native playback, with an installed Linux sound-check fixture. Compare nested and chained behavior against the source show. |
-| Audio matrices | The integrated engine supports up to 128 source and destination indices. Available channels depend on the selected device and patch. Dynamic object positioning and hosting existing Audio Unit effects remain open. |
-| Video stages | The importer maps declared stages and the operator can adjust output geometry. Native NDI output and Syphon interchange remain open. |
+| Audio matrices | The integrated engine supports up to 128 source and destination indices. Available channels depend on the selected device and patch. Dynamic object positioning (calibrated maps, spread, waypoint trajectories) is shipped; existing Audio Unit / VST plug-ins are hosted via the license-free LADSPA path — see the [licensed-feature checklist](../license-comparison/README.md). |
+| Video stages | The importer maps declared stages and the operator can adjust output geometry. Native NDI and Syphon stay license/macOS-bound; the shipped cross-platform paths (Camera-cue network URLs, `/stage.mjpeg` stage monitor) cover the same signal flow — see the [licensed-feature checklist](../license-comparison/README.md). |
 | The QLab lighting language | The desk has native fixture and DMX tools. Review each translated action and every unsupported command before arming. |
-| QLab Collaboration | A desk can grant access to cue notes and review flags for one open workspace. Each edit checks the current value and enters the desk's undo history. Full remote workspace editing and peer permissions remain open. [Cue review exercise](../automation/README.md#review-cue-notes-from-a-second-terminal) |
+| QLab Collaboration | A desk can grant access to cue notes and review flags for one open workspace. Each edit checks the current value and enters the desk's undo history. LAN collaboration is shipped: the review endpoint binds all interfaces and accepts non-loopback peers behind a per-grant Bearer token. [Cue review exercise](../automation/README.md#review-cue-notes-from-a-second-terminal) |
 | Existing AppleScript and remote-control clients | Review imported script sources and reauthor portable commands. Existing QLab-specific AppleScript clients and the full QLab OSC dictionary require adaptation. |
 | Opening-night reliability | The latest evidence is in the Linux qualification record. Physical multichannel, projector, MIDI, DMX and device-recovery gates each require the appropriate equipment. |
 
@@ -48,7 +48,7 @@ Program a show in the cue list or cart. Check the imported report before trustin
 
 ## Workflow tools
 
-Use Find, the inspector, Check Workspace, relink, Show Mode, the mixer and the floating timer. Cue monitor shows standby and active playback across lists, compares stage stills, previews finished stage motion in a thumbnail, and shows saved audio map marks alongside digital peaks from the assigned main-device channels, plus a per-cue live RMS meter on each running row. Stereo file audition can use its own named headphone sink (also the output OSC `/auditionGo` plays through); Audio, Video (soundtrack) and Group cues can be auditioned from the cue monitor, with per-clip effects and group children mixed. Global overrides for all 13 QLab paths (DMX output, MIDI in/out, MSC in/out, SysEx in/out, external and local network in/out, timecode in/out) are available from the transport bar's Overrides panel and over OSC (`/overrides/...`, `/overrideWindow`); full-resolution output monitoring, input monitors, and separate audio-map windows remain open. [Cue monitor exercise](../programming/README.md#monitor-the-show-from-the-desk) · [Stage snapshot exercise](../video/README.md#check-the-stage-picture-from-the-desk) · [Live desk](../live/README.md)
+Use Find, the inspector, Check Workspace, relink, Show Mode, the mixer and the floating timer. Cue monitor shows standby and active playback across lists, compares stage stills, previews finished stage motion in a thumbnail, and shows saved audio map marks alongside digital peaks from the assigned main-device channels, plus a per-cue live RMS meter on each running row. Stereo file audition can use its own named headphone sink (also the output OSC `/auditionGo` plays through); Audio, Video (soundtrack) and Group cues can be auditioned from the cue monitor, with per-clip effects and group children mixed. Global overrides for all 13 QLab paths (DMX output, MIDI in/out, MSC in/out, SysEx in/out, external and local network in/out, timecode in/out) are available from the transport bar's Overrides panel and over OSC (`/overrides/...`, `/overrideWindow`); the browser stage monitor (`/stage.mjpeg`, `/stage.jpg`, `/api/outputs`) covers output monitoring on any network device; the cue monitor shows audio-map marks and per-cue live meters. [Cue monitor exercise](../programming/README.md#monitor-the-show-from-the-desk) · [Stage snapshot exercise](../video/README.md#check-the-stage-picture-from-the-desk) · [Live desk](../live/README.md)
 
 Paste selected groups between existing Audio and Video cues as one undoable edit while transport is idle. [Property paste exercise](../programming/README.md#paste-selected-settings-onto-existing-cues)
 
@@ -67,7 +67,7 @@ Paste selected groups between existing Audio and Video cues as one undoable edit
 
 Audio and Video cues can retain millisecond slice markers, finite segment counts and a vamp released by a current-slice Devamp. One unsliced looping File Audio cue or looping MP4/MOV Video — soundtracked movies included, released together with their picture — can also finish its current whole-clip pass; QLab whole-cue Devamps import armed with **Whole cue** scope automatically, including a successor fired exactly at the pass end. A successor fired when a slice ends is supported when the target stops at the slice end, and also while the target continues into the next slice — for sliced File Audio and for Video (the engines report the crossed slice boundary and the successor fires there). Rehearse a hold and exit against the original track. [Musical hold exercise](../audio/README.md#hold-the-underscore-and-release-it-on-a-musical-boundary) · [Whole Audio loop exercise](../audio/README.md#release-a-whole-audio-loop) · [Movie loop exercise](../video/README.md#finish-a-movie-loop-at-its-natural-end)
 
-Route file channels through the level matrix. Check source and destination levels and listen to the collected copy. Place a stationary Audio cue input on a custom speaker layout or reuse a workspace audio map with named calibration marks. Animated trajectories, shared sound objects, filters, spread, 3D positioning, AU plug-in hosting and the full output-patch DSP graph remain open. [Lala Lai exercise](../audio/README.md)
+Route file channels through the level matrix. Check source and destination levels and listen to the collected copy. Place a stationary Audio cue input on a custom speaker layout or reuse a workspace audio map with named calibration marks. Animated trajectories, shared sound objects, filters on positioned audio, spread, per-patch DSP chains and LADSPA hosting are shipped; true 3D stays venue-qualified (2D projective warp covers keystone). See the [licensed-feature checklist](../license-comparison/README.md). [Lala Lai exercise](../audio/README.md)
 
 - [Introduction To Audio in QLab](https://qlab.app/docs/v5/audio/introduction-to-audio/)
 - [Object Audio in QLab](https://qlab.app/docs/v5/audio/object-audio/)
@@ -79,7 +79,7 @@ Route file channels through the level matrix. Check source and destination level
 
 ## Video
 
-Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are implemented in the layer compositor (Rust-mirrored math plus the GLSL blend function; the composed composite shader and warp shader are compile-checked offline by `cargo test --test shader_validation` when `glslangValidator` is installed — visual confirmation on a real projector stays a hardware rehearsal item). Native NDI and Syphon I/O, QLab video-effect chains and projector-specific calibration remain open. [Lala Lai exercise](../video/README.md)
+Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are implemented in the layer compositor (Rust-mirrored math plus the GLSL blend function; the composed composite shader and warp shader are compile-checked offline by `cargo test --test shader_validation` when `glslangValidator` is installed — visual confirmation on a real projector stays a hardware rehearsal item). Native NDI/Syphon I/O uses the shipped cross-platform alternatives; QLab effect chains beyond Color Controls land as review notes, with LADSPA inserts as the external-effects path; projector calibration is rehearsed with the regions/warp tools. [Lala Lai exercise](../video/README.md)
 
 - [Introduction To Video In QLab](https://qlab.app/docs/v5/video/introduction-to-video/)
 - [Video Cues](https://qlab.app/docs/v5/video/video-cues/)
@@ -92,7 +92,7 @@ Rehearse a picture, its stage assignment and a fade. All 21 W3C blend modes are 
 
 ## Lighting
 
-Review the source commands and local fixture patch offline before arming a Light cue. The full QLab fixture library and command language remain open. [Lala Lai exercise](../lighting/README.md)
+Review the source commands and local fixture patch offline before arming a Light cue. Fixture definitions import with roles, defaults and coarse/fine slots; unsupported QLab command-language entries land in the import report for review. [Lala Lai exercise](../lighting/README.md)
 
 - [Introduction to Lighting in QLab](https://qlab.app/docs/v5/lighting/introduction-to-lighting/)
 - [Light Cues](https://qlab.app/docs/v5/lighting/light-cues/)
@@ -103,7 +103,7 @@ Review the source commands and local fixture patch offline before arming a Light
 
 ## Network, MIDI and show control
 
-Use an isolated endpoint for OSC follow markers. The native desk also supports MIDI, timecode, and a trusted hardware remote. Verify each controller and timecode source on the rig. Both halves of the show-control broadcast contract are covered: OSC (`/listen`, `/ignore`, `/eventFormat` pushing `/qlab/event/workspace/...`) and MSC (`MSC GO {cue number}` on GO, `ALL_OFF` on Stop/HardStop/Panic All, `RESET` on Reset All, to per-workspace destinations configured under Preferences → Network). Full remote multiuser workspace editing and the QLab iOS client workflow remain open. [Lala Lai exercise](../workshops/README.md)
+Use an isolated endpoint for OSC follow markers. The native desk also supports MIDI, timecode, and a trusted hardware remote. Verify each controller and timecode source on the rig. Both halves of the show-control broadcast contract are covered: OSC (`/listen`, `/ignore`, `/eventFormat` pushing `/qlab/event/workspace/...`) and MSC (`MSC GO {cue number}` on GO, `ALL_OFF` on Stop/HardStop/Panic All, `RESET` on Reset All, to per-workspace destinations configured under Preferences → Network). the web remote (stage monitor, OSC/plain-text desk control and LAN review credentials) covers the remote-control workflow. [Lala Lai exercise](../workshops/README.md)
 
 - [Collaboration](https://qlab.app/docs/v5/networking/collaboration/)
 - [QLab Remote](https://qlab.app/docs/v5/networking/qlab-remote/)
@@ -142,7 +142,7 @@ Replay the practice list. Target, Reset, Arm, Stop, GoTo, Devamp and related act
 
 ## Tutorial exercises
 
-Use the product workshops and sample show to test each operation at the desk. Educational references covering macOS, object audio and QLab-specific toolkits have different platform or feature requirements. [Lala Lai exercise](../workshops/README.md)
+Use the product workshops and sample show to test each operation at the desk. For a step-by-step walkthrough that follows these chapters in order, see [Follow the QLab tutorial path in Lala Lai](../cookbook/README.md#follow-the-qlab-tutorial-path-in-lala-lai). Educational references covering macOS, object audio and QLab-specific toolkits have different platform or feature requirements. [Lala Lai exercise](../workshops/README.md)
 
 - [Zero To Audio](https://qlab.app/docs/v5/tutorials/zero-to-audio/)
 - [Zero To Video](https://qlab.app/docs/v5/tutorials/zero-to-video/)
