@@ -1,4 +1,4 @@
-# Lala Lai — Project state as of 2026-12-04
+# Lala Lai — Project state as of 2026-12-08 (v1.4.39 published)
 
 Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
 for) before the first release was ever published, so no installed client or
@@ -7,6 +7,9 @@ started from is [FonograF/Lala Lai](https://github.com/FonograF/Lala Lai); the r
 is complete in identity and branding (product name, binary, bundle id
 `com.lalalai.show`, show extension `.lalalai`, OSC namespace `/lalalai/`,
 config dir `LalaLai`), and legacy `.lalalai`/`.wincue` documents still open.
+
+## Current version: 1.4.39 — see `docs/release-notes/1.4.3.md` … `1.4.39.md` for the
+per-version record (the condensed history below stops at 1.4.2).
 
 ## Current version: 1.4.2 — operator desk features (QLab 5/3 import depth, audio matrices and
 pitch-preserving rate, output regions and masks, fixture profiles, carts and cue-list windows,
@@ -324,7 +327,10 @@ this drift.
 ## Change history
 
 Condensed log — what each version changed and the key files. Bug entries keep the
-fix, not the full investigation.
+fix, not the full investigation. **1.4.3 → 1.4.39 are recorded per version in
+`docs/release-notes/` (1.4.30–1.4.39: nested enter groups, LADSPA hosting, simulated
+MJPEG camera, full OSC broadcast catalog, simulated-rig qualification, geometry
+import migration, LAN collaboration, patch mute/solo, UI parity audit).**
 
 ### 1.4.2 — renamed to Lala Lai; the desk grew past the cue list (2026-12-04)
 
