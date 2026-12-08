@@ -155,3 +155,33 @@ Work through QLab's own tutorial chapters in order; each row names the Lala Lai 
 ## Record a migration decision
 
 For a technique that depends on external software, record its name, version, license, operating system, message contract or media output, and the cue numbers that use it. Attach a reference recording or receiver trace where possible. A supported primitive such as OSC, MIDI or a Fade cue still needs the end-to-end exercise when a show also uses a tablet layout, AppleScript application control, Audio Unit instrument, Quartz Composer filter, Syphon output or a backup switch.
+
+
+## Mechanism translation — same recipe steps, Lala Lai control surface
+
+Every one of the 86 recipes above is covered by a row with a Lala Lai exercise.
+The recipes' *steps* run identically; only the control/scripting surface is
+swapped where QLab's version is macOS-only or third-party-licensed. This table is
+the swap map — apply it to any recipe row:
+
+| QLab mechanism (recipe tag) | Recipes using it | Lala Lai equivalent — same steps | Reference |
+| --- | --- | --- | --- |
+| AppleScript / UI scripting | 39 | The scripted action runs as an OSC command from the same cue: full QLab OSC dictionary (`/cue/...`, `/workspace/...`) plus plain-English UDP command words, so `tell application "QLab" to start cue X` becomes `/cue/X/start` (or `go X` over UDP). Script cues from QLab import disarmed with source in notes | [OSC](../automation/README.md) · [Automation](../automation/README.md) |
+| OSC control & queries | 26 | Native — identical addresses, plus live-timing reads (`timeStarted`, `timeRemaining`, `actionElapsed`, `actionDuration`), per-cue `/updates/{cueID}`, full 19-event broadcast catalog | [OSC](../automation/README.md) |
+| MIDI cues, MSC, MIDI file | 6 | Native — channel-voice commands, MSC, MIDI file playback, device selection / selective override | [MIDI](../midi/README.md) |
+| Hotkeys and triggers | 9 | Native — same hotkey model, wall-clock and timecode triggers, cue hotkeys | [Programming](../programming/README.md) |
+| TouchOSC / Lemur / Stream Deck / Companion / hardware buttons & encoders (External Tools) | 37 | Web remote — any browser on the LAN is the touch surface (carts, GO/pause/panic, faders); Companion/hardware talks the same OSC/UDP words the recipe uses; encoder/fader-bank recipes drive patch faders over OSC | [Remote control](#remote) · [OSC](../automation/README.md) |
+| Markers / slice markers / locate | 4 | Native — slice markers with names, locate, marker import/export | [Workshops](../workshops/README.md) |
+| Devamp | 2 | Native — devamp boundaries, successor firing into the next slice | [Programming](../programming/README.md) |
+| Carts | 3 | Native — cart windows, pads, chaining, open-in-new-window | [Standby / carts](../standby/README.md) |
+| Syphon to MadMapper / Vuo surface mapping | 2 | Cross-platform: `/stage.mjpeg` stage monitor + network camera URLs in; projection mapping via per-output warp/keystone | [Video](../video/README.md) |
+| Audio Units / VST instruments & plug-ins | 3 | LADSPA plug-in hosting (open-source equivalent) on cues, cue outputs, and device outputs, with control-port automation | [Audio](../audio/README.md) |
+| Calendar / spreadsheet generation of cues | 4 | Timecode/scheduled triggers + OSC/UDP batch commands from any spreadsheet via the same command words; review terminal for bulk programming edits with compare-and-set | [Automation](../automation/README.md) |
+| QLab Remote (iOS) | — | Web remote in any browser + LAN review client (`lala-lai-inspect review`) | [Remote control](#remote) |
+| Run QLab from anywhere (Workspace Correspondence) | 1 | LAN collaboration: review server binds all interfaces, per-workspace Bearer credentials, opt-in programming permissions | [Automation](../automation/README.md) |
+
+Net: 86/86 recipes have a shipped Lala Lai path. The only intentional deltas are
+the scripting *surface* (OSC/UDP/web instead of AppleScript), the plug-in *format*
+(LADSPA instead of AU/VST3), and video I/O (stage monitor / network URLs instead
+of Syphon/NDI SDKs) — the recipe steps, cue structures, and operator flows are
+unchanged.
