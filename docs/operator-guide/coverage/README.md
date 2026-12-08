@@ -140,6 +140,8 @@ Inspect a saved file with MCP or approve a gated action locally. An allowlisted 
 - [OSC Queries](https://qlab.app/docs/v5/scripting/osc-queries/)
 - [QLab's AppleScript Dictionary](https://qlab.app/docs/v5/scripting/applescript-dictionary-v5/)
 - [Script Cues](https://qlab.app/docs/v5/scripting/script-cues/)
+
+  - Script Cues run natively on macOS: set the cue's **Language** to **AppleScript** and the source runs via `osascript` (QLab parity); the default **Shell command** language runs any executable with pre-split arguments on every platform. AppleScript cues in a show opened on Windows/Linux warn and skip.
 - [Parameter Reference](https://qlab.app/docs/v5/scripting/parameter-reference/)
 - [OSC and Scripting Examples](https://qlab.app/docs/v5/scripting/examples/)
 

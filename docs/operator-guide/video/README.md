@@ -17,6 +17,10 @@ Use a spare display and a short video with a visible subject. This exercise chec
 
 A port assignment identifies the computer connection, including the hub path. Confirm the physical camera at that connection. Check Workspace verifies that local input paths resolve to V4L2 nodes. Use the rehearsal display to check permissions, the selected capture stream, framing and latency. A Network URL is saved as authored and needs its own end-to-end rehearsal. [QLab Camera cues and input checks](https://qlab.app/docs/v5/video/camera-cues/)
 
+## Send and receive video over Syphon (macOS)
+
+On a Mac, Lala Lai speaks real Syphon (the open-source framework core is vendored in `vendor/syphon`). **Out:** open Preferences → Outputs and give an output a **Syphon** server name — every other Syphon app (Resolume, MadMapper, another Lala Lai desk) sees that output as a source and receives its finished surface each frame. **In:** a Camera cue's **Stream URL** accepts `syphon://<uuid>` — pick a visible server from the **Syphon source** list in the Camera tab instead of typing a URL. On Windows/Linux the same cues use the cross-platform paths: any RTSP/HTTP/MJPEG network URL in, and the `/stage.mjpeg` stage monitor out. [QLab Syphon](https://qlab.app/docs/v5/video/syphon/)
+
 ## Move a picture across the stage
 
 1. On a spare output, place a rehearsal still on an Image cue. A small high-contrast subject makes it easy to see the edge against black. In **Geometry**, use a scale of `0.5`, set X to `-0.35`, and leave Y at `0`. Start the cue and check that the subject is left of centre.
