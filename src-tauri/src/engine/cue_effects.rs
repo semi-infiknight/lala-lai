@@ -36,9 +36,11 @@ pub(crate) enum CueEffect {
         gain_db: f32,
         q: f32,
     },
-    /// A license-free third-party LADSPA plug-in (`.so`/`.dll`/`.dylib`) —
-    /// the cross-platform answer to Audio Unit / VST3. `controls` maps to the
-    /// plug-in's control input ports in order.
+    /// A third-party audio plug-in insert. `library` is a LADSPA shared library
+    /// path (`.so`/`.dll`/`.dylib`) — the cross-platform, license-free answer to
+    /// Audio Unit / VST3 — or, on macOS, an `au:<subtype>:<manufacturer>` id that
+    /// hosts the real Audio Unit. `controls` maps to the plug-in's control input
+    /// ports / parameters in order.
     External {
         #[serde(default = "Uuid::new_v4")]
         id: Uuid,
@@ -268,9 +270,9 @@ impl ParameterAutomation {
     }
 }
 
-/// One external (LADSPA) plug-in insert with its live control values.  Each
-/// control port can carry a [`PluginParamAutomation`] so a Fade can sweep any
-/// plug-in parameter, not just the native filter/EQ parameters.
+/// One external plug-in (LADSPA, or Audio Unit on macOS) insert with its live
+/// control values.  Each control port can carry a [`PluginParamAutomation`] so a
+/// Fade can sweep any plug-in parameter, not just the native filter/EQ parameters.
 pub(super) struct PluginStage {
     id: Uuid,
     library: String,
@@ -328,13 +330,14 @@ impl CueEffects {
                 effect,
             })
             .collect();
-        // External LADSPA plug-ins load through the shared instance cache;
-        // a library that fails to load is skipped with a log, not an error.
+        // External plug-ins (LADSPA, or a native Audio Unit on macOS via an
+        // `au:…` id) load through the shared instance cache; one that fails to
+        // load is skipped with a log, not an error.
         let mut plugins = Vec::new();
         for effect in effects.iter().filter(|effect| active(effect)) {
             if let CueEffect::External { id, library, label, controls, .. } = effect {
-                if let Err(error) = super::ladspa::instance_for(library, label, sample_rate) {
-                    log::warn!("[ladspa] cannot load {library}#{label}: {error}");
+                if let Err(error) = super::external_instance_for(library, label, sample_rate, channels) {
+                    log::warn!("[external] cannot load {library}#{label}: {error}");
                     continue;
                 }
                 let automation: Box<[Option<PluginParamAutomation>]> = controls
@@ -468,7 +471,7 @@ impl CueEffects {
                     *control = param.value as f32;
                 }
             }
-            let _ = super::ladspa::run_shared(&plugin.library, &plugin.label, &plugin.controls, frame, self.channels);
+            let _ = super::external_run_shared(&plugin.library, &plugin.label, &plugin.controls, frame, self.channels);
         }
         if self.automating {
             for stage in &mut self.stages {
@@ -517,6 +520,41 @@ mod tests {
             controls: vec![0.5],
         }], 2, 48_000);
         assert!(chain.is_none(), "disabled-only chain builds nothing");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn native_audio_unit_runs_in_the_cue_chain_on_macos() {
+        // Apple's High Pass filter (au:hpas:appl), cutoff parameter 0 at 8 kHz,
+        // must crush a 100 Hz tone at 48 kHz — the AU path inside CueEffects.
+        let effect = CueEffect::External {
+            id: Uuid::new_v4(),
+            enabled: true,
+            library: "au:hpas:appl".into(),
+            label: "Apple High Pass".into(),
+            controls: vec![8_000.0],
+        };
+        let mut chain = CueEffects::for_static_chain(&[effect], 2, 48_000)
+            .expect("the AU insert loads on macOS");
+        let mut frame = [0.0f32; 4800 * 2];
+        for sample in 0..4800 {
+            let value = (2.0 * std::f32::consts::PI * 100.0 * sample as f32 / 48_000.0).sin() * 0.8;
+            frame[sample * 2] = value;
+            frame[sample * 2 + 1] = value;
+        }
+        let input_rms = (frame.iter().map(|s| f64::from(*s) * f64::from(*s)).sum::<f64>() / frame.len() as f64).sqrt();
+        for chunk in frame.chunks_exact_mut(2 * 512) {
+            chain.prepare(48_000);
+            chain.process(chunk);
+            chain.finish_buffer();
+        }
+        // Steady state only: skip the first half where the filter transient lives.
+        let tail = &frame[frame.len() / 2..];
+        let output_rms = (tail.iter().map(|s| f64::from(*s) * f64::from(*s)).sum::<f64>() / tail.len() as f64).sqrt();
+        assert!(
+            output_rms < input_rms * 0.35,
+            "8 kHz high-pass AU must attenuate a 100 Hz sine: in {input_rms} out {output_rms}"
+        );
     }
 
     #[test]

@@ -5,9 +5,15 @@ fn main() {
 
     // macOS: the GL output path creates/manages its own NSWindow via raw `msg_send!`
     // (engine/output_engine/macos_window.rs), so AppKit must be linked. Foundation is
-    // pulled in transitively by objc2-foundation.
+    // pulled in transitively by objc2-foundation. The Audio Unit host
+    // (engine/audio_unit.rs) drives the public AudioUnit C API, which lives in
+    // AudioUnit/AudioToolbox; CFString handling needs CoreFoundation.
     if target_os == "macos" {
         println!("cargo::rustc-link-lib=framework=AppKit");
+        println!("cargo::rustc-link-lib=framework=AudioUnit");
+        println!("cargo::rustc-link-lib=framework=AudioToolbox");
+        println!("cargo::rustc-link-lib=framework=CoreAudio");
+        println!("cargo::rustc-link-lib=framework=CoreFoundation");
     }
 
     // Copy libmpv-2.dll next to the compiled binary so it can be loaded at runtime.

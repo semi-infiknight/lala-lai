@@ -408,7 +408,18 @@ type CueEffectFilter = {
 
 export type CueEffect =
   | (CueEffectFilter & { kind: "high_pass" | "low_pass" })
-  | (CueEffectFilter & { kind: "peak"; gain_db: number; q: number });
+  | (CueEffectFilter & { kind: "peak"; gain_db: number; q: number })
+  | {
+      kind: "external";
+      id: string;
+      enabled: boolean;
+      /** LADSPA library path, or `au:<subtype>:<manufacturer>` for a native
+       *  Audio Unit on macOS. */
+      library: string;
+      label: string;
+      /** Control input ports / AU parameters, in order. */
+      controls: number[];
+    };
 
 export interface AudioCueData extends CueSummary {
   notes: string;

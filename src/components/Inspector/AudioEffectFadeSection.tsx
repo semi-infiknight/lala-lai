@@ -12,12 +12,14 @@ function effectOptionValue(effect: CueEffect): string {
   return `${effect.kind === "peak" ? "eq_gain" : "cutoff"}:${effect.id}`;
 }
 
+type NativeFilter = Extract<CueEffect, { kind: "high_pass" | "low_pass" | "peak" }> & { slot: number };
+
 export function AudioEffectFadeSection({ targetId, destination, onChange }: {
   targetId?: string;
   destination: Destination | null;
   onChange: (destination: Destination | null) => void;
 }) {
-  const [loaded, setLoaded] = useState<{ id: string; filters: (CueEffect & { slot: number })[] }>();
+  const [loaded, setLoaded] = useState<{ id: string; filters: NativeFilter[] }>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -29,7 +31,8 @@ export function AudioEffectFadeSection({ targetId, destination, onChange }: {
       if (mounted) {
         const filters = ("audio_effects" in target ? target.audio_effects ?? [] : [])
           .map((effect, index) => ({ ...effect, slot: index + 1 }))
-          .filter(effect => effect.enabled);
+          // External plug-in inserts have no cutoff/EQ parameter to fade here.
+          .filter((effect): effect is NativeFilter => effect.enabled && effect.kind !== "external");
         setLoaded({ id: targetId, filters });
       }
     }).catch(() => {

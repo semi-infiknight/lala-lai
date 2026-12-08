@@ -2047,6 +2047,14 @@ pub fn ladspa_list_plugins(path: String) -> Result<Vec<crate::engine::ladspa::Pl
     crate::engine::ladspa::list_plugins(&path)
 }
 
+/// List every installed Audio Unit (effect / music effect) on this Mac, with
+/// its parameters. macOS only — other platforms return an empty list and the
+/// cue picker offers LADSPA plug-ins instead.
+#[tauri::command]
+pub fn audio_unit_list() -> Vec<crate::engine::audio_unit_list::AudioUnitInfo> {
+    crate::engine::audio_unit_list::list()
+}
+
 /// Monitor a trimmed clip independently of cue execution and the live mixer.
 /// Audio and Video cues audition their own decoded media (a video's
 /// soundtrack); a Group auditions its loaded Audio/Video children mixed.

@@ -15,6 +15,8 @@ pub mod audio_input;
 pub mod camera_enum;
 pub(crate) mod cue_effects;
 pub mod ladspa;
+#[cfg(target_os = "macos")]
+pub(crate) mod audio_unit;
 mod patch_effects;
 pub mod device_manager;
 pub mod timecode_types;
@@ -58,3 +60,82 @@ pub use engine_traits::{AudioEngineApi, DmxEngineApi, OutputEngineApi};
 pub use osc_patch::OscPatch;
 pub use osc_server::OscServer;
 pub use output_engine::OutputEngine;
+
+/// Cross-platform facade for the Audio Unit picker command: on macOS it
+/// delegates to the native host, elsewhere it reports an empty list (the cue
+/// picker then offers LADSPA plug-ins instead).
+pub mod audio_unit_list {
+    #[cfg(target_os = "macos")]
+    pub use super::audio_unit::{list_audio_units as list, AudioUnitInfo, AudioUnitParameter};
+
+    #[cfg(not(target_os = "macos"))]
+    mod imp {
+        #[derive(Debug, Clone, serde::Serialize)]
+        pub struct AudioUnitParameter {
+            pub id: u32,
+            pub name: String,
+            pub min: f32,
+            pub max: f32,
+            pub default: f32,
+        }
+        #[derive(Debug, Clone, serde::Serialize)]
+        pub struct AudioUnitInfo {
+            pub id: String,
+            pub name: String,
+            pub version: String,
+            pub manufacturer: String,
+            pub parameters: Vec<AudioUnitParameter>,
+        }
+        pub fn list() -> Vec<AudioUnitInfo> {
+            Vec::new()
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    pub use imp::*;
+}
+
+/// True when a cue's `library` string names an Audio Unit (`au:…`) rather than a
+/// LADSPA library path.
+pub(crate) fn is_external_audio_unit(library: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        audio_unit::is_audio_unit(library)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        library.starts_with("au:")
+    }
+}
+
+/// Load the shared external plug-in instance for a cue `External` insert.
+/// `au:…` ids route to the native Audio Unit host on macOS (and fail with a
+/// clear message elsewhere); anything else is a LADSPA library path.
+pub(crate) fn external_instance_for(library: &str, label: &str, sample_rate: u32, channels: usize) -> Result<(), String> {
+    if is_external_audio_unit(library) {
+        #[cfg(target_os = "macos")]
+        {
+            return audio_unit::instance_for(library, label, sample_rate, channels);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            return Err("Audio Units are macOS-only — use a LADSPA plug-in on this platform".into());
+        }
+    }
+    let _ = channels;
+    ladspa::instance_for(library, label, sample_rate)
+}
+
+/// Run the shared external plug-in instance over an interleaved frame.
+pub(crate) fn external_run_shared(library: &str, label: &str, controls: &[f32], frame: &mut [f32], channels: usize) -> Result<(), String> {
+    if is_external_audio_unit(library) {
+        #[cfg(target_os = "macos")]
+        {
+            return audio_unit::run_shared(library, label, controls, frame, channels);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            return Err("Audio Units are macOS-only".into());
+        }
+    }
+    ladspa::run_shared(library, label, controls, frame, channels)
+}

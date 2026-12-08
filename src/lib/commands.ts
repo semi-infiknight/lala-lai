@@ -320,6 +320,22 @@ export interface LadspaPluginInfo {
 }
 export const ladspaListPlugins = (path: string) =>
   invoke<LadspaPluginInfo[]>("ladspa_list_plugins", { path });
+export interface AudioUnitParameterInfo {
+  id: number;
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+}
+export interface AudioUnitInfo {
+  id: string;
+  name: string;
+  version: string;
+  manufacturer: string;
+  parameters: AudioUnitParameterInfo[];
+}
+/** Installed Audio Units (macOS only; empty list elsewhere). */
+export const audioUnitList = () => invoke<AudioUnitInfo[]>("audio_unit_list");
 export const identifyOutputScreen = (screenIndex: number | null, outputId?: string | null) =>
   invoke<void>("identify_output_screen", { screenIndex, outputId: outputId ?? null });
 export interface OutputMaskImagePreview {
