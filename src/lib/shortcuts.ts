@@ -1,4 +1,6 @@
 const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+/** True when the app runs on macOS (WebView reports a Mac platform string). */
+export const isMac = mac;
 export const modifierLabel = mac ? "Cmd" : "Ctrl";
 
 export function commandModifier(event: KeyboardEvent) {

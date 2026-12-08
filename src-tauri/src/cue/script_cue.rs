@@ -1,8 +1,11 @@
 //! [`ScriptCue`] — runs an external command or script when triggered.
 //!
-//! QLab's Script Cue runs AppleScript; Lala Lai is cross-platform, so it runs a
-//! plain executable with arguments instead — the portable equivalent, and the
-//! one that reaches `ffmpeg`, `curl`, a Python script or a `.bat` alike.
+//! QLab's Script Cue runs AppleScript; Lala Lai is cross-platform, so by default
+//! it runs a plain executable with arguments — the portable equivalent, and the
+//! one that reaches `ffmpeg`, `curl`, a Python script or a `.bat` alike. On macOS
+//! the cue can instead carry **AppleScript** (QLab parity), executed through
+//! `/usr/bin/osascript`; shows containing AppleScript cues still load everywhere,
+//! they just warn and skip on non-macOS platforms.
 //!
 //! The process is spawned on a **background thread** and never waited on by the
 //! caller: a GO must not block the show while a script runs. Output is captured
@@ -11,10 +14,11 @@
 //! it cannot outlive the show.
 
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -27,6 +31,23 @@ use super::{
 /// Default kill deadline; long enough for a real task, short enough that a hung
 /// process cannot linger for a whole performance.
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+
+/// What the cue's `command` text actually is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScriptLanguage {
+    /// `command` is an executable, `args` its pre-split arguments (portable).
+    Shell,
+    /// `command` is AppleScript source, run via `osascript` on macOS (QLab parity).
+    #[serde(rename = "applescript")]
+    AppleScript,
+}
+
+impl Default for ScriptLanguage {
+    fn default() -> Self {
+        Self::Shell
+    }
+}
 
 /// A cue that runs an external command when triggered.
 pub struct ScriptCue {
@@ -41,10 +62,13 @@ pub struct ScriptCue {
     post_wait: Duration,
     started_at: Option<Instant>,
 
-    /// Executable to run. Empty = the cue does nothing.
+    /// What `command` holds: an executable (shell) or AppleScript source.
+    pub language: ScriptLanguage,
+    /// Executable to run (shell) or AppleScript source (macOS). Empty = the cue
+    /// does nothing.
     pub command: String,
     /// Arguments, already split — no shell is involved, so a path with spaces
-    /// is one argument and needs no quoting.
+    /// is one argument and needs no quoting. Unused for AppleScript.
     pub args: Vec<String>,
     /// Working directory. `None` = inherit the app's.
     pub working_dir: Option<PathBuf>,
@@ -67,6 +91,7 @@ impl ScriptCue {
             pre_wait: Duration::ZERO,
             post_wait: Duration::ZERO,
             started_at: None,
+            language: ScriptLanguage::Shell,
             command: String::new(),
             args: Vec::new(),
             working_dir: None,
@@ -82,6 +107,31 @@ impl Default for ScriptCue {
     }
 }
 
+/// Log one line of child output; `stream` is "out" or "err".
+fn log_child_line(label: &str, stream: &str, line: &str) {
+    if stream == "err" {
+        log::warn!("[script] {label} {stream}: {line}");
+    } else {
+        log::info!("[script] {label} {stream}: {line}");
+    }
+}
+
+/// Drain a child's pipe on its own thread so a chatty script can never block on
+/// a full pipe buffer while the waiter polls `try_wait`.
+fn drain_pipe<R: std::io::Read + Send + 'static>(label: String, stream: &'static str, pipe: R) {
+    let _ = std::thread::Builder::new()
+        .name(format!("lala-lai-script-{stream}"))
+        .spawn(move || {
+            use std::io::{BufRead, BufReader};
+            for line in BufReader::new(pipe).lines() {
+                match line {
+                    Ok(line) => log_child_line(&label, stream, &line),
+                    Err(_) => break,
+                }
+            }
+        });
+}
+
 /// Spawn `command` on a detached thread, logging what it did.
 ///
 /// Separated from the cue so it is testable without a cue, and so the spawn
@@ -93,7 +143,9 @@ fn run_detached(label: String, command: String, args: Vec<String>, dir: Option<P
         .name("lala-lai-script-cue".into())
         .spawn(move || {
             let mut cmd = Command::new(&command);
-            cmd.args(&args);
+            cmd.args(&args)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
             if let Some(d) = dir {
                 cmd.current_dir(d);
             }
@@ -104,6 +156,12 @@ fn run_detached(label: String, command: String, args: Vec<String>, dir: Option<P
                     return;
                 }
             };
+            if let Some(stdout) = child.stdout.take() {
+                drain_pipe(label.clone(), "out", stdout);
+            }
+            if let Some(stderr) = child.stderr.take() {
+                drain_pipe(label.clone(), "err", stderr);
+            }
 
             let deadline = (timeout_ms > 0).then(|| Instant::now() + Duration::from_millis(timeout_ms));
             loop {
@@ -137,6 +195,33 @@ fn run_detached(label: String, command: String, args: Vec<String>, dir: Option<P
         .unwrap_or_else(|e| log::error!("[script] {spawn_label}: could not spawn thread: {e}"));
 }
 
+impl ScriptCue {
+    /// The `(executable, args)` a GO actually spawns, or `None` when there is
+    /// nothing to run (empty source, or AppleScript off macOS). Pure, so the
+    /// platform routing is unit-testable.
+    fn effective_command(&self) -> Option<(String, Vec<String>)> {
+        let source = self.command.trim();
+        if source.is_empty() {
+            return None;
+        }
+        match self.language {
+            ScriptLanguage::Shell => Some((self.command.clone(), self.args.clone())),
+            ScriptLanguage::AppleScript => {
+                #[cfg(target_os = "macos")]
+                {
+                    // One `-e` argument carries the whole script — no shell, so
+                    // quotes and newlines in the AppleScript need no escaping.
+                    Some(("/usr/bin/osascript".to_string(), vec!["-e".to_string(), self.command.clone()]))
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    None
+                }
+            }
+        }
+    }
+}
+
 impl Cue for ScriptCue {
     inherit_playback_fields!(state, started_at);
 
@@ -161,11 +246,18 @@ impl Cue for ScriptCue {
         self.started_at = Some(Instant::now());
         context.emit(CueEvent::ActionStarted { cue_id: self.id });
 
-        if !self.command.trim().is_empty() {
+        if self.command.trim().is_empty() {
+            // Nothing to run — the cue still completes (fire-and-forget).
+        } else if self.language == ScriptLanguage::AppleScript && cfg!(not(target_os = "macos")) {
+            log::warn!(
+                "[script] {}: AppleScript cues run only on macOS — skipped on this platform",
+                self.name
+            );
+        } else if let Some((command, args)) = self.effective_command() {
             run_detached(
                 self.name.clone(),
-                self.command.clone(),
-                self.args.clone(),
+                command,
+                args,
                 self.working_dir.clone(),
                 self.timeout_ms,
             );
@@ -219,8 +311,13 @@ impl Cue for ScriptCue {
         use crate::cue::validation::CueIssue;
         let mut issues = Vec::new();
         if self.command.trim().is_empty() {
-            issues.push(CueIssue::warning("Script Cue has no command — it will do nothing"));
+            issues.push(CueIssue::warning("Script Cue has no script — it will do nothing"));
             return issues;
+        }
+        if self.language == ScriptLanguage::AppleScript && cfg!(not(target_os = "macos")) {
+            issues.push(CueIssue::warning(
+                "AppleScript script cues run only on macOS — they are skipped on this platform",
+            ));
         }
         issues
     }
@@ -229,18 +326,21 @@ impl Cue for ScriptCue {
         use crate::cue::validation::{CueIssue, ValidationFile};
         let mut files = Vec::new();
         if self.command.trim().is_empty() { return files; }
+        // AppleScript source is not a path — only shell commands are checked.
         let path = std::path::Path::new(&self.command);
-        if path.is_absolute() {
+        if self.language == ScriptLanguage::Shell && path.is_absolute() {
             files.push(ValidationFile {
                 path: path.to_owned(), report_when_present: false,
                 issue: CueIssue::warning("Script command not found at that path"),
             });
         }
-        if let Some(dir) = self.working_dir.as_ref().filter(|dir| !dir.as_os_str().is_empty()) {
-            files.push(ValidationFile {
-                path: dir.clone(), report_when_present: false,
-                issue: CueIssue::warning("Script working directory not found"),
-            });
+        if self.language == ScriptLanguage::Shell {
+            if let Some(dir) = self.working_dir.as_ref().filter(|dir| !dir.as_os_str().is_empty()) {
+                files.push(ValidationFile {
+                    path: dir.clone(), report_when_present: false,
+                    issue: CueIssue::warning("Script working directory not found"),
+                });
+            }
         }
         files
     }
@@ -257,6 +357,7 @@ impl Cue for ScriptCue {
             "pre_wait_ms": self.pre_wait.as_millis() as u64,
             "post_wait_ms": self.post_wait.as_millis() as u64,
             "continue_mode": self.continue_mode,
+            "language": self.language,
             "command": self.command,
             "args": self.args,
             "working_dir": self.working_dir.as_ref().map(|p| p.to_string_lossy().into_owned()),
@@ -307,6 +408,11 @@ impl CueFactory for ScriptCueFactory {
         if let Some(c) = value.get("color") {
             if let Ok(color) = serde_json::from_value(c.clone()) {
                 cue.color = color;
+            }
+        }
+        if let Some(lang) = value.get("language") {
+            if let Ok(lang) = serde_json::from_value(lang.clone()) {
+                cue.language = lang;
             }
         }
         if let Some(s) = value.get("command").and_then(|v| v.as_str()) {
@@ -375,6 +481,65 @@ mod tests {
         // Arguments stay split: no shell, so a space is not a separator.
         assert_eq!(json["args"][1], "in put.mov");
         assert_eq!(json["timeout_ms"], 5_000);
+        // Shell is the default and round-trips.
+        assert_eq!(json["language"], "shell");
+    }
+
+    #[test]
+    fn applescript_language_roundtrips_and_defaults_to_shell() {
+        let factory = ScriptCueFactory;
+        let mut cue = ScriptCue::new();
+        cue.language = ScriptLanguage::AppleScript;
+        cue.command = "tell application \"Finder\" to activate".into();
+        let json = factory.from_json(cue.serialize()).unwrap().serialize();
+        assert_eq!(json["language"], "applescript");
+        assert_eq!(json["command"], "tell application \"Finder\" to activate");
+        // Old shows have no "language" key — they stay shell cues.
+        let legacy = factory.from_json(json!({ "command": "ffmpeg" })).unwrap().serialize();
+        assert_eq!(legacy["language"], "shell");
+    }
+
+    #[test]
+    fn applescript_resolves_to_osascript_on_macos_only() {
+        let mut cue = ScriptCue::new();
+        cue.language = ScriptLanguage::AppleScript;
+        cue.command = "return 1 + 1".into();
+        let resolved = cue.effective_command();
+        #[cfg(target_os = "macos")]
+        {
+            let (command, args) = resolved.expect("osascript on macOS");
+            assert_eq!(command, "/usr/bin/osascript");
+            assert_eq!(args, vec!["-e".to_string(), "return 1 + 1".to_string()]);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            assert!(resolved.is_none(), "AppleScript is skipped off macOS");
+            let issues = cue.validate(&empty_ctx());
+            assert!(issues.iter().any(|i| i.message.contains("macOS")), "{issues:?}");
+        }
+    }
+
+    #[test]
+    fn shell_language_passes_the_command_through_untouched() {
+        let mut cue = ScriptCue::new();
+        cue.command = "ffmpeg".into();
+        cue.args = vec!["-version".into()];
+        let (command, args) = cue.effective_command().unwrap();
+        assert_eq!(command, "ffmpeg");
+        assert_eq!(args, vec!["-version".to_string()]);
+        assert!(ScriptCue::new().effective_command().is_none(), "empty = nothing to run");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn osascript_exists_and_runs_a_trivial_script() {
+        // The AppleScript path depends on the system osascript binary.
+        let output = std::process::Command::new("/usr/bin/osascript")
+            .args(["-e", "return 40 + 2"])
+            .output()
+            .expect("osascript should exist on macOS");
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "42");
     }
 
     #[test]

@@ -198,6 +198,9 @@ export interface MidiFileCueData extends CueSummary {
  *  path containing spaces is one argument and needs no quoting. */
 export interface ScriptCueData extends CueSummary {
   notes: string;
+  /** `shell` = `command` is an executable with pre-split `args` (portable);
+   *  `applescript` = `command` is AppleScript source, run via `osascript` on macOS. */
+  language?: "shell" | "applescript";
   command: string;
   args: string[];
   working_dir: string | null;
