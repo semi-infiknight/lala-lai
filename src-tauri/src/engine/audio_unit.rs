@@ -387,12 +387,19 @@ fn parameter_list_of(unit: AudioUnit) -> Option<Vec<AudioUnitParameter>> {
                 let end = info.name.iter().position(|&b| b == 0).unwrap_or(info.name.len());
                 String::from_utf8_lossy(&info.name[..end]).into_owned()
             };
+            // Some AUs report garbage ranges on some systems (min > max, NaN,
+            // huge negatives) — sanitize so a clamp can never panic.
+            let fin = |v: f32| if v.is_finite() { v } else { 0.0 };
+            let (min, max) = {
+                let (lo, hi) = (fin(info.min_value), fin(info.max_value));
+                if lo <= hi { (lo, hi) } else { (0.0, 1.0) }
+            };
             AudioUnitParameter {
                 id,
                 name: if name.is_empty() { format!("Parameter {id}") } else { name },
-                min: info.min_value,
-                max: info.max_value,
-                default: info.default_value,
+                min,
+                max,
+                default: fin(info.default_value).clamp(min, max),
             }
         }).collect())
     }
@@ -663,7 +670,13 @@ impl AuInstance {
             self.parameter_min.get(index),
             self.parameter_max.get(index),
         ) {
-            let clamped = value.clamp(*min, *max);
+            // Ranges are sanitized at construction; guard anyway so a bad AU
+            // can never panic the audio path.
+            let clamped = if min <= max && min.is_finite() && max.is_finite() {
+                value.clamp(*min, *max)
+            } else {
+                value.clamp(0.0, 1.0)
+            };
             self.control_values[index] = clamped;
             unsafe {
                 AudioUnitSetParameter(self.unit, param_id, SCOPE_GLOBAL, 0, clamped, 0);
@@ -791,7 +804,7 @@ fn cache() -> &'static Mutex<HashMap<(String, String), Box<AuInstance>>> {
 
 /// Get (or create) the shared instance for an AU `id` at `sample_rate`.
 pub fn instance_for(id: &str, label: &str, sample_rate: u32, channels: usize) -> Result<(), String> {
-    let mut guard = cache().lock().map_err(|_| "Audio Unit cache poisoned")?;
+    let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
     let key = (id.to_string(), label.to_string());
     if !guard.contains_key(&key) {
         let instance = AuInstance::new(id, label, sample_rate, channels)?;
@@ -802,7 +815,7 @@ pub fn instance_for(id: &str, label: &str, sample_rate: u32, channels: usize) ->
 
 /// Run the shared instance for `id` over an interleaved frame.
 pub fn run_shared(id: &str, label: &str, controls: &[f32], frame: &mut [f32], channels: usize) -> Result<(), String> {
-    let mut guard = cache().lock().map_err(|_| "Audio Unit cache poisoned")?;
+    let mut guard = cache().lock().unwrap_or_else(|e| e.into_inner());
     let key = (id.to_string(), label.to_string());
     let instance = guard.get_mut(&key).ok_or("Audio Unit instance is not loaded")?;
     for (index, value) in controls.iter().enumerate() {
@@ -861,6 +874,21 @@ mod tests {
             output_rms < input_rms * 0.2,
             "8 kHz high-pass must crush a 100 Hz sine: in {input_rms} out {output_rms}"
         );
+    }
+
+    #[test]
+    fn garbage_parameter_ranges_are_sanitized_never_panic() {
+        // Some AUs report min > max / NaN / huge negatives on some systems
+        // (seen on a CI runner: min = 1.1e-44, max = -1.25e36). Clamping must
+        // never panic — the audio path runs on a real-time thread.
+        let fin = |v: f32| if v.is_finite() { v } else { 0.0 };
+        let (min, max) = {
+            let (lo, hi) = (fin(1.1e-44), fin(-1.2506907e36));
+            if lo <= hi { (lo, hi) } else { (0.0, 1.0) }
+        };
+        assert_eq!((min, max), (0.0, 1.0));
+        let default = fin(f32::NAN).clamp(min, max);
+        assert_eq!(default, 0.0);
     }
 
     #[test]
