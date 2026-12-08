@@ -484,6 +484,10 @@ pub struct DisplayPreferences {
     /// off the audience's screen.
     #[serde(default)]
     pub timer_output: Option<uuid::Uuid>,
+
+    /// Syphon server name publishing the main output's surface (macOS only).
+    #[serde(default)]
+    pub main_syphon: Option<String>,
 }
 
 impl DisplayPreferences {
@@ -509,6 +513,7 @@ impl Default for DisplayPreferences {
             cue_color_style:    CueColorStyle::default(),
             output_transform:   crate::engine::output_engine::OutputTransform::default(),
             timer_output:       None,
+            main_syphon:        None,
         }
     }
 }

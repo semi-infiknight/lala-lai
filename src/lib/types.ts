@@ -1513,6 +1513,15 @@ export interface VideoOutputInfo {
   /** Monitor index (0 = primary); null = a floating window. */
   screen: number | null;
   transform: OutputTransform;
+  /** Syphon server name publishing this output (macOS only; null = off). */
+  syphon: string | null;
+}
+
+/** One visible Syphon server on this Mac (macOS only). */
+export interface SyphonServerInfo {
+  uuid: string;
+  name: string;
+  app: string;
 }
 
 export interface StageSnapshot {

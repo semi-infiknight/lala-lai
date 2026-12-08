@@ -96,7 +96,7 @@ use commands::{
         add_video_output, apply_output_split, capture_stage_snapshot, delete_video_output, export_projection_chart,
         get_output_mask_image, get_output_split_setup, list_video_outputs, rename_video_output,
         open_stage_monitor, read_stage_monitor, read_stage_preview, set_output_mask_image, set_stage_preview,
-        set_video_output_screen,
+        set_video_output_screen, set_video_output_syphon, syphon_list_servers,
     },
     settings_transfer_cmds::{apply_workspace_settings, export_settings_file, get_settings_snapshot, read_settings_file},
     preferences_cmds::{
@@ -645,6 +645,8 @@ pub fn run() {
             add_video_output,
             rename_video_output,
             set_video_output_screen,
+            set_video_output_syphon,
+            syphon_list_servers,
             delete_video_output,
             list_camera_devices,
             preview_cue,

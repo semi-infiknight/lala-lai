@@ -111,6 +111,8 @@ fn init_shared_globals(status_tx: &Sender<OutputStatus>) {
 pub struct OutputsConfig {
     pub main_screen: Option<u32>,
     pub main_transform: OutputTransform,
+    /// Syphon server name publishing the main output (macOS; `None` = off).
+    pub main_syphon: Option<String>,
     pub mask_images: HashMap<OutputId, MaskImage>,
     pub extras: Vec<OutputConfig>,
     /// The output that shows the on-output timer (`None` = the main one).
@@ -159,6 +161,15 @@ impl OutputsConfig {
                 .find(|c| c.id == output)
                 .map(|c| c.transform)
                 .unwrap_or_default()
+        }
+    }
+
+    /// Syphon server name publishing `output` (`None` = off).
+    fn syphon_of(&self, output: OutputId) -> Option<String> {
+        if output == MAIN_OUTPUT {
+            self.main_syphon.clone()
+        } else {
+            self.extras.iter().find(|c| c.id == output).and_then(|c| c.syphon.clone())
         }
     }
 
@@ -595,6 +606,7 @@ impl OutputEngine {
         };
         for output in dropped {
             crate::health::clear(&screen_alert_id(output.id));
+            crate::engine::set_output_syphon_server(output.id, None);
             log::info!("[output] '{}' left the show — closing it", output.name());
             lifecycle::destroy_in_background(output);
         }
@@ -603,6 +615,7 @@ impl OutputEngine {
             output.set_name(&config.name_of(output.id));
             apply_transform(&output, &config.transform_of(output.id));
             output.set_mask_image(config.mask_images.get(&output.id).cloned());
+            crate::engine::set_output_syphon_server(output.id, config.syphon_of(output.id));
             let moved = output.id != MAIN_OUTPUT
                 && previous.has_extra(output.id)
                 && previous.screen_of(output.id) != config.screen_of(output.id);
@@ -2019,6 +2032,7 @@ mod config_tests {
             main_screen: Some(1),
             mask_images: HashMap::new(),
             main_transform: OutputTransform { rotation: 0.5, ..OutputTransform::default() },
+            main_syphon: None,
             extras: vec![extra.clone()],
             timer_output: None,
         };

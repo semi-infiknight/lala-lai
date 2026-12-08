@@ -16,7 +16,9 @@ import {
   listVideoScreens,
   renameVideoOutput,
   setVideoOutputScreen,
+  setVideoOutputSyphon,
 } from "../../lib/commands";
+import { isMac } from "../../lib/shortcuts";
 import { Select } from "../common/Select";
 import type { OutputSplitSetup } from "../../lib/commands";
 import { OutputSplitEditor } from "./OutputSplitEditor";
@@ -132,6 +134,23 @@ function OutputRow({
           {screenOptions(screens)}
         </Select>
       </div>
+      {isMac && (
+        <input
+          style={{ ...inputStyle, width: 130 }}
+          defaultValue={output.syphon ?? ""}
+          key={`syphon-${output.id}-${output.syphon ?? ""}`}
+          placeholder="Syphon off"
+          title="Publish this output as a Syphon server (macOS) — other apps see it under this name"
+          onClick={(e) => e.stopPropagation()}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (v === (output.syphon ?? "")) return;
+            run(setVideoOutputSyphon(output.id, v === "" ? null : v));
+          }}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          aria-label="Syphon server name"
+        />
+      )}
       <button
         title="Flash this output's name on its screen"
         style={buttonStyle}

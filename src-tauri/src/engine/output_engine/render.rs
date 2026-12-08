@@ -318,6 +318,12 @@ fn render_thread_main(
     let mut capture_target = None;
     let mut capture_pack = None;
     let mut stage_readback: Option<StageReadback> = None;
+    #[cfg(target_os = "macos")]
+    let mut syphon_tex: Option<glow::Texture> = None;
+    #[cfg(target_os = "macos")]
+    let mut syphon_fbo: Option<glow::Framebuffer> = None;
+    #[cfg(target_os = "macos")]
+    let mut syphon_size = (0u32, 0u32);
 
     // Opt-in shared frame clock.  `LALA_LAI_OUTPUT_FPS=30` puts every output's
     // render loop on one process-wide present grid (paired projectors stay
@@ -614,6 +620,25 @@ fn render_thread_main(
                     final_tex, t.tex, 0, 1.0, [1.0, 0.0, 1.0, 0.0], None, w_px, h_px, dst.fbo,
                 );
                 final_tex = dst.tex;
+            }
+        }
+
+        // ── Syphon publish (macOS): hand the finished frame to other apps ─────
+        // Published pre-warp: Syphon carries the surface content, while warp
+        // and mask are this projector's alignment only (as in QLab).
+        #[cfg(target_os = "macos")]
+        {
+            if let Some(server) = crate::engine::syphon::server_for(output.id) {
+                if server.has_clients() {
+                    if let Some(surface) = server.surface(w_px as usize, h_px as usize) {
+                        if blit_texture_into_iosurface(
+                            &gl, compositor.blit.0, compositor.blit.1, final_tex, surface,
+                            w_px, h_px, &mut syphon_tex, &mut syphon_fbo, &mut syphon_size,
+                        ) {
+                            server.publish();
+                        }
+                    }
+                }
             }
         }
 
@@ -1372,6 +1397,118 @@ fn draw_mix_pass(
 }
 
 /// Blit the final composite to the window's default framebuffer.
+/// CGL entry points for wrapping an IOSurface as a GL texture (macOS Syphon
+/// publish). Linked from OpenGL.framework.
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn CGLGetCurrentContext() -> *mut c_void;
+    fn CGLLockContext(ctx: *mut c_void) -> i32;
+    fn CGLUnlockContext(ctx: *mut c_void) -> i32;
+    #[allow(non_snake_case)]
+    fn CGLTexImageIOSurface2D(
+        ctx: *mut c_void,
+        target: u32,
+        internal_format: u32,
+        width: i32,
+        height: i32,
+        format: u32,
+        ty: u32,
+        surface: *mut c_void,
+        plane: u32,
+    ) -> i32;
+}
+
+const GL_RGBA8: u32 = 0x8058;
+const GL_BGRA: u32 = 0x80E1;
+const GL_UNSIGNED_BYTE: u32 = 0x1401;
+
+/// Blit `src_tex` into the IOSurface-backed texture and return `true` on
+/// success. The texture/FBO pair is cached across frames and recreated when
+/// the output size changes. Must run on the render thread with its CGL
+/// context current.
+#[cfg(target_os = "macos")]
+fn blit_texture_into_iosurface(
+    gl: &glow::Context,
+    program: glow::Program,
+    vao: glow::VertexArray,
+    src_tex: glow::Texture,
+    surface: *mut c_void,
+    w: u32,
+    h: u32,
+    tex: &mut Option<glow::Texture>,
+    fbo: &mut Option<glow::Framebuffer>,
+    size: &mut (u32, u32),
+) -> bool {
+    unsafe {
+        let ctx = CGLGetCurrentContext();
+        if ctx.is_null() || surface.is_null() {
+            return false;
+        }
+        let _ = CGLLockContext(ctx);
+        let ok = (|| {
+            if *size != (w, h) || tex.is_none() || fbo.is_none() {
+                if let Some(t) = tex.take() {
+                    gl.delete_texture(t);
+                }
+                if let Some(f) = fbo.take() {
+                    gl.delete_framebuffer(f);
+                }
+                let t = gl.create_texture().ok()?;
+                gl.bind_texture(glow::TEXTURE_2D, Some(t));
+                gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
+                gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
+                gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
+                gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
+                // Bind the Syphon BGRA8 surface as this texture's live backing.
+                let err = CGLTexImageIOSurface2D(
+                    ctx, glow::TEXTURE_2D, GL_RGBA8, w as i32, h as i32,
+                    GL_BGRA, GL_UNSIGNED_BYTE, surface, 0,
+                );
+                if err != 0 {
+                    log::warn!("[syphon] CGLTexImageIOSurface2D failed: {err}");
+                    gl.delete_texture(t);
+                    return None;
+                }
+                let f = gl.create_framebuffer().ok()?;
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(f));
+                gl.framebuffer_texture_2d(
+                    glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(t), 0,
+                );
+                if gl.check_framebuffer_status(glow::FRAMEBUFFER) != glow::FRAMEBUFFER_COMPLETE {
+                    gl.delete_framebuffer(f);
+                    gl.delete_texture(t);
+                    return None;
+                }
+                *tex = Some(t);
+                *fbo = Some(f);
+                *size = (w, h);
+            }
+            // Draw the composited frame into the surface-backed texture.
+            let f = fbo.unwrap();
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(f));
+            gl.viewport(0, 0, w as i32, h as i32);
+            gl.disable(glow::BLEND);
+            gl.use_program(Some(program));
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_texture(glow::TEXTURE_2D, Some(src_tex));
+            if let Some(loc) = gl.get_uniform_location(program, "u_tex") {
+                gl.uniform_1_i32(Some(&loc), 0);
+            }
+            gl.bind_vertex_array(Some(vao));
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            gl.bind_vertex_array(None);
+            gl.bind_texture(glow::TEXTURE_2D, None);
+            gl.use_program(None);
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            // Make the IOSurface contents visible to Syphon clients.
+            gl.flush();
+            Some(())
+        })();
+        let _ = CGLUnlockContext(ctx);
+        ok.is_some()
+    }
+}
+
 fn draw_blit_pass(
     gl: &glow::Context,
     program: glow::Program,

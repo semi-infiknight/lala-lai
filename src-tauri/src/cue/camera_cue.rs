@@ -185,7 +185,14 @@ impl CameraCue {
     fn start_camera_action(&mut self, context: &CueContext) -> Result<()> {
         self.check_local_input()?;
         let fade_in_ms = self.video_fade_in.as_ref().map(|f| f.duration_ms as u32).unwrap_or(0);
-        let url = PathBuf::from(self.source.mpv_url());
+        let raw_url = self.source.mpv_url();
+        // syphon://<uuid> sources are bridged to a loopback MJPEG stream by a
+        // native Syphon client on macOS; elsewhere the cue reports the error.
+        let url = if crate::engine::is_syphon_url(&raw_url) {
+            PathBuf::from(crate::engine::syphon_bridge_url(&raw_url).map_err(anyhow::Error::msg)?)
+        } else {
+            PathBuf::from(raw_url)
+        };
 
         let voice_id = context.output_engine.show_content(ContentRequest {
             file_path: &url,

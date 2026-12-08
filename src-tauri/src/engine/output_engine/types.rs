@@ -87,6 +87,10 @@ pub struct OutputConfig {
     /// Projector alignment of this output only.
     #[serde(default)]
     pub transform: OutputTransform,
+    /// Syphon server name publishing this output's surface (macOS only;
+    /// `None` = off). Other platforms keep the setting but skip it.
+    #[serde(default)]
+    pub syphon: Option<String>,
 }
 
 impl OutputConfig {
@@ -97,6 +101,7 @@ impl OutputConfig {
             name: name.into(),
             screen: None,
             transform: OutputTransform::default(),
+            syphon: None,
         }
     }
 }

@@ -438,6 +438,7 @@ impl Workspace {
         OutputsConfig {
             main_screen: self.preferences.display.output_screen,
             main_transform: self.preferences.display.output_transform,
+            main_syphon: self.preferences.display.main_syphon.clone(),
             extras: self.video_outputs.clone(),
             mask_images: self.output_mask_images.clone(),
             timer_output: self.preferences.display.timer_output,

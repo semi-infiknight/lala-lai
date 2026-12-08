@@ -3,8 +3,9 @@
 // camera app via RTSP/HTTP).
 
 import { useEffect, useState } from "react";
-import type { CameraCueData, CameraDeviceInfo, CameraSource } from "../../lib/types";
-import { listCameraDevices } from "../../lib/commands";
+import type { CameraCueData, CameraDeviceInfo, CameraSource, SyphonServerInfo } from "../../lib/types";
+import { listCameraDevices, syphonListServers } from "../../lib/commands";
+import { isMac } from "../../lib/shortcuts";
 import { Field, inputStyle } from "./Field";
 import { Select } from "../common/Select";
 
@@ -18,6 +19,12 @@ export function CameraTab({
   const [devices, setDevices] = useState<CameraDeviceInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [scanFailed, setScanFailed] = useState(false);
+  const [syphonServers, setSyphonServers] = useState<SyphonServerInfo[]>([]);
+
+  useEffect(() => {
+    if (!isMac) return;
+    syphonListServers().then(setSyphonServers).catch(() => setSyphonServers([]));
+  }, []);
 
   const source: CameraSource = cue.source ?? { kind: "device", id: "", name: "" };
   const isUrl = source.kind === "url";
@@ -143,10 +150,30 @@ export function CameraTab({
               }
             />
           </Field>
+          {isMac && (
+            <Field label="Syphon source">
+              <select
+                style={inputStyle}
+                value={source.kind === "url" && source.url.startsWith("syphon://") ? source.url : ""}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  if (v) onSave({ source: { kind: "url", url: v } });
+                }}
+              >
+                <option value="">Pick a Syphon server…</option>
+                {syphonServers.map((s) => (
+                  <option key={s.uuid} value={`syphon://${s.uuid}`}>
+                    {s.name} ({s.app})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <div style={{ fontSize: 11, color: "var(--wc-text-faint)", marginBottom: 10 }}>
             Any stream mpv can play: RTSP / HTTP / UDP / HLS. For a phone
             camera, use an app that serves RTSP (e.g. "IP Webcam") and enter
             its URL here.
+            {isMac && " On macOS a Syphon server (another app, or another Lala Lai output) can be picked above — the feed arrives as syphon://…"}
           </div>
         </>
       )}

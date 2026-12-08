@@ -73,6 +73,7 @@ import type {
   RecoveryInfo,
   RelinkResult,
   ScreenInfo,
+  SyphonServerInfo,
   VideoOutputInfo,
   StageMonitorInfo,
   StageSnapshot,
@@ -391,6 +392,11 @@ export const renameVideoOutput = (outputId: string, name: string) =>
 /** Put an output on a monitor (null = floating window). Omit the id for the main output. */
 export const setVideoOutputScreen = (outputId: string | null, screen: number | null) =>
   invoke<void>("set_video_output_screen", { outputId, screen });
+/** Start/stop the Syphon server publishing an output (macOS only; null name = off). */
+export const setVideoOutputSyphon = (outputId: string | null, name: string | null) =>
+  invoke<void>("set_video_output_syphon", { outputId, name });
+/** Every visible Syphon server on this Mac (empty list off macOS). */
+export const syphonListServers = () => invoke<SyphonServerInfo[]>("syphon_list_servers");
 export const deleteVideoOutput = (outputId: string) =>
   invoke<void>("delete_video_output", { outputId });
 export const listSystemFonts  = () => invoke<string[]>("list_system_fonts");

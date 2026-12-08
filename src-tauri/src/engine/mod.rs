@@ -17,6 +17,8 @@ pub(crate) mod cue_effects;
 pub mod ladspa;
 #[cfg(target_os = "macos")]
 pub(crate) mod audio_unit;
+#[cfg(target_os = "macos")]
+pub(crate) mod syphon;
 mod patch_effects;
 pub mod device_manager;
 pub mod timecode_types;
@@ -92,6 +94,61 @@ pub mod audio_unit_list {
     }
     #[cfg(not(target_os = "macos"))]
     pub use imp::*;
+}
+
+/// Cross-platform facade for the Syphon server-listing command: real on macOS,
+/// an empty list elsewhere.
+pub mod syphon_servers {
+    #[cfg(target_os = "macos")]
+    pub use super::syphon::{list_servers as list, SyphonServerInfo};
+
+    #[cfg(not(target_os = "macos"))]
+    mod imp {
+        #[derive(Debug, Clone, serde::Serialize)]
+        pub struct SyphonServerInfo {
+            pub uuid: String,
+            pub name: String,
+            pub app: String,
+        }
+        pub fn list() -> Vec<SyphonServerInfo> {
+            Vec::new()
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    pub use imp::*;
+}
+
+/// Start/stop the Syphon server publishing an output (macOS; no-op elsewhere).
+pub fn set_output_syphon_server(output_id: uuid::Uuid, name: Option<String>) {
+    #[cfg(target_os = "macos")]
+    syphon::set_server(output_id, name);
+    #[cfg(not(target_os = "macos"))]
+    {
+        if name.as_deref().is_some_and(|n| !n.trim().is_empty()) {
+            log::warn!("[syphon] output {output_id} wants a Syphon server, but Syphon is macOS-only");
+        }
+    }
+}
+
+/// True for `syphon://<server-uuid>` camera URLs (all platforms).
+pub fn is_syphon_url(url: &str) -> bool {
+    url.starts_with("syphon://")
+}
+
+/// Resolve a `syphon://` camera URL to a playable loopback URL (macOS; other
+/// platforms get an error so the cue reports it cannot open the source).
+pub fn syphon_bridge_url(url: &str) -> Result<String, String> {
+    #[cfg(target_os = "macos")]
+    {
+        match syphon::syphon_uuid(url) {
+            Some(uuid) => syphon::bridge_url_for(uuid),
+            None => Err("Not a syphon:// URL".into()),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("Syphon sources are macOS-only — use an RTSP/HTTP stream URL on this platform".into())
+    }
 }
 
 /// True when a cue's `library` string names an Audio Unit (`au:…`) rather than a

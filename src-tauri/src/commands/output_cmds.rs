@@ -29,6 +29,8 @@ pub struct VideoOutputInfo {
     /// Monitor index (0 = primary); `None` = a floating window.
     pub screen: Option<u32>,
     pub transform: OutputTransform,
+    /// Syphon server name publishing this output (macOS only; `None` = off).
+    pub syphon: Option<String>,
 }
 
 /// Parse the optional output id a command receives.  Absent, empty and the
@@ -50,6 +52,7 @@ fn list(ws: &Workspace) -> Vec<VideoOutputInfo> {
         is_main: true,
         screen: ws.preferences.display.output_screen,
         transform: ws.preferences.display.output_transform,
+        syphon: ws.preferences.display.main_syphon.clone(),
     }];
     all.extend(ws.video_outputs.iter().map(|c| VideoOutputInfo {
         id: c.id.to_string(),
@@ -57,6 +60,7 @@ fn list(ws: &Workspace) -> Vec<VideoOutputInfo> {
         is_main: false,
         screen: c.screen,
         transform: c.transform,
+        syphon: c.syphon.clone(),
     }));
     all
 }
@@ -474,7 +478,41 @@ pub fn add_video_output(
         is_main: false,
         screen: created.screen,
         transform: created.transform,
+        syphon: created.syphon,
     })
+}
+
+/// Start/stop the Syphon server that publishes an output's surface to other
+/// apps (macOS only — the setting is kept on other platforms but skipped).
+/// `name` = the server name; `None`/empty = off.
+#[tauri::command]
+pub fn set_video_output_syphon(
+    output_id: Option<String>,
+    name: Option<String>,
+    state: State<'_, AppState>,
+    app_handle: tauri::AppHandle,
+) -> Result<(), String> {
+    let id = parse_output_id(output_id.as_deref())?;
+    {
+        let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+        match id {
+            None => ws.preferences.display.main_syphon = name,
+            Some(id) => {
+                let output = ws.video_outputs.iter_mut().find(|c| c.id == id).ok_or_else(unknown_output)?;
+                output.syphon = name;
+            }
+        }
+        ws.mark_modified();
+    }
+    publish(&state, &app_handle);
+    Ok(())
+}
+
+/// Every visible Syphon server on this Mac (macOS only; empty elsewhere) —
+/// used by the Camera cue's Syphon source picker.
+#[tauri::command]
+pub fn syphon_list_servers() -> Vec<crate::engine::syphon_servers::SyphonServerInfo> {
+    crate::engine::syphon_servers::list()
 }
 
 /// Rename an extra output.
