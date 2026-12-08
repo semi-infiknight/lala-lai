@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/lala-lai-icon.svg" />
+    <link rel="icon" type="image/png" href="/lala-lai-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lala Lai — 劇団ララライ</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -167,7 +167,7 @@
         <div class="splash-row">
           <div class="splash-kanji">劇団ララライ</div>
           <div>
-            <img src="/lala-lai-icon.svg" alt="" />
+            <img id="splash-icon" src="/lala-lai-icon.png" alt="" />
             <h1>Lala Lai</h1>
             <p>Gekidan Rararai · Loading the desk…</p>
           </div>
@@ -175,6 +175,17 @@
       </div>
     </div>
     <div id="root"></div>
+    <!-- Swap favicon + splash icon to the saved theme's variant (head script above
+         has already resolved "system" to dark/light on data-theme). -->
+    <script>
+      (function () {
+        var map = { dark: "/lala-lai-icon-dark.png", navy: "/lala-lai-icon-navy.png", light: "/lala-lai-icon-light.png" };
+        var t = document.documentElement.getAttribute("data-theme") || "dark";
+        var src = map[t] || map.dark;
+        var si = document.getElementById("splash-icon"); if (si) si.src = src;
+        var fav = document.querySelector('link[rel="icon"]'); if (fav) fav.setAttribute("href", src);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

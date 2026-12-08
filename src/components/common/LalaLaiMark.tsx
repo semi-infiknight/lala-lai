@@ -1,36 +1,39 @@
-// Lala Lai brand mark — an art-deco spotlight fan behind a GO triangle, with a
-// gold stage-light dot and a vermillion 劇 hanko seal (劇団ララライ / Gekidan Rararai).
-// Source artwork: docs/design/lala-lai-logo-app-icon-1024.svg.
-// Clip IDs are made unique per instance so multiple marks can coexist.
+// Lala Lai brand mark — the theatre-L icon (劇団ララライ / Gekidan Rararai).
+// The artwork is provided per UI theme (dark / navy / light, generated from
+// docs/design/lala-lai-icon-theatre-original-1024.png — see docs/design/brand.md)
+// and this component follows the applied data-theme, so the mark recolours with
+// the desk. The bundled OS app icon is the dark variant.
 
-const KANJI_FONT = "'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans CJK JP','Noto Sans JP',sans-serif";
+import { useEffect, useState } from "react";
 
-import { useId } from "react";
+const ICONS: Record<string, string> = {
+  dark: "/lala-lai-icon-dark.png",
+  navy: "/lala-lai-icon-navy.png",
+  light: "/lala-lai-icon-light.png",
+};
+
+function currentTheme(): string {
+  const t = document.documentElement.getAttribute("data-theme");
+  return t === "navy" || t === "light" ? t : "dark";
+}
 
 export function LalaLaiMark({ size = 20 }: { size?: number }) {
-  const uid = useId().replace(/[^a-zA-Z0-9-]/g, "");
-  const clip = `${uid}-clip`;
+  const [theme, setTheme] = useState(currentTheme);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(currentTheme()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <svg width={size} height={size} viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Lala Lai">
-      <defs>
-        <clipPath id={clip}>
-          <rect x="0" y="0" width="1024" height="1024" rx="204.8" />
-        </clipPath>
-      </defs>
-      <rect x="0" y="0" width="1024" height="1024" rx="204.8" fill="#12343D" />
-      <g clipPath={`url(#${clip})`}>
-        <polygon points="512,512 -412,1152 -596,968" fill="#E9B44C" />
-        <polygon points="512,512 434,1224 358,1010" fill="#E9B44C" />
-        <polygon points="512,512 1216,872 1360,726" fill="#E9B44C" />
-      </g>
-      <polygon points="452,338 452,742 764,540" fill="#E8672E" />
-      <polygon points="428,314 428,718 740,516" fill="#F5EAD3" />
-      <circle cx="330" cy="300" r="52" fill="#E9B44C" />
-      <rect x="684" y="684" width="256" height="256" rx="48" fill="#C0392B" />
-      <text
-        x="812" y="818" textAnchor="middle" dominantBaseline="central"
-        fontSize="158" fontWeight={700} fill="#F5EAD3" fontFamily={KANJI_FONT}
-      >劇</text>
-    </svg>
+    <img
+      src={ICONS[theme]}
+      width={size}
+      height={size}
+      alt="Lala Lai 劇団ララライ"
+      aria-label="Lala Lai 劇団ララライ"
+      style={{ display: "block" }}
+    />
   );
 }
