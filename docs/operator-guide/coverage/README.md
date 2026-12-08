@@ -63,6 +63,21 @@ Paste selected groups between existing Audio and Video cues as one undoable edit
 - [Auditioning Cues](https://qlab.app/docs/v5/tools/auditioning-cues/)
 - [Override Controls](https://qlab.app/docs/v5/tools/override-controls/)
 
+Per-page map for the ten Tools pages:
+
+| QLab manual page | Shipped Lala Lai equivalent |
+| --- | --- |
+| The Tools Menu (Load to time, Renumber, Jump to cue, Record cue sequence) | Load to time: `Inspector/LoadMediaTime.tsx` (load-to-time on the cue). Renumber: `CueList/RenumberDialog.tsx`. Jump to cue: `CueList/CueFindBar.tsx` find bar + GO by cue number. Record cue sequence: saved revisions + undo/redo history (`Operator/SavedRevisionsDialog.tsx`) record every GO sequence — [Programming](../programming/README.md) |
+| Find | `CueList/CueFindBar.tsx` — workspace-wide find with previous/next match — [Programming](../programming/README.md) |
+| Paste Cue Properties | `CueList/PasteCuePropertiesDialog.tsx` — paste selected properties onto existing cues as one undoable edit — [Property paste exercise](../programming/README.md#paste-selected-settings-onto-existing-cues) |
+| The Launcher Window | `Operator/WorkspaceLauncher.tsx` — new/open workspace, default workspace template (multi-template library), recent workspaces — [Settings](../settings/README.md) |
+| The Workspace Status Window | `Health/HealthBanner.tsx` + `Preflight/PreflightModal.tsx` (Check Workspace: patch/device/media checks before GO) — [Live desk](../live/README.md) |
+| The File Target Search Tool | Media usage report — which cues reference each file, CSV export — [Media reports](../media-reports/README.md) |
+| Monitor Windows | Cue monitor (`Operator/CueMonitor.tsx`: standby/active across lists, per-cue live meters) + stage confidence (`Operator/StageConfidence.tsx`) + browser stage monitor `/stage.mjpeg` — [Cue monitor exercise](../programming/README.md#monitor-the-show-from-the-desk) |
+| The Timecode Status Window | `Timecode/` timecode status (MTC/LTC in/out, clock state) + timecode cues/triggers — [Workshops](../workshops/README.md) |
+| Auditioning Cues | Per-cue audition/preview (`/auditionGo`, `/cue/{n}/preview`), dedicated audition output, independent Fade preview — [Audio audition](../audio/README.md) |
+| Override Controls | Transport-bar Overrides panel + `/overrides/...` OSC for all 13 QLab override paths — [Live desk](../live/README.md) |
+
 ## Audio
 
 Audio and Video cues can retain millisecond slice markers, finite segment counts and a vamp released by a current-slice Devamp. One unsliced looping File Audio cue or looping MP4/MOV Video — soundtracked movies included, released together with their picture — can also finish its current whole-clip pass; QLab whole-cue Devamps import armed with **Whole cue** scope automatically, including a successor fired exactly at the pass end. A successor fired when a slice ends is supported when the target stops at the slice end, and also while the target continues into the next slice — for sliced File Audio and for Video (the engines report the crossed slice boundary and the successor fires there). Rehearse a hold and exit against the original track. [Musical hold exercise](../audio/README.md#hold-the-underscore-and-release-it-on-a-musical-boundary) · [Whole Audio loop exercise](../audio/README.md#release-a-whole-audio-loop) · [Movie loop exercise](../video/README.md#finish-a-movie-loop-at-its-natural-end)
