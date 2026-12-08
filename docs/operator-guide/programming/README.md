@@ -153,7 +153,7 @@ Load to Time temporarily prepares only the selected cue. DSP starts with the cho
 3. Start the Video cue. The desk waits for the positioned frame before revealing the picture and releasing its soundtrack. Check both against the intended beat, then stop and start the cue again to verify the normal opening.
 4. For a repeatable rehearsal, add a **Load** cue, enable **Load at a specified time** and choose the Video cue as its target. Save the show, then run the Load and the target as separate calls. A change to the clip boundaries requires a fresh Load or **Clear**.
 
-The staged entrance applies to one start. A Load cue aimed at a Group prepares every media child (nested groups recurse); per-cue Load-to-Time on children remains open. [QLab Load to Time](https://qlab.app/docs/v5/tools/tools-menu/#load-to-time)
+The staged entrance applies to one start. A Load cue aimed at a Group prepares every media child (nested groups recurse); a Load-to-Time aimed at exactly one cue applies natively as a sequence offset; multi-target or per-child Load-to-Time lands in the import report for review. [QLab Load to Time](https://qlab.app/docs/v5/tools/tools-menu/#load-to-time)
 
 ## Mark cues that have played
 
@@ -170,7 +170,7 @@ QLab 5.2 and later archives can carry a named palette color and an enabled secon
 2. Select the first Audio cue and press **Ctrl+C** on Linux or **Command+C** on macOS. You can also choose **Copy Cue** in its row menu. Select the two destinations and choose **Paste Cue Properties…** from the row menu, or press **Ctrl+Shift+V** or **Command+Shift+V**. Select **Main audio level** and **Pre-wait and post-wait**, then choose **Apply**.
 3. Check both destinations for −18 dB and the 400 ms pre-wait. Check their original files, names, numbers, outputs and continuation settings. Use **Undo** once to restore both cues. Start a Wait cue and try the paste again. Stop the Wait before applying the changes.
 
-The dialog offers property groups common to the copied cue and every destination. Audio-to-Audio adds stereo pan and playback rate. Video-to-Video adds picture geometry, layer settings and picture fades. Wait until the transport is idle and unload any cue that is holding an output. Cue targets, files, assigned patches, trigger assignments and trims stay with the destination. QLab's complete property set, presets and Fade-target special commands remain open. [QLab Paste Cue Properties](https://reference.qlab.app/docs/v5/tools/paste-cue-properties/)
+The dialog offers property groups common to the copied cue and every destination. Audio-to-Audio adds stereo pan and playback rate. Video-to-Video adds picture geometry, layer settings and picture fades. Wait until the transport is idle and unload any cue that is holding an output. Cue targets, files, assigned patches, trigger assignments and trims stay with the destination. the dialog also carries translation paths (waypoints) between any Fade targets; QLab presets and Fade-target special commands land in the import report for review. [QLab Paste Cue Properties](https://reference.qlab.app/docs/v5/tools/paste-cue-properties/)
 
 ### Reuse a crosspoint matrix
 
