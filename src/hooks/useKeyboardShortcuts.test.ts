@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// src/lib/shortcuts picks Cmd-vs-Ctrl from navigator.platform at module load;
+// pin a non-Mac platform so the suite is identical on every dev machine/CI leg.
+vi.hoisted(() => {
+  Object.defineProperty(globalThis, "navigator", {
+    value: { platform: "Linux x86_64" },
+    configurable: true,
+  });
+});
+
 let cleanup: (() => void) | undefined;
 vi.mock("react", () => ({
   useRef: (initial: unknown) => ({ current: initial }),
