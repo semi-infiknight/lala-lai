@@ -124,6 +124,37 @@ pub fn get_output_patches(state: State<'_, AppState>) -> Result<OutputPatchTable
     })
 }
 
+/// Toggle one Output Patch's mute button. Muted patches render silence.
+#[tauri::command]
+pub fn set_output_patch_mute(
+    patch_id: String,
+    muted: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let id = patch_id.parse::<Uuid>().map_err(|e| e.to_string())?;
+    let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    let patch = ws.output_patches.iter_mut().find(|p| p.id == id).ok_or("Output patch not found")?;
+    patch.muted = muted;
+    crate::engine::patch_fader::set_mute_solo(id, muted, patch.soloed);
+    Ok(())
+}
+
+/// Toggle one Output Patch's solo button. While any patch is soloed, only
+/// soloed patches are heard.
+#[tauri::command]
+pub fn set_output_patch_solo(
+    patch_id: String,
+    soloed: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let id = patch_id.parse::<Uuid>().map_err(|e| e.to_string())?;
+    let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    let patch = ws.output_patches.iter_mut().find(|p| p.id == id).ok_or("Output patch not found")?;
+    patch.soloed = soloed;
+    crate::engine::patch_fader::set_mute_solo(id, patch.muted, soloed);
+    Ok(())
+}
+
 /// Create or update an Output Patch in the workspace.
 #[tauri::command]
 pub fn set_output_patch(
@@ -141,6 +172,10 @@ pub fn set_output_patch(
         .unwrap_or_else(Uuid::new_v4);
 
     let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    // Restore the saved mute/solo state into the live registry.
+    if let Some(p) = ws.output_patches.iter().find(|p| p.id == id) {
+        crate::engine::patch_fader::set_mute_solo(id, p.muted, p.soloed);
+    }
     let reroute = match ws.output_patches.iter_mut().find(|p| p.id == id) {
         Some(existing) => {
             let mut updated = existing.clone();

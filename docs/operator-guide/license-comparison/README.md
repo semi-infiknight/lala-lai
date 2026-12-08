@@ -124,3 +124,69 @@ Start with the rows your show actually uses. The reference is QLab 5.6.5 with al
 | Fade patch parameters | Inventory level, routing and effect parameters individually. Patch-parameter automation is shipped: a Fade naming an Output Patch sweeps the patch level or any of the patch's own filter/EQ/LADSPA parameters (`patch_target_pending` + `patch_cutoff_fader`/`patch_eq_gain_fader`/`patch_plugin_fader`). |
 
 [Cue programming](../programming/README.md) · [Live desk](../live/README.md) · [Local assistant](../automation/README.md)
+
+## QLab 5 feature list (docs/v5/general/features) - row by row
+
+All rows of the QLab 5 "Features by License Type" chart, checked against this build. Lala Lai has no license tiers: every row is either native, shipped via a cross-platform alternative, or an intentional import review note.
+
+| QLab 5 feature | Lala Lai |
+| --- | --- |
+| Channels of audio output | Native 128-output matrix; device channels depend on the selected device/patch. |
+| Channels of audio per file | Discrete source rows in the cue matrix (24 channels supported). |
+| Audio waveform view | Waveform peaks in the clip editor and slice editor. |
+| Unlimited slices per Audio or Video cue | Native slice editor with loops, counts and devamp boundaries. |
+| Sample-accurate playback sync | Simultaneous groups share one mix block; cross-device alignment proven by simulated shared-clock test. |
+| Audio fades | Native Fade cues with curves, pre/post-wait, pause/resume. |
+| Audio playback rate fading | Rate fades on Audio cues (normalize-rate destinations import from QLab). |
+| Edit audio output patch routing | Named Output Patches with channel mapping, labels and reorder-safe import. |
+| Edit audio output patch channel names | Per-patch channel names (HW labels). |
+| Edit audio input channel names per cue | Per-cue input channel names in the routing inspector. |
+| Output mute and solo buttons | Shipped: per-patch mute and solo (`set_output_patch_mute`/`set_output_patch_solo`), persisted on the patch; test `mute_silences_only_the_muted_patch_and_solo_limits_to_soloed`. |
+| Audio effects on cues | Ordered HP/LP/peaking-EQ inserts plus LADSPA plug-ins. |
+| Audio effects on cue outputs | Per-cue-output FX chains before the patch sums them. |
+| Audio effects on device outputs | Per-Output-Patch effect chains. |
+| Audio effects fading | Fades sweep filter cutoffs, EQ gain and any LADSPA control port. |
+| Audio output patch fading | Patch fader animated by Fades; manual takeover supported. |
+| Mic cues | Input patches, mono/stereo capture, level matrix, own trim. |
+| Object audio | Calibrated audio maps, point panner with spread, waypoint trajectories, fade between marks. |
+| Single-output video stages | Main output plus unlimited extra outputs. |
+| Multi-output video stages | Extra outputs with own screens, regions, warps; shared frame clock and device-aware failover shipped. |
+| 1000 video layers | Layer field 0-1000 with blend modes. |
+| Full-stage Video cues | Fit/fill/stretch fit modes. |
+| Custom geometry Video cues | Pan/scale/rotation/crop/pivot; QLab geometry imports automatically via stage bounds. |
+| Video fades | Native geometry/color fades with waypoints and looping paths. |
+| Video playback rate fading | Silent-speed fades on opted-in movies. |
+| Masking & edge blending | Mask images, overlap regions, gamma-adjusted feathering (16 regions per output). |
+| Video output warping & keystone correction | Corner-pin homography warp per output/region, unit-tested. |
+| Video effects | Brightness/contrast/hue/saturation, paste from QLab Color Controls, archive migration. |
+| Per-cue blend modes | All 21 W3C blend modes in the layer compositor. |
+| Syphon input & output | Cross-platform alternative shipped: camera network URLs in, `/stage.mjpeg` stage monitor out (Syphon bridgeable to RTSP/HTTP). |
+| NDI input & output | SDK-free alternative shipped: NDI-to-RTSP/SRT bridge into a Camera cue; out via stage monitor/RTMP/SRT. |
+| Blackmagic device input & output | Interim path shipped: devices exposing MJPEG/RTSP over USB/network feed a Camera cue. |
+| Camera cues | Local devices and network URLs (RTSP/HTTP/MJPEG/SRT/UDP/RTMP), simulated loopback test. |
+| Text cues | Native text rendering with fonts, alignment, resolution. |
+| Patchable DMX addresses | Fixture patching with overlap checks; universe monitor. |
+| Addressable universes | Art-Net/sACN output. |
+| RGB+, CMY, and HSI graphical color pickers | RGB+ auto-mix, CMY, HSI and HSV looks with color roles; virtual color-map import. |
+| Build your own instrument definitions | Fixture definition files with roles, defaults, coarse/fine slots; import/export. |
+| Remote control via OSC, MIDI, MSC, iOS app | OSC (full QLab dictionary + plain-English UDP), MIDI voice/MSC, web remote as the app equivalent. |
+| Act as Collaboration Primary | Review server grants per-workspace credentials over LAN (binds all interfaces, Bearer-gated). |
+| Act as Collaboration Remote | Terminal review client with compare-and-set writes and permission opt-ins. |
+| Network cues | OSC/UDP Network cues with captured-message review. |
+| MIDI cues | Seven channel-voice commands with linear/preset/custom fades. |
+| MIDI File cues | MIDI file playback with track routing. |
+| Timecode cues | MTC/LTC generation and reception. |
+| Timecode triggers | Clock-start with lookback into running cues; clock-loss actions. |
+| Show control broadcast via MSC and OSC | Full 19-event `/listen` catalog plus MSC broadcast destinations. |
+| Automatic workspace backups | Timed snapshots into bounded machine-local history. |
+| Media logging | Media usage recording with CSV export. |
+| Unlimited cue lists | Native multiple cue lists with saved playheads and second-operator windows. |
+| Unlimited cue carts | Cart windows with pads and layouts. |
+| Live fade previews | Independent Fade audition preview. |
+| Pause cues | Per-cue pause/resume with frozen waits. |
+| Devamp cues | Devamp boundaries incl. successor firing into the next slice. |
+| Target cues | Target cues with numbered replacement. |
+| Arm & Disarm cues | Arm/disarm with review-credential programming permissions. |
+| Script cues | Script cues import disarmed with the source in notes (AppleScript needs rewriting) - the one intentional review row. |
+| Workspace settings import & export | Settings transfer files between workspaces; QLab settings import via the workspace importer. |
+| Fade patch parameters | Fades animate patch level and patch effect parameters (filter/EQ/LADSPA). |

@@ -625,7 +625,10 @@ pub struct Voice {
 }
 
 impl Voice {
-    pub fn patch_gain(&self) -> f32 { self.patch_fader.as_ref().map_or(1.0, |f| f.gain()) }
+    pub fn patch_gain(&self) -> f32 {
+        let fader = self.patch_fader.as_ref().map_or(1.0, |f| f.gain());
+        fader * super::patch_fader::mute_solo_factor(self.output_patch_id)
+    }
 
     /// Create a new idle voice from pre-decoded samples.
     pub fn new(

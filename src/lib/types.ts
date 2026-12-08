@@ -792,6 +792,8 @@ export interface OutputPatch {
   channel_names?: string[];
   /** Mixer fader in dB (0 = unity). */
   gain_db: number;
+  muted?: boolean;
+  soloed?: boolean;
   /** File Audio starts only on this named device. Older patches omit this. */
   require_named_device?: boolean;
   /** Native effects on the summed Audio, Video and Mic signals of this patch. */

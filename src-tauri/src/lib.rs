@@ -54,7 +54,7 @@ use commands::{
         get_output_patches, list_input_devices, list_output_devices, refresh_devices,
         open_mixer_window, remove_output_patch, set_default_output_patch, set_output_patch,
         set_cue_output_effects, set_output_patch_effects, set_output_patch_require_device,
-        set_output_patch_gain,
+        set_output_patch_gain, set_output_patch_mute, set_output_patch_solo,
     },
     agent_cmds::{agent_status, agent_connect, agent_disconnect, agent_arm, agent_decide, agent_review_connect, agent_review_grant_reviewer, agent_review_disconnect, get_cue_monitor_snapshot, set_agent_performance_lock},
     programming_cmds::{accept_audio_sheet, preview_audio_sheet},
@@ -743,6 +743,8 @@ pub fn run() {
             remove_output_patch,
             set_default_output_patch,
             set_output_patch_gain,
+            set_output_patch_mute,
+            set_output_patch_solo,
             open_mixer_window,
             refresh_devices,
             // Preferences

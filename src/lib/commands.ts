@@ -594,6 +594,10 @@ export const removeOutputPatch = (patchId: string) =>
   invoke<void>("remove_output_patch", { patchId });
 export const setOutputPatchGain = (patchId: string, gainDb: number) =>
   invoke<void>("set_output_patch_gain", { patchId, gainDb });
+export const setOutputPatchMute = (patchId: string, muted: boolean) =>
+  invoke<void>("set_output_patch_mute", { patchId, muted });
+export const setOutputPatchSolo = (patchId: string, soloed: boolean) =>
+  invoke<void>("set_output_patch_solo", { patchId, soloed });
 export const setOutputPatchRequireDevice = (workspaceId: string, patchId: string, requireNamedDevice: boolean) =>
   invoke<void>("set_output_patch_require_device", { workspaceId, patchId, requireNamedDevice });
 export const setOutputPatchEffects = (workspaceId: string, patchId: string, audioEffects: CueEffect[]) =>

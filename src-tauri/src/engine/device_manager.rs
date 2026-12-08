@@ -58,6 +58,12 @@ pub struct OutputPatch {
     /// Ordered insert chains indexed by logical cue output, before hardware routing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) cue_output_effects: Vec<CueOutputEffects>,
+    /// Output mute button (QLab's per-patch mute).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub muted: bool,
+    /// Output solo button: while any patch is soloed, only soloed patches sound.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub soloed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -111,6 +117,8 @@ impl OutputPatch {
             require_named_device: false,
             audio_effects: Vec::new(),
             cue_output_effects: Vec::new(),
+            muted: false,
+            soloed: false,
         }
     }
 
