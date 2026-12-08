@@ -2106,9 +2106,9 @@ fn start_first_and_enter_runs_a_media_cue_parked_at_the_group_boundary() {
     // GO enters the group and starts the parked media child, not the lead.
     let go = transport.go(&mut list).unwrap();
     assert_eq!(go.triggered, vec![group_id]);
-    assert_eq!(list.get(&media_id).unwrap().state(), CueState::Running,
+    assert_eq!(list.get_recursive(&media_id).unwrap().state(), CueState::Running,
         "the boundary media cue started through the enter group");
-    assert_eq!(list.get(&lead_id).unwrap().state(), CueState::Standby);
+    assert_eq!(list.get_recursive(&lead_id).unwrap().state(), CueState::Standby);
 }
 
 #[test]
