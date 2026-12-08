@@ -359,15 +359,16 @@ fn parameter_list_of(unit: AudioUnit) -> Option<Vec<AudioUnitParameter>> {
             }).collect());
         }
         let info_count = info_size_total as usize / info_size;
-        let mut infos: Vec<AudioUnitParameterInfo> = Vec::with_capacity(info_count);
-        infos.set_len(info_count);
+        // Read into a byte buffer (clippy forbids set_len on a reserved Vec);
+        // the structs are plain C data, so a cast read is sound here.
+        let mut raw = vec![0u8; info_size_total as usize];
         let mut actual = info_size_total;
         if AudioUnitGetProperty(
             unit,
             PROP_PARAMETER_INFO,
             SCOPE_GLOBAL,
             0,
-            infos.as_mut_ptr() as *mut c_void,
+            raw.as_mut_ptr() as *mut c_void,
             &mut actual,
         ) != 0
         {
@@ -379,7 +380,9 @@ fn parameter_list_of(unit: AudioUnit) -> Option<Vec<AudioUnitParameter>> {
                 default: 0.0,
             }).collect());
         }
-        Some(ids.into_iter().zip(infos.iter()).map(|(id, info)| {
+        let infos = raw.as_ptr() as *const AudioUnitParameterInfo;
+        Some(ids.into_iter().enumerate().map(|(index, id)| {
+            let info = unsafe { &*infos.add(index) };
             let name = {
                 let end = info.name.iter().position(|&b| b == 0).unwrap_or(info.name.len());
                 String::from_utf8_lossy(&info.name[..end]).into_owned()

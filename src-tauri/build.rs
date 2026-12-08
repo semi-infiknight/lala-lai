@@ -60,6 +60,7 @@ fn main() {
                 .flag("-fobjc-arc")
                 .flag("-Wno-deprecated-declarations")
                 .flag("-Wno-unguarded-availability-new")
+                .flag("-Wno-unused-parameter")
                 .flag("-include")
                 .flag(syphon.join("lala_prefix.h").to_str().unwrap());
             build.compile("lalasyphon");
