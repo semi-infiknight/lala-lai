@@ -11,16 +11,19 @@ name: Release
 #    years, so the pin is stable). To update libmpv, change LIBMPV_URL / LIBMPV_SHA256
 #    in the "Download libmpv (Windows)" step. No manual upload needed.
 #
-# 2. macOS signing + notarization (Apple Developer Program required):
-#    Set these repository secrets (Settings → Secrets → Actions):
+# 2. macOS signing + notarization (Apple Developer Program required) — WIRED:
+#    Set these repository secrets once (see docs/APPLE_SIGNING.md and
+#    scripts/apple_secrets.sh):
 #      APPLE_CERTIFICATE          base64-encoded .p12 Developer ID Application cert
 #      APPLE_CERTIFICATE_PASSWORD .p12 export password
 #      APPLE_SIGNING_IDENTITY     "Developer ID Application: Your Name (TEAMID)"
 #      APPLE_ID                   your Apple ID email
 #      APPLE_PASSWORD             app-specific password (appleid.apple.com)
 #      APPLE_TEAM_ID              10-character Apple Team ID
-#    Without these secrets the build still succeeds but the .app won't be notarized
-#    and Gatekeeper will block it.
+#    The "Expose Apple signing secrets" step below forwards only the secrets that
+#    are actually set to the build env, so without them the build stays unsigned
+#    (and succeeds); with them the .app/.dmg are signed with Developer ID,
+#    notarized via notarytool and stapled — Gatekeeper-clean.
 #
 # 3. Tauri updater signing (REQUIRED since 1.1.0 — the in-app auto-updater is
 #    enabled and `bundle.createUpdaterArtifacts` is on, so builds FAIL without
@@ -196,6 +199,28 @@ jobs:
           }
           "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
 
+      # ── Apple signing secrets ─────────────────────────────────────────────────
+      # Forward the APPLE_* secrets to the build env ONLY when they are set:
+      # an empty APPLE_CERTIFICATE would make tauri-action attempt
+      # `security import` of nothing and fail the macOS build.  Step env keeps
+      # the values masked in logs; GITHUB_ENV carries them to tauri-action.
+      - name: Expose Apple signing secrets when configured
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!v}" ]; then
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+              echo "set: $v"
+            fi
+          done
+
       # ── Build + publish ───────────────────────────────────────────────────────
       - name: Build and publish release
         uses: tauri-apps/tauri-action@v0
@@ -206,11 +231,8 @@ jobs:
           # plugins.updater.pubkey + createUpdaterArtifacts are configured.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # OS code signing is intentionally OFF until certificates are configured.
-          # Passing empty APPLE_* secrets makes tauri attempt `security import` and
-          # fail the macOS build, so those signing env vars are omitted on purpose.
-          # To enable signing later: set the repository secrets listed in the header
-          # comment, then restore the APPLE_* env vars here.
+          # APPLE_* signing/notarization vars arrive via GITHUB_ENV from the step
+          # above when the secrets exist; absent → unsigned build (still green).
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Lala Lai ${{ github.ref_name }}

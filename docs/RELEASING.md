@@ -64,13 +64,14 @@ Required today:
   without it**. The public half is `plugins.updater.pubkey` in
   `tauri.conf.json`. Never commit the private key.
 
-Optional (enable OS code signing / notarization later):
+Optional (macOS code signing + notarization — now wired):
 
 - `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`,
   `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` — Developer ID Application
-  cert + app-specific password; restore the `APPLE_*` env vars in the
-  `Build and publish release` step of `release.yml` (they are omitted on
-  purpose so unsigned builds don't fail on `security import`).
+  cert + app-specific password. The `Expose Apple signing secrets` step in
+  `release.yml` forwards them to tauri-action only when set, so unsigned
+  builds keep working. One-time setup: `docs/APPLE_SIGNING.md` +
+  `scripts/apple_secrets.sh`.
 - Windows code signing: set `bundle.windows.certificateThumbprint` +
   `timestampUrl` (or a `signCommand`) and a `WINDOWS_CERTIFICATE` secret —
   currently unsigned, so SmartScreen shows a warning on first run.
