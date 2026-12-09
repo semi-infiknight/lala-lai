@@ -2,7 +2,7 @@
 
 Use a spare display and a short video with a visible subject. This exercise checks the route, stacking and fade that an audience would see.
 
-1. Open **Preferences → Outputs**. Assign the display to the intended output. A QLab import creates extra stage outputs as floating windows so you can choose the Linux screen by sight.
+1. Open **Preferences → Outputs**. Assign the display to the intended output. A QLab import creates extra stage outputs as floating windows so you can choose the Linux screen by sight. On macOS each fullscreen output is pinned to its screen's persistent display id (`CGDirectDisplayID`): power-cycle the projector mid-show and the output re-pins to the same physical display even if its index changed, and the mouse cursor auto-hides after 3 s of idle over a fullscreen output (double-click the output window to toggle fullscreen cover, as on Windows/Linux).
 2. Select that output’s alignment tools and show the grid. Align the grid on the projection surface. Drag the centre to move the picture, and drag a corner to pin it. For fine control, Tab to a handle and press the arrow keys. Shift increases the step from one thousandth to one hundredth of the output dimension. Clear the pattern before running the cue.
 3. Add a Video cue with the test clip and choose the calibrated output. Give it a cue number. Put it on layer 500 and set its base opacity to zero. Give the clip enough duration to cover the fade.
 4. Add a Fade cue immediately afterwards and select the video as its target. Enable the brightness fade, set its target to 75% and duration to five seconds. Leave **Stop at end** off.

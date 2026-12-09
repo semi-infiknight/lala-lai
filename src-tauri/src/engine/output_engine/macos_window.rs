@@ -20,10 +20,21 @@
 //! Cocoa selectors are rock-stable, so we drive AppKit via raw `msg_send!` rather
 //! than `objc2-app-kit`'s version-churny typed bindings.  AppKit is linked by
 //! `build.rs` (`cargo::rustc-link-lib=framework=AppKit`).
+//!
+//! ## macOS-native stage behaviours
+//!
+//! Beyond the plain borderless window, output windows get the behaviours a
+//! projector operator expects on a Mac: double-click toggles fullscreen cover
+//! (raised above the menu bar), the cursor auto-hides after 3 s of mouse idle
+//! while an output is fullscreen (native fullscreen does this itself), and each
+//! fullscreen output is pinned to its screen's persistent `CGDirectDisplayID` —
+//! when a projector is power-cycled and re-enumerated at a different
+//! `NSScreen` index, `NSApplicationDidChangeScreenNotification` re-pins the
+//! window to the same physical display.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use anyhow::{anyhow, Result};
@@ -56,6 +67,11 @@ const NS_COLLECTION_CAN_JOIN_ALL_SPACES: usize = 1 << 0;
 const NS_COLLECTION_FULLSCREEN_AUXILIARY: usize = 1 << 8;
 /// `NSEventMaskLeftMouseDown` — used for the double-click fullscreen monitor.
 const NS_EVENT_MASK_LEFT_MOUSE_DOWN: usize = 1 << 1;
+/// `NSEventMaskMouseMoved` — tracked so the cursor can auto-hide over a
+/// fullscreen output, matching native macOS fullscreen behaviour.
+const NS_EVENT_MASK_MOUSE_MOVED: usize = 1 << 5;
+/// Idle time before the cursor hides over a fullscreen output window.
+const CURSOR_HIDE_AFTER_MS: u128 = 3_000;
 
 const INITIAL_WIDTH: f64 = 960.0;
 const INITIAL_HEIGHT: f64 = 540.0;
@@ -69,9 +85,15 @@ static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
 /// Every output window by `*mut NSWindow` address, so the shared mouse monitor
 /// can find the output an event belongs to.
 static WINDOWS: Mutex<Vec<(usize, Arc<MacState>)>> = Mutex::new(Vec::new());
-/// The single local `NSEvent` monitor (double-click → fullscreen) is installed
-/// once and serves every output window.
+/// The single local `NSEvent` monitor (double-click → fullscreen, mouse-move →
+/// cursor idle tracking) is installed once and serves every output window.
 static MOUSE_MONITOR: AtomicUsize = AtomicUsize::new(0);
+/// Last mouse-move time (anywhere), for idle cursor hiding.
+static LAST_MOUSE_MOVE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+/// Whether the cursor is currently hidden by the idle watchdog.
+static CURSOR_HIDDEN: AtomicBool = AtomicBool::new(false);
+/// The `NSApplicationDidChangeScreenNotification` observer token (installed once).
+static SCREEN_OBSERVER: AtomicUsize = AtomicUsize::new(0);
 
 /// State of one output's `NSWindow`.  Shared with the closures that run on the
 /// main thread.
@@ -87,6 +109,9 @@ struct MacState {
     fullscreen: AtomicBool,
     /// Windowed frame saved before a fullscreen toggle, restored on toggle-back.
     saved_frame: Mutex<Option<(f64, f64, f64, f64)>>,
+    /// Persistent `CGDirectDisplayID` of the screen this output is pinned to
+    /// (0 = none).  Survives projector power-cycles, unlike the NSScreen index.
+    display_id: AtomicU32,
     /// The output this window belongs to — told the physical size after every
     /// resize or screen move.
     output: OnceLock<Weak<Output>>,
@@ -118,6 +143,7 @@ impl NativeWindow {
                 observer: AtomicUsize::new(0),
                 fullscreen: AtomicBool::new(false),
                 saved_frame: Mutex::new(None),
+                display_id: AtomicU32::new(0),
                 output: OnceLock::new(),
             }),
         }
@@ -191,10 +217,14 @@ impl NativeWindow {
             let _: () = msg_send![window, setLevel: NS_FULLSCREEN_WINDOW_LEVEL];
             let _: () = msg_send![window, setFrame: frame, display: true];
             state.fullscreen.store(true, Ordering::SeqCst);
+            // Remember the persistent display id so a screens-change (projector
+            // power-cycled and re-enumerated at a different index) can re-pin us.
+            state.display_id.store(screen_display_id(screen), Ordering::SeqCst);
             // Use physical pixels so the GL surface covers the full screen on Retina.
             let view: *mut AnyObject = msg_send![window, contentView];
             let phys: NSSize = msg_send![view, convertSizeToBacking: frame.size];
             state.report_size(phys.width as u32, phys.height as u32);
+            register_screen_observer();
         });
     }
 
@@ -294,6 +324,9 @@ fn toggle_fullscreen(state: &Arc<MacState>) {
                 let view: *mut AnyObject = msg_send![window, contentView];
                 let phys: NSSize = msg_send![view, convertSizeToBacking: frame.size];
                 state.report_size(phys.width as u32, phys.height as u32);
+                // Pin to the persistent display id (survives re-enumeration).
+                state.display_id.store(screen_display_id(screen), Ordering::SeqCst);
+                register_screen_observer();
             }
             state.fullscreen.store(true, Ordering::SeqCst);
         }
@@ -443,7 +476,8 @@ fn register_resize_observer(window_ptr: *mut AnyObject, state: Arc<MacState>) ->
 
 /// Register the local `NSEvent` monitor (once for all outputs): double-click
 /// inside an output window toggles its fullscreen, matching the winit
-/// double-click behaviour on Windows/Linux.
+/// double-click behaviour on Windows/Linux; mouse-move events feed the idle
+/// cursor-hiding watchdog.
 fn register_dblclick_monitor() {
     use block2::RcBlock;
     if MOUSE_MONITOR.load(Ordering::SeqCst) != 0 {
@@ -451,6 +485,15 @@ fn register_dblclick_monitor() {
     }
     unsafe {
         let block = RcBlock::new(|event: *mut AnyObject| -> *mut AnyObject {
+            // Any mouse activity counts as "the operator is present".
+            if let Ok(mut last) = LAST_MOUSE_MOVE.lock() {
+                *last = Some(std::time::Instant::now());
+            }
+            if CURSOR_HIDDEN.swap(false, Ordering::SeqCst) {
+                on_main_app(|| unsafe {
+                    let _: () = msg_send![class!(NSCursor), unhide];
+                });
+            }
             let click_count: isize = msg_send![event, clickCount];
             if click_count == 2 {
                 let event_window: *mut AnyObject = msg_send![event, window];
@@ -467,7 +510,7 @@ fn register_dblclick_monitor() {
         });
         let monitor: *mut AnyObject = msg_send![
             class!(NSEvent),
-            addLocalMonitorForEventsMatchingMask: NS_EVENT_MASK_LEFT_MOUSE_DOWN,
+            addLocalMonitorForEventsMatchingMask: NS_EVENT_MASK_LEFT_MOUSE_DOWN | NS_EVENT_MASK_MOUSE_MOVED,
             handler: &*block
         ];
         if !monitor.is_null() {
@@ -476,6 +519,188 @@ fn register_dblclick_monitor() {
             MOUSE_MONITOR.store(monitor as usize, Ordering::SeqCst);
         }
         std::mem::forget(block);
+    }
+    spawn_cursor_watchdog();
+}
+
+/// Hide the cursor after [`CURSOR_HIDE_AFTER_MS`] of no mouse movement while any
+/// output window is fullscreen — native macOS fullscreen does this on its own;
+/// our level-raised borderless windows need the watchdog.  Runs for the app's
+/// lifetime; the cursor is unhidden by the first mouse-move event.
+fn spawn_cursor_watchdog() {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("lala-lai-cursor-watch".into())
+        .spawn(|| loop {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let any_fullscreen = WINDOWS
+                .lock()
+                .map(|all| all.iter().any(|(_, s)| s.fullscreen.load(Ordering::SeqCst)))
+                .unwrap_or(false);
+            let elapsed_ms = LAST_MOUSE_MOVE
+                .lock()
+                .ok()
+                .and_then(|t| t.map(|t| t.elapsed().as_millis()))
+                .unwrap_or(u128::MAX);
+            if cursor_should_hide(any_fullscreen, elapsed_ms, CURSOR_HIDDEN.load(Ordering::SeqCst)) {
+                CURSOR_HIDDEN.store(true, Ordering::SeqCst);
+                on_main_app(|| unsafe {
+                    let _: () = msg_send![class!(NSCursor), hide];
+                });
+            }
+        });
+    if let Err(e) = spawned {
+        log::warn!("[macos-window] cursor watchdog not started ({e})");
+    }
+}
+
+/// Whether the idle watchdog should hide the cursor right now.
+fn cursor_should_hide(any_fullscreen: bool, elapsed_ms: u128, already_hidden: bool) -> bool {
+    any_fullscreen && !already_hidden && elapsed_ms >= CURSOR_HIDE_AFTER_MS
+}
+
+/// Run `f` on the main thread (inline if already there).
+fn on_main_app<F>(f: F)
+where
+    F: FnOnce() + Send + 'static,
+{
+    if MainThreadMarker::new().is_some() {
+        f();
+    } else if let Some(app) = APP_HANDLE.get() {
+        let _ = app.run_on_main_thread(f);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Display persistence across screen changes
+// ---------------------------------------------------------------------------
+
+/// Persistent `CGDirectDisplayID` of an `NSScreen` (`NSScreenNumber` in its
+/// device description).  0 when unknown.
+unsafe fn screen_display_id(screen: *mut AnyObject) -> u32 {
+    if screen.is_null() {
+        return 0;
+    }
+    let desc: *mut AnyObject = msg_send![screen, deviceDescription];
+    if desc.is_null() {
+        return 0;
+    }
+    let key: *mut AnyObject =
+        msg_send![class!(NSString), stringWithUTF8String: c"NSScreenNumber".as_ptr()];
+    let num: *mut AnyObject = msg_send![desc, objectForKey: key];
+    if num.is_null() {
+        return 0;
+    }
+    msg_send![num, unsignedIntValue]
+}
+
+/// The display id of the screen a window currently sits on.
+unsafe fn window_display_id(window: *mut AnyObject) -> u32 {
+    let screen: *mut AnyObject = msg_send![window, screen];
+    screen_display_id(screen)
+}
+
+/// `(display_id, index)` for every connected screen.
+unsafe fn screen_entries() -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    let screens: *mut AnyObject = msg_send![class!(NSScreen), screens];
+    if screens.is_null() {
+        return out;
+    }
+    let count: usize = msg_send![screens, count];
+    for i in 0..count {
+        let screen: *mut AnyObject = msg_send![screens, objectAtIndex: i];
+        let id = screen_display_id(screen);
+        if id != 0 {
+            out.push((id, i as u32));
+        }
+    }
+    out
+}
+
+/// Pick the screen index whose persistent display id matches `saved`.
+/// Pure so the re-pinning policy is unit-testable without AppKit.
+fn resolve_display(entries: &[(u32, u32)], saved: u32) -> Option<u32> {
+    if saved == 0 {
+        return None;
+    }
+    entries.iter().find(|(id, _)| *id == saved).map(|(_, idx)| *idx)
+}
+
+/// Register (once) an observer for `NSApplicationDidChangeScreenNotification` so
+/// fullscreen outputs re-pin to their saved display when a projector is
+/// power-cycled or the screens are rearranged (the `CGDirectDisplayID` survives;
+/// the `NSScreen` index may not).
+fn register_screen_observer() {
+    use block2::RcBlock;
+    if SCREEN_OBSERVER.load(Ordering::SeqCst) != 0 {
+        return;
+    }
+    unsafe {
+        let name: *mut AnyObject = msg_send![
+            class!(NSString),
+            stringWithUTF8String: c"NSApplicationDidChangeScreenNotification".as_ptr()
+        ];
+        let block = RcBlock::new(move |_notif: *mut AnyObject| {
+            on_screens_changed();
+        });
+        let nc: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let nil: *mut AnyObject = std::ptr::null_mut();
+        let observer: *mut AnyObject = msg_send![
+            nc,
+            addObserverForName: name,
+            object: nil,
+            queue: nil,
+            usingBlock: &*block
+        ];
+        if !observer.is_null() {
+            SCREEN_OBSERVER.store(observer as usize, Ordering::SeqCst);
+        }
+        std::mem::forget(block);
+    }
+}
+
+/// Re-pin every fullscreen output window to the display it was placed on.
+/// Runs on the main thread (the notification posts there).
+fn on_screens_changed() {
+    unsafe {
+        let entries = screen_entries();
+        if entries.is_empty() {
+            return;
+        }
+        let windows: Vec<(usize, Arc<MacState>)> =
+            WINDOWS.lock().map(|all| all.clone()).unwrap_or_default();
+        let screens: *mut AnyObject = msg_send![class!(NSScreen), screens];
+        if screens.is_null() {
+            return;
+        }
+        let count: usize = msg_send![screens, count];
+        for (ptr, state) in windows {
+            let saved = state.display_id.load(Ordering::SeqCst);
+            let Some(idx) = resolve_display(&entries, saved) else { continue };
+            if (idx as usize) >= count {
+                continue;
+            }
+            let window = ptr as *mut AnyObject;
+            if window.is_null() || window_display_id(window) == saved {
+                continue;
+            }
+            let screen: *mut AnyObject = msg_send![screens, objectAtIndex: idx];
+            if screen.is_null() {
+                continue;
+            }
+            let frame: NSRect = msg_send![screen, frame];
+            let _: () = msg_send![window, setLevel: NS_FULLSCREEN_WINDOW_LEVEL];
+            let _: () = msg_send![window, setFrame: frame, display: true];
+            state.fullscreen.store(true, Ordering::SeqCst);
+            let view: *mut AnyObject = msg_send![window, contentView];
+            let phys: NSSize = msg_send![view, convertSizeToBacking: frame.size];
+            state.report_size(phys.width as u32, phys.height as u32);
+            log::info!("[macos-window] screens changed: re-pinned output window to display {saved}");
+        }
     }
 }
 
@@ -499,5 +724,34 @@ where
         let _ = app.run_on_main_thread(run);
     } else {
         log::error!("[macos-window] no app handle to reach the main thread");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_display_matches_saved_id() {
+        let entries = vec![(111, 0u32), (222, 1), (333, 2)];
+        assert_eq!(resolve_display(&entries, 222), Some(1));
+        assert_eq!(resolve_display(&entries, 333), Some(2));
+    }
+
+    #[test]
+    fn resolve_display_ignores_unknown_and_zero() {
+        let entries = vec![(111, 0u32), (222, 1)];
+        assert_eq!(resolve_display(&entries, 0), None);
+        assert_eq!(resolve_display(&entries, 999), None);
+        assert_eq!(resolve_display(&[], 111), None);
+    }
+
+    #[test]
+    fn cursor_hides_only_when_fullscreen_idle_and_not_already_hidden() {
+        assert!(cursor_should_hide(true, CURSOR_HIDE_AFTER_MS, false));
+        assert!(cursor_should_hide(true, CURSOR_HIDE_AFTER_MS + 1, false));
+        assert!(!cursor_should_hide(true, CURSOR_HIDE_AFTER_MS - 1, false));
+        assert!(!cursor_should_hide(false, u128::MAX, false));
+        assert!(!cursor_should_hide(true, u128::MAX, true));
     }
 }
