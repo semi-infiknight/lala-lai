@@ -13,7 +13,6 @@ Runs on **Windows, macOS and Linux**.
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%20v2-24C8DB.svg)](https://tauri.app/)
 [![CI](https://github.com/semi-infiknight/lala-lai/actions/workflows/ci.yml/badge.svg)](https://github.com/semi-infiknight/lala-lai/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/3NVGVKfJ7U)
-[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/FonograF)
 
 <br>
 
@@ -258,14 +257,6 @@ Issues and pull requests are welcome. By contributing you agree that your
 contributions are licensed under the GPL-3.0-or-later, the same license as the project.
 Before a large change, please open an issue to discuss the design — the layering rules
 above are strict on purpose.
-
----
-
-## Support
-
-Lala Lai is free and developed in the open. If it is useful to you, you can support
-its development through **[GitHub Sponsors](https://github.com/sponsors/FonograF)**.
-Thank you 💚
 
 ---
 
