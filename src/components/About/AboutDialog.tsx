@@ -130,12 +130,6 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
             >
               github.com/FonograF/Lala Lai
             </ExternalLink>
-            <ExternalLink
-              url="https://github.com/sponsors/FonograF"
-              style={{ fontSize: 12, color: "var(--wc-accent)", textDecoration: "none", fontWeight: 600 }}
-            >
-              ♥ Sponsor
-            </ExternalLink>
           </div>
           <button
             onClick={onClose}
