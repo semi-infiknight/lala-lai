@@ -215,6 +215,10 @@ Windows/macOS/Linux desks as you grant, with no per-seat anything.
 
 ## UI surface parity — QLab screenshots vs Lala Lai (shipped build)
 
+The seven screens on https://qlab.app/overview/ are mapped to shipped Lala Lai
+screens with live captures in [docs/screenshots/README.md](../../screenshots/README.md).
+
+
 | QLab UI (screenshot) | Lala Lai equivalent | Status |
 | --- | --- | --- |
 | Audio Patch window: patch name, audio device dropdown, cue-output faders, crosspoint routing matrix, device-output faders, "Set from other patch or defaults…" | `src/components/OutputPatches/OutputPatchesPanel.tsx` — patch name field, device dropdown (with unavailable-device warning), channel-mapping editor (1-based device channels), per-channel names, per-patch and per-cue-output effect chains, require-named-device, default patch, mute **M** / solo **S** buttons | Shipped. Routing is edited as a channel list rather than a graphical crosspoint matrix; the matrix grid itself is the one visual delta |
