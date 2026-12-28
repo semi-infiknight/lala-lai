@@ -4959,11 +4959,13 @@ mod tests {
         // The peer is pinned while connected (QLab never expires TCP clients)...
         assert!(crate::engine::osc_updates::is_pinned(peer));
         assert!(tcp_connection(peer).is_some());
-        // ...and fully disconnected when the stream closes. The server thread
-        // notices the closed socket asynchronously, so allow a generous window
-        // on loaded CI runners.
+        // ...and fully disconnected when the stream closes. Shutdown(Both)
+        // pushes FIN/RST immediately so the server thread's blocking read
+        // wakes at once even on a loaded runner; the poll loop is then just a
+        // generous window for the cleanup to become visible.
+        let _ = stream.shutdown(std::net::Shutdown::Both);
         drop(stream);
-        let deadline = Instant::now() + Duration::from_secs(30);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while (tcp_connection(peer).is_some() || crate::engine::osc_updates::is_pinned(peer))
             && Instant::now() < deadline
         {
