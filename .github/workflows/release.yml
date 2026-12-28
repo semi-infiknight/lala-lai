@@ -70,7 +70,7 @@ jobs:
       - name: Fetch the x86_64 mpv bottle tree into /usr/local
         run: sudo python3 scripts/fetch_homebrew_bottles.py --prefix /usr/local --formula mpv
       - name: Relocate @@HOMEBREW_PREFIX@@ placeholders (brew's pour step)
-        run: sudo bash scripts/relocate_homebrew_prefix.sh /usr/local
+        run: sudo python3 scripts/relocate_homebrew_prefix.py /usr/local
       - name: Bundle libmpv + Homebrew deps (x86_64)
         env:
           LALA_LAI_BREW_PREFIX: /usr/local
