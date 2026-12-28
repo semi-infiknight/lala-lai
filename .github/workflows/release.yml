@@ -319,8 +319,10 @@ jobs:
         run: |
           set -euo pipefail
           tag="${{ github.ref_name }}"
-          gh release view "$tag" --json assets --jq '.assets[].name' | sort | tee /dev/stderr
-          count=$(gh release view "$tag" --json assets --jq '.assets | length')
+          names=$(gh release view "$tag" --json assets --jq '.assets[].name' | sort)
+          printf '%s\n' "$names" | tee /dev/stderr
+          count=$(printf '%s\n' "$names" | wc -l)
           echo "asset count: $count"
           test "$count" -gt 0
-          gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx 'latest.json'
+          # no grep -q: under pipefail its early exit would SIGPIPE the writer
+          printf '%s\n' "$names" | grep -x 'latest.json' > /dev/null
