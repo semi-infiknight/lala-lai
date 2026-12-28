@@ -79,9 +79,12 @@ Optional (macOS code signing + notarization — now wired):
   `release.yml` forwards them to tauri-action only when set, so unsigned
   builds keep working. One-time setup: `docs/APPLE_SIGNING.md` +
   `scripts/apple_secrets.sh`.
-- Windows code signing: set `bundle.windows.certificateThumbprint` +
-  `timestampUrl` (or a `signCommand`) and a `WINDOWS_CERTIFICATE` secret —
-  currently unsigned, so SmartScreen shows a warning on first run.
+- Windows code signing (now wired): `WINDOWS_CERTIFICATE` (base64 .pfx) +
+  `WINDOWS_CERTIFICATE_PASSWORD`. The `Expose Windows signing secrets` step in
+  `release.yml` forwards them only when set, so unsigned builds keep working;
+  when set, tauri-bundler signs the exe and the NSIS/MSI installers via
+  signtool with a timestamp, clearing SmartScreen. Without a cert the release
+  stays unsigned and SmartScreen shows a first-run warning.
 - `DISCORD_RELEASE_WEBHOOK` — for the release-notes Discord post.
 
 ## Install-time behavior per platform

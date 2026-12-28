@@ -242,6 +242,25 @@ jobs:
           done
 
       # ── Build + publish ───────────────────────────────────────────────────────
+      # -- Windows code-signing secrets -------------------------------------
+      # Optional: when a code-signing certificate is configured, the NSIS/MSI
+      # installers and the exe inside are signed via signtool, which clears
+      # SmartScreen warnings. Forward to the build env ONLY when set (same
+      # pattern as the APPLE_* secrets). See docs/RELEASING.md.
+      - name: Expose Windows signing secrets when configured
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          for v in WINDOWS_CERTIFICATE WINDOWS_CERTIFICATE_PASSWORD; do
+            if [ -n "${!v}" ]; then
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+              echo "set: $v"
+            fi
+          done
+
       - name: Build and publish release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -289,3 +308,17 @@ jobs:
         run: |
           exe=src-tauri/target/x86_64-unknown-linux-gnu/release/lala-lai
           "$exe" --version
+
+      # Verify the draft release tauri-action just created: assets uploaded and
+      # the updater's latest.json present (createUpdaterArtifacts is on).
+      - name: Verify the draft release assets + latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${{ github.ref_name }}"
+          gh release view "$tag" --json assets --jq '.assets[].name' | sort | tee /dev/stderr
+          count=$(gh release view "$tag" --json assets --jq '.assets | length')
+          echo "asset count: $count"
+          test "$count" -gt 0
+          gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx 'latest.json'
