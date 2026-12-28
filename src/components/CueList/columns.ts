@@ -29,19 +29,22 @@ export interface ColumnDef {
   stickyRight?: boolean;
 }
 
+// QLab 5's default visible set and order: the status/playhead edge, then the
+// cue type icon, number, name, target, pre-wait, duration, post-wait, continue.
+// Notes and Output stay available but hidden by default, like QLab.
 export const DEFAULT_COLUMNS: ColumnDef[] = [
   { id: "playhead",  label: "▶",      defaultWidth: 28,  minWidth: 24, fixed: true,  resizable: false },
   { id: "led",       label: "",        defaultWidth: 20,  minWidth: 16, fixed: true,  resizable: false },
+  { id: "type",      label: "T",       defaultWidth: 32,  minWidth: 28, fixed: false, resizable: true  },
   { id: "number",    label: "#",       defaultWidth: 60,  minWidth: 36, fixed: false, resizable: true  },
   { id: "name",      label: "Name",    defaultWidth: 200, minWidth: 80, fixed: true,  resizable: true  },
-  { id: "notes",     label: "Notes",   defaultWidth: 220, minWidth: 60, fixed: false, resizable: true  },
   { id: "target",    label: "Target",  defaultWidth: 180, minWidth: 80, fixed: false, resizable: true  },
-  { id: "output",    label: "Output",  defaultWidth: 90,  minWidth: 50, fixed: false, resizable: true  },
-  { id: "type",      label: "T",       defaultWidth: 32,  minWidth: 28, fixed: false, resizable: true  },
   { id: "pre_wait",  label: "Pre-W",   defaultWidth: 64,  minWidth: 48, fixed: false, resizable: true  },
   { id: "duration",  label: "Dur",     defaultWidth: 64,  minWidth: 48, fixed: false, resizable: true  },
   { id: "post_wait", label: "Post-W",  defaultWidth: 64,  minWidth: 48, fixed: false, resizable: true  },
   { id: "continue",  label: "C",       defaultWidth: 36,  minWidth: 28, fixed: false, resizable: true  },
+  { id: "notes",     label: "Notes",   defaultWidth: 220, minWidth: 60, fixed: false, resizable: true  },
+  { id: "output",    label: "Output",  defaultWidth: 90,  minWidth: 50, fixed: false, resizable: true  },
 ];
 
 const DEFAULT_ORDER: ColumnId[] = DEFAULT_COLUMNS.map((d) => d.id);
@@ -61,11 +64,11 @@ export interface ColumnConfig {
 
 export const DEFAULT_COLUMN_CONFIG: ColumnConfig = {
   widths: {},
-  hidden: {},
+  hidden: { notes: true, output: true },
   order: DEFAULT_ORDER,
 };
 
-const LS_KEY = "lalaLai_column_config_v2";
+const LS_KEY = "lalaLai_column_config_v3";
 
 export function loadColumnConfig(): ColumnConfig {
   try {
@@ -80,11 +83,12 @@ export function loadColumnConfig(): ColumnConfig {
     const order: ColumnId[] = [...savedOrder, ...missing];
 
     // Ensure "led" always sits right after "playhead" (migration for older configs).
-    const phPos = order.indexOf("playhead");
     const ldPos = order.indexOf("led");
-    if (phPos >= 0 && ldPos >= 0 && ldPos !== phPos + 1) {
+    if (ldPos >= 0 && ldPos !== order.indexOf("playhead") + 1) {
       order.splice(ldPos, 1);
-      order.splice(phPos + 1, 0, "led");
+      // Recompute after the removal — "led" may have sat before "playhead",
+      // which shifts playhead's index down by one.
+      order.splice(order.indexOf("playhead") + 1, 0, "led");
     }
 
     return {
