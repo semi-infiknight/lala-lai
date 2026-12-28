@@ -1,4 +1,4 @@
-# Lala Lai — Project state as of 2026-12-28 (v1.4.45 published; v1.4.46 notes ready in docs/release-notes/1.4.46.md)
+# Lala Lai — Project state as of 2026-12-28 (v1.4.45 published; v1.4.46 tag re-cut at the fixed HEAD: version bump + Rosetta libmpv workflow fix + CI/release binary smoke tests; notes in docs/release-notes/1.4.46.md)
 
 Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
 for) before the first release was ever published, so no installed client or
@@ -8,8 +8,8 @@ is complete in identity and branding (product name, binary, bundle id
 `com.lalalai.show`, show extension `.lalalai`, OSC namespace `/lalalai/`,
 config dir `LalaLai`), and legacy `.lalalai`/`.wincue` documents still open.
 
-## Current version: 1.4.39 — see `docs/release-notes/1.4.3.md` … `1.4.39.md` for the
-per-version record (the condensed history below stops at 1.4.2).
+## Current version: 1.4.46 — see `docs/release-notes/` for the per-version
+record (`1.4.3.md` … `1.4.46.md`; the condensed history below stops at 1.4.2).
 
 ## Current version: 1.4.2 — operator desk features (QLab 5/3 import depth, audio matrices and
 pitch-preserving rate, output regions and masks, fixture profiles, carts and cue-list windows,

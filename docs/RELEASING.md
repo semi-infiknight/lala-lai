@@ -14,9 +14,9 @@ release on this repo is what makes updates go live.
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | every push / PR | `frontend`: pnpm build + vitest. `check-linux`: cargo check/test (+ workspace crates). `check-windows` (windows-latest): cargo check, **`cargo check --features asio-support`** (the release configuration), clippy, cargo test. `check-macos` (macos-latest): clippy + test. |
-| `.github/workflows/release.yml` | tag `v[0-9]*` or manual dispatch | Builds all three platforms and creates a **draft** GitHub release with signed installers + `latest.json`. |
-| `.github/workflows/test-build.yml` | manual dispatch (`gh workflow run test-build.yml --ref <branch>`) | Tester builds **without** a release: Linux AppImage (ubuntu-22.04), Windows NSIS `.exe` (windows-latest, pinned libmpv, ASIO), macOS DMG (macos-latest, arm64). Artifacts are SHA-stamped and downloadable from the run page for 14 days. |
+| `.github/workflows/ci.yml` | every push / PR | `frontend`: pnpm build + vitest. `check-linux`: cargo check/test (+ workspace crates) + binary `--version` smoke + inspect-CLI run on the rehearsal show. `check-windows` (windows-latest): cargo check, **`cargo check --features asio-support`** (the release configuration), clippy, cargo test + the same two smokes. `check-macos` (macos-latest): clippy + test, **`cargo check --target x86_64-apple-darwin`** (the universal release compiles both slices), + the same two smokes. |
+| `.github/workflows/release.yml` | tag `v[0-9]*` or manual dispatch | Builds all three platforms, smoke-runs each release binary (`--version`; macOS also `codesign --verify --deep --strict`), and creates a **draft** GitHub release with signed installers + `latest.json`. |
+| `.github/workflows/test-build.yml` | manual dispatch (`gh workflow run test-build.yml --ref <branch>`) | Tester builds **without** a release: Linux AppImage (ubuntu-22.04), Windows NSIS `.exe` (windows-latest, pinned libmpv, ASIO, plus a **silent `/S` install → installed-exe `--version` → GUI launch → `/S` uninstall** smoke), macOS DMG (macos-latest, arm64, plus a **codesign verify → DMG mount → `--version`** smoke). Artifacts are SHA-stamped and downloadable from the run page for 14 days. |
 | `.github/workflows/discord-release.yml` | release published | Posts the full release notes as a Discord embed (needs `DISCORD_RELEASE_WEBHOOK`). |
 
 Per-platform build notes (all in `release.yml`):
@@ -27,9 +27,12 @@ Per-platform build notes (all in `release.yml`):
   `vendor/asiosdk`, libclang from the runner image). NSIS installer is per-user
   (`bundle.windows.nsis.installMode = "currentUser"`) so operators don't need
   admin rights.
-- **macOS**: `macos-15-intel` runner collects an x86_64 libmpv bundle, the
-  arm64 `macos-latest` runner builds and `scripts/merge_universal_macos_libs.sh`
-  fuses a universal bundle. `Info.plist` carries the LAN/camera/mic usage
+- **macOS**: an arm64 `macos-15` runner collects the x86_64 libmpv bundle via
+  Rosetta 2 + x86_64 Homebrew at `/usr/local` (the `macos-15-intel` image is
+  deprecated and its `brew install` hangs), the arm64 `macos-latest` runner
+  builds, and `scripts/merge_universal_macos_libs.sh` fuses a universal bundle.
+  After the build, CI verifies the `.app` code signature and runs the bundled
+  binary with `--version` as a launch smoke. `Info.plist` carries the LAN/camera/mic usage
   strings; `Entitlements.plist` + `hardenedRuntime` are ready for the day a
   Developer ID is configured (required for notarization).
 - **Linux**: AppImage on ubuntu-22.04 (keeps the glibc floor low);
@@ -38,15 +41,19 @@ Per-platform build notes (all in `release.yml`):
 
 ## Cutting a release
 
-1. Bump the version in all three places: `package.json`,
-   `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (keep them in sync —
+1. Bump the version in all four places: `package.json`,
+   `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (the `lala-lai` package entry),
+   `src-tauri/tauri.conf.json` (keep them in sync —
    the updater and the app title both read them). Commit on `main`.
 2. Write `docs/release-notes/<version>.md` (operator-facing: what is new, what
    is fixed, the download table, and the known limits of *this* release). The
    draft's release body is set from it — `tauri-action` opens the draft with no
    body, so paste it into the draft, or set it when publishing
    (`gh release edit v<version> --notes-file docs/release-notes/<version>.md`).
-3. Tag and push: `git tag v1.4.2 && git push origin main v1.4.2`
+3. Tag **the commit that contains the bump** and push both:
+   `git tag v1.4.46 && git push origin main v1.4.46`. (A tag created before the
+   bump commit builds binaries that report the old version; if you must move a
+   tag: `git tag -f v1.4.46 <sha> && git push -f origin v1.4.46`.)
 4. `release.yml` builds Windows (msi+nsis), macOS (universal dmg+app) and
    Linux (AppImage+deb) and opens a **draft** release with `latest.json`
    signed by the updater key.

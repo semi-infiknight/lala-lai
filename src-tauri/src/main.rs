@@ -30,6 +30,17 @@ fn disable_webkit_dmabuf_unless_overridden() {
 }
 
 fn main() {
+    // `--version` / `-V`: print the version and exit before any logger, audio
+    // engine, single-instance plugin, or window is touched. Used by CI smoke
+    // steps on Windows/macOS runners (no display there) and by install scripts.
+    if std::env::args_os()
+        .skip(1)
+        .any(|a| matches!(a.to_str(), Some("--version") | Some("-V")))
+    {
+        println!("lala-lai {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+
     #[cfg(target_os = "linux")]
     disable_webkit_dmabuf_unless_overridden();
 
