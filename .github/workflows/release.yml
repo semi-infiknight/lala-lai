@@ -307,6 +307,7 @@ jobs:
       # Verify the draft release tauri-action just created: assets uploaded and
       # the updater's latest.json present (createUpdaterArtifacts is on).
       - name: Verify the draft release assets + latest.json
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
