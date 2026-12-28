@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  agentArm, agentConnect, agentDecide, agentDisconnect, agentReviewConnect, agentReviewDisconnect,
+  agentArm, agentConnect, agentDecide, agentDisconnect, agentReviewConnect, agentReviewDisconnect, agentReviewDiscover,
+  type DiscoveredReview,
   agentStatus, type AgentStatus,
 } from "../../lib/commands";
 import { useWorkspaceStore } from "../../stores/workspaceStore";
@@ -143,7 +144,9 @@ export function CueReviewAccess({ connected, locked, workspaceId, reviewFile, al
         {reviewFile ? <>
           {allowRename && <p>This reviewer can also rename cues.</p>}
           {allowProgram && <p>This reviewer can also arm/disarm cues and edit pre-waits.</p>}
+          <p role="status">Advertised on the LAN via Bonjour/mDNS (<code>_lalalai-review._tcp.local.</code>) — other Lala Lai desks can browse to this workspace.</p>
           <ReviewCredential key={reviewFile} path={reviewFile} busy={busy} onRevoke={onRevoke} />
+          <LanBrowser />
         </> : <>
           <label className="agent-review-permission"><input type="checkbox" checked={grantRename} disabled={busy}
             onChange={event => setGrantRename(event.currentTarget.checked)} /> Allow cue renaming</label>
@@ -157,6 +160,32 @@ export function CueReviewAccess({ connected, locked, workspaceId, reviewFile, al
         </>}
       </>}
   </section>;
+}
+
+/// Bonjour/mDNS browser: lists Lala Lai review endpoints advertised on the LAN
+/// (the QLab "Connect to Remote Workspace" network browser equivalent).
+function LanBrowser() {
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<DiscoveredReview[] | null>(null);
+  const [error, setError] = useState("");
+  return <div className="agent-lan-browser">
+    <button type="button" disabled={busy} onClick={async () => {
+      setBusy(true); setError(""); setFound(null);
+      try { setFound(await agentReviewDiscover(2000)); }
+      catch (e) { setError(String(e)); }
+      setBusy(false);
+    }}>{busy ? "Browsing…" : "Browse LAN (Bonjour)…"}</button>
+    {error && <p role="alert">{error}</p>}
+    {found && (found.length === 0
+      ? <p role="status">No Lala Lai workspaces found on the network.</p>
+      : <ul aria-label="Workspaces found on the LAN">
+          {found.map((d) => (
+            <li key={`${d.host}:${d.port}`}>
+              <strong>{d.workspace || d.name}</strong> — {d.host}:{d.port} <span style={{ opacity: 0.7 }}>({d.name})</span>
+            </li>
+          ))}
+        </ul>)}
+  </div>;
 }
 
 function ReviewCredential({ path, busy, onRevoke }: { path: string; busy: boolean; onRevoke: () => void }) {

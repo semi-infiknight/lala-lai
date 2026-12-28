@@ -24,7 +24,7 @@ Captured live from the debug build running headless (Xvfb) with the bundled
 | `audio` | Audio Patch window (crosspoint grid) | `OutputPatches/OutputPatchesPanel.tsx` in Preferences — channel-list editor + M/S mute-solo | Shipped — crosspoint matrix grid via the ⊞ toggle (`OutputPatches/CrosspointMatrix.tsx`) |
 | `video` | Geometry inspector (Mode/Layer/Opacity/Translation/Scale/Rotation/Anchor) | `Inspector/GeometryTab.tsx`, `LayerTab.tsx`; output windows via `output_engine` + `StageMonitorWindow.tsx` | Shipped |
 | `lighting` (curve UI) | Fade Curve editor | `Curve/CurveEditor.tsx` + `CurveEditorDock.tsx` + `common/CurveSelect.tsx` + `Inspector/FadeTab.tsx` | Shipped |
-| `collaboration` | Connect to Remote Workspace (Bonjour) | `Operator/AgentPanel.tsx` — LAN address + per-grant Bearer token; `tools/lala-lai-inspect review` | Shipped (delta: no mDNS browser) |
+| `collaboration` | Connect to Remote Workspace (Bonjour) | `Operator/AgentPanel.tsx` — LAN address + per-grant Bearer token; `tools/lala-lai-inspect review` | Shipped — Bonjour/mDNS advertise + browse (`mdns.rs`, `agent_review_discover`, `lala-lai-inspect discover`, "Browse LAN" in Agent access) |
 | `workflow` (cart) | Cue Cart | `CueList/CartView.tsx` + `CartLayoutControls.tsx` + `CueListTabs.tsx` (`openCartWindow`) | Shipped |
 | `object-audio` | Objects tab (speaker map, waypoints, faders) | `Inspector/AudioMapEditor.tsx` + `PointPanner.tsx` + `MapMotionFields.tsx` + `LevelsTab.tsx`/`LevelMatrixGrid.tsx` | Shipped |
 

@@ -866,6 +866,14 @@ export const agentReviewConnect = (workspaceId: string, allowRename = false, all
     ...(allowRename ? { allowRename } : {}),
     ...(allowProgram ? { allowProgram } : {}),
   });
+export interface DiscoveredReview {
+  name: string;
+  host: string;
+  port: number;
+  workspace: string;
+}
+export const agentReviewDiscover = (timeoutMs = 2000) =>
+  invoke<DiscoveredReview[]>("agent_review_discover", { timeoutMs });
 export const agentReviewDisconnect = (workspaceId: string) =>
   invoke<AgentStatus>("agent_review_disconnect", { workspaceId });
 export const agentReviewGrantReviewer = (workspaceId: string) =>

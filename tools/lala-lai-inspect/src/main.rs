@@ -1,4 +1,5 @@
 mod live;
+mod discover;
 mod manifest;
 mod monitor;
 mod review;
@@ -24,8 +25,8 @@ struct Args {
     /// Connect to the session file shown in Agent access.
     #[arg(long)]
     live: bool,
-    /// Saved .lala-lai file, or the local session file with --live.
-    show: PathBuf,
+    /// Saved .lalalai file, or the local session file with --live. Not needed for `discover`.
+    show: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -62,6 +63,12 @@ enum Command {
     Verify { manifest: PathBuf },
     /// Serve this snapshot to an MCP client over standard input and output.
     Mcp,
+    /// Browse the LAN for Lala Lai workspaces advertising cue review via
+    /// Bonjour/mDNS (QLab 5 "Connect to Remote Workspace" browser).
+    Discover {
+        #[arg(long, default_value_t = 2000)]
+        timeout_ms: u64,
+    },
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -200,12 +207,22 @@ impl ServerHandler for Inspector {
     }
 }
 
+fn show_path(args: &Args) -> Result<PathBuf> {
+    args.show
+        .clone()
+        .ok_or_else(|| anyhow::anyhow!("a .lalalai show file (or --live session file) is required for this command"))
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args = Args::parse();
+    if let Command::Discover { timeout_ms } = args.command {
+        return discover::run(timeout_ms);
+    }
+    let show = show_path(&args)?;
     if let Command::Review(command) = args.command {
         anyhow::ensure!(args.live, "review commands require --live and a local review session file");
-        let desk = LiveDesk::connect(&args.show)?;
+        let desk = LiveDesk::connect(&show)?;
         let result = review::run(&desk, command)?;
         println!("{}", serde_json::to_string_pretty(&result)?);
         return Ok(());
@@ -215,13 +232,13 @@ async fn main() -> Result<()> {
             args.live,
             "status and watch require --live and a local session file"
         );
-        let desk = LiveDesk::connect(&args.show)?;
+        let desk = LiveDesk::connect(&show)?;
         return match args.command {
             Command::Status => {
                 println!("{}", serde_json::to_string_pretty(&desk.status()?)?);
                 Ok(())
             }
-            Command::Watch => monitor::watch(&desk, &args.show),
+            Command::Watch => monitor::watch(&desk, &show),
             _ => unreachable!(),
         };
     }
@@ -230,7 +247,7 @@ async fn main() -> Result<()> {
             !args.live,
             "file verification requires a saved collected workspace"
         );
-        let actual = manifest::Manifest::from_workspace(&args.show)?;
+        let actual = manifest::Manifest::from_workspace(&show)?;
         if let Command::Verify { manifest } = args.command {
             actual.compare(&manifest)?;
             println!(
@@ -243,14 +260,16 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let show = if args.live {
-        Source::Live(LiveDesk::connect(&args.show)?)
+        Source::Live(LiveDesk::connect(&show)?)
     } else {
-        Source::Saved(Show::open(&args.show)?)
+        Source::Saved(Show::open(&show)?)
     };
     let result = match args.command {
         Command::Manifest | Command::Verify { .. } => unreachable!(),
         Command::Status | Command::Watch => unreachable!(),
         Command::Review(_) => unreachable!(),
+        Command::Discover { .. } => unreachable!(),
+        Command::Discover { .. } => unreachable!(),
         Command::Summary => show.query(Query::Summary)?,
         Command::List { list_id } => show.query(Query::List(list_id.as_deref()))?,
         Command::Cue { id } => show.query(Query::Cue(&id))?,
