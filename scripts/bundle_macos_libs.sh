@@ -18,7 +18,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${LALA_LAI_MPV_DEST:-$SCRIPT_DIR/../src-tauri/vendor/mpv/macos}"
 
 # ── Locate Homebrew prefix ───────────────────────────────────────────────────
-if [[ -d "/opt/homebrew" ]]; then
+if [[ -n "${LALA_LAI_BREW_PREFIX:-}" ]]; then
+  BREW_PREFIX="$LALA_LAI_BREW_PREFIX"   # explicit override (CI x86_64 prefix)
+elif [[ -d "/opt/homebrew" ]]; then
   BREW_PREFIX="/opt/homebrew"   # Apple Silicon
 elif [[ -d "/usr/local/Cellar" ]]; then
   BREW_PREFIX="/usr/local"      # Intel
