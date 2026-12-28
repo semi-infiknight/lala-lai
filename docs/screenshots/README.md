@@ -1,7 +1,8 @@
 # Full screen inventory — every QLab screen vs Lala Lai
 
 Captured live from the debug build running headless (Xvfb) with the bundled
-`Operator rehearsal.lalalai` show on 2026-12-10. QLab's own screenshots are
+`Operator rehearsal.lalalai` show (captures refreshed 2026-12-28 on a build that
+also ships the crosspoint matrix and Bonjour discovery). QLab's own screenshots are
 (c) Figure 53 and are not copied; only Lala Lai captures are committed.
 
 ## Captured here
