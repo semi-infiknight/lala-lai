@@ -284,9 +284,10 @@ jobs:
         run: |
           $exe = "src-tauri/target/x86_64-pc-windows-msvc/release/lala-lai.exe"
           if (-not (Test-Path $exe)) { Write-Error "release exe not found at $exe"; exit 1 }
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { Write-Error "release exe --version exited $LASTEXITCODE"; exit 1 }
-          Write-Host "Windows release binary starts OK"
+          # GUI-subsystem exes don't populate $LASTEXITCODE under pwsh — use Start-Process
+          $p = Start-Process -FilePath $exe -ArgumentList '--version' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "release exe --version exited $($p.ExitCode)"; exit 1 }
+          Write-Host "Windows release binary starts OK (exit $($p.ExitCode))"
 
       - name: Smoke — codesign + run the release app (macOS)
         if: matrix.platform == 'macos-latest'

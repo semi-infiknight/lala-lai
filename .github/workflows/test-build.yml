@@ -177,8 +177,8 @@ jobs:
           Write-Host "Installed to $($entry.InstallLocation)"
           $exe = Join-Path $entry.InstallLocation 'lala-lai.exe'
           if (-not (Test-Path $exe)) { Write-Error "installed exe missing at $exe"; exit 1 }
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { Write-Error "installed exe --version exited $LASTEXITCODE"; exit 1 }
+          $pv = Start-Process -FilePath $exe -ArgumentList '--version' -Wait -PassThru
+          if ($pv.ExitCode -ne 0) { Write-Error "installed exe --version exited $($pv.ExitCode)"; exit 1 }
           # Real GUI start: the process must stay alive (WebView2 window created
           # on the runner's session-0 desktop), not crash on startup.
           $p = Start-Process -FilePath $exe -PassThru
