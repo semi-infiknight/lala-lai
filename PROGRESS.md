@@ -125,9 +125,9 @@ not committed, they belong to their authors):
 
 Corpus collected 2026-12-28 from public GitHub repos (antoniondc/Qlab-Scripts templates v4+v5
 + .qlab5backup files, jbmontgomery21/qlab-scripts, robotlightsyou/qlab-script-backup showfiles,
-Guffawker/QLab-Scripts, jamiejcole/openLab engine/fixtures/qlab-synthetic): **31 files, 3053
-cues, all import and load with zero failures and zero hard-unmapped cue classes** (24 distinct
-QLab cue classes exercised). Two importer fixes came out of it: `archive::resolve` now reads
+Guffawker/QLab-Scripts, javitatay/QLab-Scripts-Live-Events, jamiejcole/openLab
+engine/fixtures/qlab-synthetic): **32 files, 3073 cues, all import and load with zero
+failures and zero hard-unmapped cue classes** (24 distinct QLab cue classes exercised). Two importer fixes came out of it: `archive::resolve` now reads
 `$top.root` instead of assuming index 1, and `cueLists` stored inline (not as an NS.data blob)
 is accepted. Reproduce: clone those five repos shallowly, copy every `*.qlab4|*.qlab5|*.qlab5backup`
 (renaming `.qlab5backup` → `.qlab5`) into one flat dir.
