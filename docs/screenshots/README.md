@@ -21,7 +21,7 @@ Captured live from the debug build running headless (Xvfb) with the bundled
 | QLab overview screenshot | QLab screen | Lala Lai equivalent | Status |
 |---|---|---|---|
 | hero | Workspace (cue list + inspector) | main desk window (above) | Shipped |
-| `audio` | Audio Patch window (crosspoint grid) | `OutputPatches/OutputPatchesPanel.tsx` in Preferences — channel-list editor + M/S mute-solo | Shipped (delta: no graphical crosspoint matrix) |
+| `audio` | Audio Patch window (crosspoint grid) | `OutputPatches/OutputPatchesPanel.tsx` in Preferences — channel-list editor + M/S mute-solo | Shipped — crosspoint matrix grid via the ⊞ toggle (`OutputPatches/CrosspointMatrix.tsx`) |
 | `video` | Geometry inspector (Mode/Layer/Opacity/Translation/Scale/Rotation/Anchor) | `Inspector/GeometryTab.tsx`, `LayerTab.tsx`; output windows via `output_engine` + `StageMonitorWindow.tsx` | Shipped |
 | `lighting` (curve UI) | Fade Curve editor | `Curve/CurveEditor.tsx` + `CurveEditorDock.tsx` + `common/CurveSelect.tsx` + `Inspector/FadeTab.tsx` | Shipped |
 | `collaboration` | Connect to Remote Workspace (Bonjour) | `Operator/AgentPanel.tsx` — LAN address + per-grant Bearer token; `tools/lala-lai-inspect review` | Shipped (delta: no mDNS browser) |

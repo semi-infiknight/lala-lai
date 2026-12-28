@@ -19,6 +19,7 @@ import {
 } from "../../lib/commands";
 import { Select } from "../common/Select";
 import { OrderedAudioEffects } from "../Inspector/AudioEffectsTab";
+import { CrosspointMatrix } from "./CrosspointMatrix";
 
 const inputStyle: React.CSSProperties = {
   background: "var(--wc-bg-app)",
@@ -65,6 +66,7 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [channelText, setChannelText] = useState<Record<string, string>>({});
+  const [matrixView, setMatrixView] = useState<Record<string, boolean>>({});
   const [savingEffects, setSavingEffects] = useState(false);
   const [effectOutputs, setEffectOutputs] = useState<Record<string, number>>({});
   const [patchError, setPatchError] = useState<{ id: string; message: string }>();
@@ -210,7 +212,7 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
           key={patch.id}
           style={{
             display: "grid",
-            gridTemplateColumns: "18px 1fr 1.4fr 70px 24px 24px 24px",
+            gridTemplateColumns: "18px 1fr 1.4fr 70px 24px 24px 24px 24px",
             gap: 6, alignItems: "center", marginBottom: 4,
           }}
         >
@@ -247,6 +249,15 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </Select>
+          {matrixView[patch.id] ? (
+            <button
+              style={{ ...btnStyle, padding: "4px 6px" }}
+              title="Show routing as a channel list"
+              onClick={() => setMatrixView((prev) => ({ ...prev, [patch.id]: false }))}
+            >
+              ☰
+            </button>
+          ) : (
           <input
             style={inputStyle}
             title="Output channels, 1-based (e.g. 1, 2)"
@@ -263,6 +274,15 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
               void commit(patch);
             }}
           />
+          )}
+          <button
+            style={{ ...btnStyle, padding: "4px 6px" }}
+            title={matrixView[patch.id] ? "Routing matrix is shown below" : "Show routing as a crosspoint matrix (QLab Audio Patch grid)"}
+            aria-pressed={Boolean(matrixView[patch.id])}
+            onClick={() => setMatrixView((prev) => ({ ...prev, [patch.id]: !prev[patch.id] }))}
+          >
+            ⊞
+          </button>
           <button
             style={{
               ...btnStyle, padding: "4px 6px",
@@ -336,6 +356,24 @@ export function OutputPatchesPanel({ backend }: { backend?: string }) {
                   onChange={effects => void saveEffects(patch.id, effects, effectOutput)} />
               </fieldset>
             </details>
+          )}
+          {matrixView[patch.id] && (
+            <div style={{ gridColumn: "2 / -1", fontSize: 12 }}>
+              <div style={{ marginBottom: 4, color: "var(--wc-text-faint)" }}>
+                Crosspoint matrix — click a cell to route that cue output to that device channel:
+              </div>
+              <CrosspointMatrix
+                patchName={patch.name}
+                channels={patch.channels}
+                deviceChannels={Math.min(128, device?.channels || patch.channels.length || 2)}
+                channelNames={patch.channel_names}
+                onChange={(next) => {
+                  handleChange(patch.id, "channels", next);
+                  setChannelText((prev) => ({ ...prev, [patch.id]: channelsToText(next) }));
+                  void commit({ ...patch, channels: next, dirty: true });
+                }}
+              />
+            </div>
           )}
           <details style={{ gridColumn: "2 / -1", fontSize: 12 }}>
             <summary>Channel names</summary>
