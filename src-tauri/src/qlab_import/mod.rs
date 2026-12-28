@@ -118,12 +118,16 @@ pub fn import_workspace(path: &Path) -> Result<(String, ImportReport)> {
     let lighting_patch = fixture_patch::from_settings(&settings);
     let video_outputs = VideoOutputs::from_settings(&settings);
 
-    // The cue tree is a second archive nested inside the first.
-    let nested = outer
-        .get("cueLists")
-        .and_then(archive::nested_data)
-        .ok_or_else(|| anyhow!("no cue lists in this workspace"))?;
-    let mut root = archive::resolve(&nested)?;
+    // The cue tree is a second archive nested inside the first. Some writers
+    // store it inline instead — an object carrying a `cues` array directly
+    // rather than an NS.data blob (the synthetic fixtures in jamiejcole/openLab
+    // do exactly this) — so accept both shapes.
+    let cue_lists = outer.get("cueLists").ok_or_else(|| anyhow!("no cue lists in this workspace"))?;
+    let mut root = match archive::nested_data(cue_lists) {
+        Some(bytes) => archive::resolve(&bytes)?,
+        None if cue_lists.get("cues").is_some() => cue_lists.clone(),
+        None => return Err(anyhow!("no cue lists in this workspace")),
+    };
     if legacy_v3 {
         legacy_v3::prepare(&outer, &mut root)?;
     }

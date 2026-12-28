@@ -44,8 +44,17 @@ pub fn resolve(bytes: &[u8]) -> Result<Value> {
         .ok_or_else(|| anyhow!("no $objects array — not an NSKeyedArchiver plist"))?;
 
     let mut resolver = Resolver { objects, memo: HashMap::new() };
-    // Index 1 is the archive root: index 0 is always the "$null" placeholder.
-    Ok(resolver.value(&Plist::Uid(Uid::new(1)), 0))
+    // The root is `$top.root`; index 1 is only the usual case (index 0 is the
+    // "$null" placeholder). Some writers put the root elsewhere.
+    let root_index = root
+        .as_dictionary()
+        .and_then(|d| d.get("$top"))
+        .and_then(|t| t.as_dictionary())
+        .and_then(|t| t.get("root"))
+        .and_then(|r| r.as_uid())
+        .map(|u| u.get())
+        .unwrap_or(1);
+    Ok(resolver.value(&Plist::Uid(Uid::new(root_index)), 0))
 }
 
 struct Resolver<'a> {

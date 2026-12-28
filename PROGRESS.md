@@ -115,6 +115,24 @@ install path (needs a newer published release).
 
 ## cargo test result
 
+### QLab import corpus (real public show files)
+
+`src-tauri/tests/qlab_import_corpus.rs` (env-gated, `#[ignore]` by default — the files are
+not committed, they belong to their authors):
+
+    LALA_LAI_QLAB_CORPUS=/path/to/dir/of/.qlab4+.qlab5 \
+        cargo test --test qlab_import_corpus -- --ignored --nocapture
+
+Corpus collected 2026-12-28 from public GitHub repos (antoniondc/Qlab-Scripts templates v4+v5
++ .qlab5backup files, jbmontgomery21/qlab-scripts, robotlightsyou/qlab-script-backup showfiles,
+Guffawker/QLab-Scripts, jamiejcole/openLab engine/fixtures/qlab-synthetic): **31 files, 3053
+cues, all import and load with zero failures and zero hard-unmapped cue classes** (24 distinct
+QLab cue classes exercised). Two importer fixes came out of it: `archive::resolve` now reads
+`$top.root` instead of assuming index 1, and `cueLists` stored inline (not as an NS.data blob)
+is accepted. Reproduce: clone those five repos shallowly, copy every `*.qlab4|*.qlab5|*.qlab5backup`
+(renaming `.qlab5backup` → `.qlab5`) into one flat dir.
+
+
 **`cargo test --lib` → 1039 pass, 0 failures** (verified 2026-12-04 on Windows 11 from the
 release checkout; 1036 before the 1.4.2 audio-format and OSC-TCP regression tests were added.
 Upstream 1.4.1 recorded 564 — the suite has nearly doubled with this branch's work. Earlier:
