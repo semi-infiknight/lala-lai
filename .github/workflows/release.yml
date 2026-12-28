@@ -55,28 +55,22 @@ jobs:
   # halves, so the Intel one is collected on an Intel runner and fused with the
   # Apple Silicon one in the macOS build below (scripts/merge_universal_macos_libs.sh).
   libmpv-macos-x86_64:
-    # Apple Silicon runner + Rosetta 2 running an x86_64 Homebrew: the
-    # macos-15-intel runner image is deprecated and its `brew install` hangs.
+    # The universal app needs an x86_64 libmpv half. Current Homebrew ships no
+    # x86_64 macOS bottles (Intel support dropped), the deprecated
+    # macos-15-intel runner hangs on `brew install`, and x86_64 brew under
+    # Rosetta would build from source for hours. So: download the x86_64
+    # bottles (mpv + runtime-dependency closure) straight from ghcr.io at a
+    # pinned homebrew-core commit into /usr/local on this arm64 runner — no
+    # brew CLI, no Rosetta (otool/install_name_tool/codesign in
+    # bundle_macos_libs.sh all handle x86_64 Mach-O natively).
     runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Ensure Rosetta 2
-        run: |
-          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-            sudo softwareupdate --install-rosetta --agree-to-license
-          fi
-      - name: Install x86_64 Homebrew and the mpv bottle
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_ANALYTICS: 1
-          HOMEBREW_NO_ENV_HINTS: 1
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        run: |
-          if [ ! -x /usr/local/bin/brew ]; then
-            arch -x86_64 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-          fi
-          arch -x86_64 /usr/local/bin/brew install mpv
+      - name: Fetch the x86_64 mpv bottle tree into /usr/local
+        run: sudo python3 scripts/fetch_homebrew_bottles.py --prefix /usr/local --formula mpv
+      - name: Relocate @@HOMEBREW_PREFIX@@ placeholders (brew's pour step)
+        run: sudo bash scripts/relocate_homebrew_prefix.sh /usr/local
       - name: Bundle libmpv + Homebrew deps (x86_64)
         env:
           LALA_LAI_BREW_PREFIX: /usr/local

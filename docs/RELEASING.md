@@ -27,10 +27,13 @@ Per-platform build notes (all in `release.yml`):
   `vendor/asiosdk`, libclang from the runner image). NSIS installer is per-user
   (`bundle.windows.nsis.installMode = "currentUser"`) so operators don't need
   admin rights.
-- **macOS**: an arm64 `macos-15` runner collects the x86_64 libmpv bundle via
-  Rosetta 2 + x86_64 Homebrew at `/usr/local` (the `macos-15-intel` image is
-  deprecated and its `brew install` hangs), the arm64 `macos-latest` runner
-  builds, and `scripts/merge_universal_macos_libs.sh` fuses a universal bundle.
+- **macOS**: an arm64 `macos-15` runner collects the x86_64 libmpv bundle by
+  downloading the x86_64 Homebrew *bottles* (mpv + dependency closure) from
+  ghcr.io at a pinned homebrew-core commit into `/usr/local`
+  (`scripts/fetch_homebrew_bottles.py` — current Homebrew ships no x86_64
+  macOS bottles and the deprecated `macos-15-intel` runner hangs), the arm64
+  `macos-latest` runner builds with `brew install mpv`, and
+  `scripts/merge_universal_macos_libs.sh` fuses a universal bundle.
   After the build, CI verifies the `.app` code signature and runs the bundled
   binary with `--version` as a launch smoke. `Info.plist` carries the LAN/camera/mic usage
   strings; `Entitlements.plist` + `hardenedRuntime` are ready for the day a
