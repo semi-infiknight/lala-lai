@@ -1,4 +1,4 @@
-# Lala Lai — Project state as of 2026-12-08 (v1.4.39 published)
+# Lala Lai — Project state as of 2026-12-28 (v1.4.45 published; v1.4.46 notes ready in docs/release-notes/1.4.46.md)
 
 Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
 for) before the first release was ever published, so no installed client or
