@@ -1,9 +1,16 @@
 # Full screen inventory — every QLab screen vs Lala Lai
 
-Captured live from the debug build running headless (Xvfb) with the bundled
-`Operator rehearsal.lalalai` show (captures refreshed 2026-12-28 on a build that
-also ships the crosspoint matrix and Bonjour discovery). QLab's own screenshots are
-(c) Figure 53 and are not copied; only Lala Lai captures are committed.
+Captured live from the debug build running headless (Xvfb + xdotool) with the bundled
+`Operator rehearsal.lalalai` show (captures refreshed 2026-12-28 on the v1.4.46 build —
+crosspoint matrix, Bonjour discovery, `--version` smoke all included). QLab's own
+screenshots are (c) Figure 53 and are not copied; only Lala Lai captures are committed.
+
+Honesty note on "pixel-identical": QLab's exact pixel geometry is proprietary and can
+only be measured on a Mac running QLab, so this repo ships **structural** parity — same
+windows, same panels in the same places, same tab strips and column sets — verified
+screen by screen below, plus fresh captures of each of our screens. Byte-level pixel
+matching against QLab needs the hardware pass with QLab licensed on a Mac; do not claim
+it from these captures.
 
 ## Captured here
 
@@ -16,6 +23,10 @@ also ships the crosspoint matrix and Bonjour discovery). QLab's own screenshots 
 | `05-workspace-launcher.png` | Workspace launcher (start with no file / View menu) | `Operator/WorkspaceLauncher.tsx` |
 | `09-preferences.png` | Preferences modal (Ctrl+,) | `Preferences/PreferencesModal.tsx` (incl. OutputPatchesPanel, WebRemoteSection) |
 | `10-go-running.png` | Desk mid-GO with a running cue | transport state via `Transport/` |
+| `11-preferences-window.png` | Preferences window (own window, category list left) | `Preferences/PreferencesModal.tsx` window |
+| `12-agent-panel.png` | Agent access / cue-review panel open | `Operator/AgentPanel.tsx` (collaboration) |
+| `14-inspector-audio-cue.png` | Inspector with an audio cue selected | `Inspector/InspectorPanel.tsx` + per-type tabs |
+| `15-desk-cue-selected.png` | Desk with a cue selected (playhead row) | `CueList/CueListView.tsx` + `PlayheadIndicator.tsx` |
 
 ## qlab.app/overview/ feature screens — all built
 
@@ -48,3 +59,62 @@ also ships the crosspoint matrix and Bonjour discovery). QLab's own screenshots 
 Panel-level captures for the non-captured rows can be produced by the same
 headless run (Xvfb + xdotool) or on the hardware pass; the components above
 are the shipped screens.
+
+## Complete QLab 5 screen inventory — from the qlab.app/docs/v5 sitemap (97 pages)
+
+Every documented QLab 5 screen, grouped by docs section, mapped to the Lala Lai
+component that implements the same screen. "Captured" = PNG above; "component" =
+shipped UI, capture it on the hardware pass.
+
+### Fundamentals — the workspace window
+| QLab screen (docs page) | Lala Lai equivalent | Status |
+|---|---|---|
+| Workspace: title bar / masthead (GO, standby, notes) / toolbar / cue list / inspector / footer / sidebar / toolbox (`fundamentals/workspace`) | Row 1 menus+title, `Transport/Masthead.tsx`, cue toolbar row, `CueList/CueListView.tsx`, `Inspector/InspectorPanel.tsx`, footer transport bar, `Sidebar/Sidebar.tsx` | Captured `01`, `15` |
+| Workspace Settings (`fundamentals/workspace-settings`) | `Preferences/` categories + workspace settings dialogs | component |
+| Workspace Templates (`fundamentals/workspace-templates`) | File → New from Template / Save as Template | component |
+| Managing workspaces (multiple windows per workspace) | `windows/CueListWindow.tsx`, `MixerWindow.tsx`, `StageMonitorWindow.tsx`, `FloatTimer.tsx`, `SequentialListPlayback.tsx` | component |
+| The Inspector (`fundamentals/inspector`) + per-cue-type tabs | `Inspector/`: Basics, Time, Triggers, Levels, Curve/Fade, Geometry, Layer, Text, Video FX, Audio FX, Audio Map, Light, MIDI, MIDI File, OSC, Timecode, Devamp, Notes, Group timeline | Captured `03`, `14` |
+| Cue Lists (`fundamentals/cue-lists`) | `CueList/CueListView.tsx` + `CueListTabs.tsx` (multiple lists, own windows) | Captured `01` |
+| Cue Carts (`fundamentals/cue-carts`) | `CueList/CartView.tsx` + `CartLayoutControls.tsx` + cart windows | component |
+| Group Cues (`fundamentals/group-cues`) | `Inspector/GroupTab.tsx` / `GroupTimelineTab.tsx`, nested rows in list | component |
+| Cue Sequences (`fundamentals/cue-sequences`) | `windows/SequentialListPlayback.tsx` | component |
+
+### Tools menu — every window QLab has
+| QLab screen (docs page) | Lala Lai equivalent | Status |
+|---|---|---|
+| Tools menu (`tools/tools-menu`) | `ActionMenu` + View menu + File menu | Captured `01` |
+| Find (`tools/find`) | `CueList/CueFindBar.tsx` (Ctrl+F) | Captured `04` |
+| Paste Cue Properties (`tools/paste-cue-properties`) | `CueList/PasteCuePropertiesDialog.tsx` + BatchEdit | component |
+| Launcher window (`tools/launcher-window`) | `Operator/WorkspaceLauncher.tsx` | Captured `05` |
+| Workspace Status window (`tools/workspace-status-window`) | `Operator/CueMonitor.tsx` / status footer | component |
+| File Target Search (`tools/file-target-search`) | preflight/media usage (`media_usage.rs`, Preflight) | component |
+| Monitor windows (`tools/monitor-windows`) | `windows/StageMonitorWindow.tsx` + `Operator/StageConfidence.tsx` + web-remote `/stage.mjpeg` | component |
+| Timecode status window (`tools/timecode-status-window`) | `Timecode/` + `windows/FloatTimer.tsx` | component |
+| Auditioning cues (`tools/auditioning-cues`) | `Operator/MonitorAudition.tsx` + audition OSC | component |
+| Override controls (`tools/override-controls`) | `Transport/OverrideControls.tsx` + BlackoutControls | component |
+
+### Audio / Video / Lighting screens
+| QLab screen | Lala Lai equivalent | Status |
+|---|---|---|
+| Audio output patch editor (`audio/audio-output-patch-editor`) | `OutputPatches/OutputPatchesPanel.tsx` + `CrosspointMatrix.tsx` (⊞ grid) | component (matrix captured in `09`) |
+| Audio map editor (`audio/object-audio`) | `Inspector/AudioMapEditor.tsx` + `PointPanner.tsx` + `MapMotionFields.tsx` | component |
+| Audio cues / mic cues / fading audio | `CueList` cue types + `Inspector/LevelsTab.tsx` (`LevelMatrixGrid.tsx`) + `Curve/` | Captured `14` |
+| Video cues / camera / text / blend modes / video output (`video/*`) | video cue types + `Inspector/GeometryTab.tsx` + `output_engine` (regions, warp, masks, 21 blend modes) + `ImageSurface.tsx` | component |
+| Video surface / stage editor (`video/video-output`) | View → Output Surface + `StageMonitorWindow.tsx` | component |
+| Light dashboard / patch editor / library / command language (`lighting/*`) | `Lighting/`: LightingPanel, FixturePatch, FixtureDashboard, FixtureProfile, LightCommandEditor, FixtureColorControl, GroupManager | component |
+
+### Networking / scripting / general
+| QLab screen | Lala Lai equivalent | Status |
+|---|---|---|
+| Collaboration (remote workspace) (`networking/collaboration`) | `Operator/AgentPanel.tsx` + review HTTP + Bonjour/mDNS browse | Captured `12` |
+| QLab Remote / Stream Deck (`networking/qlab-remote`, `stream-deck`) | web remote HTTP+WS on 127.0.0.1:8090 (`web-remote/`) | component |
+| OSC / MIDI / MSC / timecode / network / MIDI file cues (`networking/*`) | `Osc/`, `OscPatches/`, `InputPatches/`, `Timecode/`, OSC cue, MIDI cue tabs | component |
+| Show control broadcast | web remote broadcaster + `/lalalai/` OSC namespace | component |
+| Script cues / OSC dictionary (`scripting/*`) | Script cue (disarmed, source in notes) + `Osc/OscTab.tsx` + `docs/operator-guide/automation` | component |
+| QLab Preferences (`general/qlab-preferences`) | `Preferences/PreferencesModal.tsx` window (all categories incl. Network/web remote, Audio patches) | Captured `09`, `11` |
+| Keyboard shortcuts (`general/keyboard-shortcuts`) | `src/lib/shortcuts.ts` mirrors QLab's map (F5, ⌘F, ⌘,, arrows, space, G/P…) | component |
+
+### Operator-side extras Lala Lai has (beyond QLab)
+Preflight / Check Workspace, Logs, Health banner, Saved revisions, Cue review history,
+Import QLab Workspace report dialog, Collect and Save, Update checker, About — all in
+`Preflight/`, `Logs/`, `Health/`, `Operator/`, `Import/`, `Update/`, `About/`.
