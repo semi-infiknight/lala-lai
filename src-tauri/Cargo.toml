@@ -102,6 +102,7 @@ hound = "3.5.1"
 
 # Web remote (browser desk): WebSocket endpoint for the web client.
 tungstenite = "0.26"
+mdns-sd = "0.14"
 
 # glutin 0.32 — platform-specific features avoid unnecessary DLL dependencies.
 # On Windows we only enable WGL (opengl32 + gdi32, always present).

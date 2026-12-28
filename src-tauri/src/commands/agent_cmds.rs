@@ -1,5 +1,6 @@
 //! Opt-in, loopback-only control and cue review. Only the local
 //! operator's Tauri command can execute an assistant transport request.
+mod mdns;
 mod review_http;
 
 use super::review_cmds::{apply_review, ReviewRequest};
@@ -62,6 +63,8 @@ pub struct AgentDesk {
     armed_until: Option<Instant>,
     pending: Option<Pending>,
     last_result: Option<Value>,
+    /// Bonjour/mDNS advertisement of the active review grant (LAN discovery).
+    mdns: Option<mdns_sd::ServiceDaemon>,
 }
 
 struct Session {
@@ -126,6 +129,9 @@ impl AgentDesk {
     }
 
     fn revoke_review(&mut self) {
+        if let Some(daemon) = self.mdns.take() {
+            let _ = daemon.shutdown();
+        }
         if let Some(review) = self.review.take() {
             review.open.store(false, Ordering::Release);
             let _ = fs::remove_file(review.file);
@@ -267,7 +273,26 @@ pub fn agent_review_connect(
         desk.revoke_review();
         return Err(error.to_string());
     }
+    // Advertise the review endpoint on the LAN (QLab Bonjour-browser parity).
+    let workspace_name = workspace_name_for(&workspace);
+    match mdns::advertise(&workspace_name, port, id) {
+        Ok(daemon) => desk.mdns = Some(daemon),
+        Err(error) => log::warn!("mDNS advertisement unavailable: {error}"),
+    }
     Ok(desk.status())
+}
+
+fn workspace_name_for(workspace: &Workspace) -> String {
+    let name = workspace.metadata.name.trim();
+    if name.is_empty() { "Lala Lai workspace".to_string() } else { name.to_string() }
+}
+
+/// Browse the LAN for Lala Lai review endpoints advertised via Bonjour/mDNS
+/// (QLab 5 "Connect to Remote Workspace" network browser). Returns one entry
+/// per advertised workspace with host, port and show name.
+#[tauri::command]
+pub fn agent_review_discover(timeout_ms: Option<u64>) -> Result<Vec<mdns::DiscoveredReview>, String> {
+    mdns::discover(timeout_ms.unwrap_or(2000))
 }
 
 /// Route one /v1/ request from a review/reviewer listener.
