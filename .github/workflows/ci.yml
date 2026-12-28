@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: [main]   # tag pushes must not spawn a competing CI run — it races
+                       # the release workflow for the same macOS runner pool
   pull_request:
 
 env:
