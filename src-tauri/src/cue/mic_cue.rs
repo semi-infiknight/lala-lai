@@ -134,6 +134,9 @@ impl MicCue {
         };
 
         let output_patch = context.resolve_patch(self.output_patch_id);
+        // The patch's device routes the live voice (aux stream when it is not
+        // the main output) — captured before `output_patch` is consumed below.
+        let patch_device = output_patch.as_ref().map(|patch| patch.device_id.clone());
         let named_output = output_patch.filter(|patch| patch.has_audio_effects())
             .map(|patch| patch.named_output().map_err(anyhow::Error::msg))
             .transpose()?.flatten();
@@ -173,6 +176,7 @@ impl MicCue {
         });
         let vid = context.audio_engine.play_mic_voice(LiveVoiceRequest {
             feed_id, inputs: [in_l, in_r], outputs: [out_l, out_r], gain, pan: self.pan,
+            device_id: patch_device,
             fade_in: (fade_ms, curve), named_output, level_matrix,
             patch_fader: output_patch.map(|patch| context.patch_fader(patch)),
             patch_id: output_patch.map(|patch| patch.id),

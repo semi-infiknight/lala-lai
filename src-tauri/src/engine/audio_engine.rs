@@ -1054,7 +1054,7 @@ impl AudioEngine {
                 .lock()
                 .map(|c| c.buffer_size)
                 .unwrap_or(256);
-            let stream = open_aux_stream(device_id, buffer_size, Arc::clone(&self.master_gain), exact)?;
+            let stream = open_aux_stream(device_id, buffer_size, Arc::clone(&self.master_gain), exact, Arc::clone(&self.input_feeds))?;
             log::info!("[audio] aux output stream opened on '{device_id}'");
             crate::health::clear("output-patch-device");
             aux.push(stream);
@@ -1162,7 +1162,7 @@ impl AudioEngine {
     pub fn play_mic_voice(&self, request: LiveVoiceRequest) -> Result<VoiceId> {
         let LiveVoiceRequest {
             feed_id, inputs: [in_l, in_r], outputs: [out_l, out_r], gain, pan,
-            fade_in: (fade_in_ms, fade_curve), patch_fader, patch_id, patch_slot,
+            device_id, fade_in: (fade_in_ms, fade_curve), patch_fader, patch_id, patch_slot,
             named_output, level_matrix,
         } = request;
         let (in_ch, src_rate) = self
@@ -1181,6 +1181,7 @@ impl AudioEngine {
         voice.patch_fader = patch_fader;
         voice.output_patch_id = patch_id;
         voice.patch_slot = patch_slot;
+        let named = named_output.is_some();
         voice.named_output = named_output;
         if let Some(matrix) = level_matrix {
             voice.inner.level_matrix.update(|_| Some(matrix));
@@ -1203,6 +1204,29 @@ impl AudioEngine {
             }
         }
 
+        // Route like any other voice: a patch on another device gets an aux
+        // stream (which now shares the input feeds, so live audio actually
+        // reaches it); anything else plays on the main output.  A named-output
+        // (effects) patch is pinned to the main device by prepare_main_voice.
+        if !named && !self.routes_to_main(device_id.as_deref()) {
+            let dev = device_id.unwrap_or_default();
+            return match self.submit_to_aux(voice, &dev, true) {
+                Ok(id) => {
+                    crate::health::clear("output-patch-device");
+                    Ok(id)
+                }
+                Err((voice, e)) => {
+                    log::warn!("[audio] patch device '{dev}' unavailable ({e}) — live voice routed to the main output");
+                    crate::health::set(crate::health::HealthAlert::new(
+                        "output-patch-device",
+                        crate::health::HealthLevel::Warning,
+                        format!("Patch output device unavailable — live input routed to the main output ({e})"),
+                    ));
+                    self.play_voice(voice)
+                }
+            };
+        }
+        crate::health::clear("output-patch-device");
         self.play_voice(voice)
     }
 
@@ -1670,25 +1694,16 @@ impl AudioEngine {
         self.voices
             .retain(|v| !matches!(v.voice_state(), VoiceState::Stopped | VoiceState::Idle));
 
-        // Feed ids still referenced by a surviving live voice.
-        let in_use: std::collections::HashSet<Uuid> = self
-            .voices
-            .with(|pool| {
-                pool.iter().filter_map(|v| v.live.as_ref().map(|l| l.feed_id)).collect()
-            })
-            .unwrap_or_default();
-
-        // Drop unreferenced feeds — dropping an InputFeed drops its cpal input
-        // stream, releasing the device.
-        if let Ok(mut feeds) = self.input_feeds.lock() {
-            feeds.retain(|f| in_use.contains(&f.id));
-        }
-
+        // Feed ids still referenced by a surviving live voice — in the main
+        // pool OR an aux pool (a Mic routed to another device must keep its
+        // capture alive too).
+        let mut in_use: std::collections::HashSet<Uuid> = live_feed_ids(&self.voices);
         // Aux pools: same sweep.  A healthy aux stream stays open even when
         // idle (zero device-open latency on the next GO); a failed one is
         // dropped once empty so the next GO retries a fresh open.
         if let Ok(mut aux) = self.aux_streams.lock() {
             for s in aux.iter() {
+                in_use.extend(live_feed_ids(&s.voices));
                 s.voices
                     .retain(|v| !matches!(v.voice_state(), VoiceState::Stopped | VoiceState::Idle));
             }
@@ -1697,6 +1712,12 @@ impl AudioEngine {
                 let failed = s.failed.load(std::sync::atomic::Ordering::Relaxed);
                 !(failed && empty)
             });
+        }
+
+        // Drop unreferenced feeds — dropping an InputFeed drops its cpal input
+        // stream, releasing the device.
+        if let Ok(mut feeds) = self.input_feeds.lock() {
+            feeds.retain(|f| in_use.contains(&f.id));
         }
     }
 
@@ -1787,6 +1808,9 @@ pub struct LiveVoiceRequest {
     pub outputs: [usize; 2],
     pub gain: f32,
     pub pan: f32,
+    /// The Output Patch's device id, so a live voice can be routed to an aux
+    /// stream when the patch targets a device other than the main output.
+    pub device_id: Option<String>,
     pub fade_in: (u32, FadeCurve),
     pub patch_fader: Option<Arc<super::patch_fader::PatchFader>>,
     pub patch_id: Option<Uuid>,
@@ -2263,6 +2287,7 @@ fn open_aux_stream(
     buffer_size: u32,
     master_gain: Arc<std::sync::atomic::AtomicU32>,
     require_named_device: bool,
+    feeds: Arc<Mutex<Vec<InputFeed>>>,
 ) -> Result<AuxStream> {
     use crate::preferences::AudioBackend;
 
@@ -2286,7 +2311,9 @@ fn open_aux_stream(
     };
 
     let voices = VoicePool::new();
-    let feeds: Arc<Mutex<Vec<InputFeed>>> = Arc::new(Mutex::new(Vec::new()));
+    // Share the engine's feed list: the main callback keeps every feed's
+    // staging buffer current, and this callback drains too (try_lock), so
+    // live (Mic / LTC) voices resample real input on aux devices as well.
     let failed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let last_callback_us = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let period = Arc::new(std::sync::atomic::AtomicU32::new(buffer_size));
@@ -2316,6 +2343,12 @@ fn open_aux_stream(
         opened_at_us: audio_clock_us(),
         _stream: sr.stream,
     })
+}
+
+/// Feed ids referenced by live voices in `pool`.
+fn live_feed_ids(pool: &VoicePool) -> std::collections::HashSet<Uuid> {
+    pool.with(|voices| voices.iter().filter_map(|v| v.live.as_ref().map(|l| l.feed_id)).collect())
+        .unwrap_or_default()
 }
 
 // ---------------------------------------------------------------------------
@@ -4566,6 +4599,84 @@ mod tests {
     }
 
     // ── Silent mode (no audio device at all) ─────────────────────────────────
+
+    fn mic_request(feed_id: Uuid, device_id: Option<&str>) -> LiveVoiceRequest {
+        LiveVoiceRequest {
+            feed_id,
+            inputs: [0, 1],
+            outputs: [0, 1],
+            gain: 1.0,
+            pan: 0.0,
+            device_id: device_id.map(str::to_string),
+            fade_in: (0, FadeCurve::Linear),
+            patch_fader: None,
+            patch_id: None,
+            patch_slot: None,
+            named_output: None,
+            level_matrix: None,
+        }
+    }
+
+    #[test]
+    fn a_mic_voice_whose_patch_targets_another_device_attempts_an_aux_stream_and_falls_back() {
+        let engine = AudioEngine::new_silent(&MachineAudioConfig::default());
+        *engine.current_device_id.lock().unwrap() = Some("main-device".to_string());
+        crate::health::clear("output-patch-device");
+        let (feed_id, _prod) = engine.register_synthetic_feed(2, 48_000).unwrap();
+
+        // Patch device is not the main device -> aux open is attempted (and
+        // fails headless) -> the voice falls back to the main path, which on a
+        // silent engine reports the held start.  The operator-visible alert
+        // must be raised so the mis-patch is visible.
+        let err = engine.play_mic_voice(mic_request(feed_id, Some("some-other-device"))).unwrap_err();
+        assert!(err.to_string().contains("Audio start held"), "got: {err}");
+        assert!(
+            crate::health::snapshot().iter().any(|a| a.key == "output-patch-device"),
+            "fallback must raise the patch-device alert"
+        );
+
+        // A patch on the main device takes the direct main path (no alert).
+        crate::health::clear("output-patch-device");
+        let err = engine.play_mic_voice(mic_request(feed_id, Some("main-device"))).unwrap_err();
+        assert!(err.to_string().contains("Audio start held"), "got: {err}");
+        assert!(
+            !crate::health::snapshot().iter().any(|a| a.key == "output-patch-device"),
+            "main-device patch must not alert"
+        );
+
+        // No patch device at all -> main path as before.
+        let err = engine.play_mic_voice(mic_request(feed_id, None)).unwrap_err();
+        assert!(err.to_string().contains("Audio start held"), "got: {err}");
+    }
+
+    #[test]
+    fn gc_keeps_a_feed_while_a_live_voice_references_it_and_releases_it_after_stop() {
+        let engine = AudioEngine::new_silent(&MachineAudioConfig::default());
+        let (feed_id, _prod) = engine.register_synthetic_feed(1, 48_000).unwrap();
+        let live = LiveSource::new(feed_id, 0, 0, 48_000);
+        let voice = Arc::new(Voice::new_live(live, 48_000, 1.0, 0.0));
+        voice.set_playing();
+        assert!(engine.voices.push(voice.clone()).is_ok());
+
+        engine.gc_voices();
+        assert!(engine.feed_info(feed_id).is_some(), "feed stays while a live voice uses it");
+
+        voice.set_stopped();
+        engine.gc_voices();
+        assert!(engine.feed_info(feed_id).is_none(), "feed is released once no live voice references it");
+    }
+
+    #[test]
+    fn live_feed_ids_collects_only_live_voices_from_a_pool() {
+        let pool = VoicePool::new();
+        assert!(live_feed_ids(&pool).is_empty());
+        let feed_id = Uuid::new_v4();
+        let live = Arc::new(Voice::new_live(LiveSource::new(feed_id, 0, 0, 48_000), 48_000, 1.0, 0.0));
+        let file = Arc::new(Voice::new(Arc::new(vec![0.0; 16]), 1, 48_000, 1.0, 0.0));
+        assert!(pool.push(live).is_ok());
+        assert!(pool.push(file).is_ok());
+        assert_eq!(live_feed_ids(&pool), std::collections::HashSet::from([feed_id]));
+    }
 
     #[test]
     fn silent_engine_reports_a_failed_stream() {

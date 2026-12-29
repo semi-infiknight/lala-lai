@@ -152,7 +152,9 @@ impl TimecodeCue {
 
                 // Route to the chosen Output Patch (falls back to channels 0/1).
                 let (mut out_l, mut out_r) = (0usize, 1usize);
+                let mut patch_device: Option<String> = None;
                 if let Some(op) = context.resolve_patch(self.output_patch_id) {
+                    patch_device = Some(op.device_id.clone());
                     if let Some(&c) = op.channels.first() {
                         out_l = c as usize;
                         out_r = c as usize;
@@ -172,6 +174,7 @@ impl TimecodeCue {
                             Some(LtcGenerator::start(start, sample_rate, prod));
                         match context.audio_engine.play_mic_voice(crate::engine::audio_engine::LiveVoiceRequest {
                             feed_id, inputs: [0, 0], outputs: [out_l, out_r], gain: 1.0, pan: 0.0,
+                            device_id: patch_device,
                             fade_in: (0, EngineFadeCurve::Linear),
                             patch_fader: context.resolve_patch(self.output_patch_id).map(|p| context.patch_fader(p)),
                             patch_id: None, patch_slot: None, named_output: None, level_matrix: None,
