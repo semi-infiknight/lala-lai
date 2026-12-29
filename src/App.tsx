@@ -878,11 +878,12 @@ export default function App() {
       dmx: () => window.dispatchEvent(new CustomEvent("lala-lai:open-lighting")),
       "dmx-live": () => {
         window.dispatchEvent(new CustomEvent("lala-lai:open-lighting"));
-        window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Live controls" }));
+        // The panel mounts after the open event; deliver the section once it is listening.
+        window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Live controls" })), 400);
       },
       "dmx-monitor": () => {
         window.dispatchEvent(new CustomEvent("lala-lai:open-lighting"));
-        window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Output monitor" }));
+        window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Output monitor" })), 400);
       },
       cartwin: () => {
         const st = useWorkspaceStore.getState();

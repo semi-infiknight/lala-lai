@@ -23,7 +23,15 @@ export function LightingPanel({ onClose, showMode = false, blackout, onBlackoutC
   onBlackoutChange: (on: boolean) => void;
   workspaceId?: string;
 }) {
-  const [section, setSection] = useState<"Patch" | "Live controls" | "Output monitor">("Patch");
+  const [section, setSection] = useState<"Patch" | "Live controls" | "Output monitor">(() => {
+    // Probe harness: an optional `lala-lai:dmx-section` key picks the initial
+    // section (avoids event-timing races with the opener).
+    try {
+      const v = localStorage.getItem("lala-lai:dmx-section");
+      if (v === "Patch" || v === "Live controls" || v === "Output monitor") return v;
+    } catch { /* ignore */ }
+    return "Patch";
+  });
 
   // Docs/probe harness: pick a section by name (see the `lala-lai:probe` keys).
   useEffect(() => {
