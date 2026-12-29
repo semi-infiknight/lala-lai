@@ -98,6 +98,20 @@
       "icons/icon.ico"
     ],
     "category": "public.app-category.music",
+    "fileAssociations": [
+      {
+        "ext": ["lalalai", "inkue", "wincue"],
+        "name": "Lala Lai Show",
+        "description": "Lala Lai show workspace",
+        "role": "Editor",
+        "rank": "Owner",
+        "mimeType": "application/x-lalalai-show",
+        "exportedType": {
+          "identifier": "com.lalalai.show",
+          "conformsTo": ["public.data", "public.json"]
+        }
+      }
+    ],
     "shortDescription": "Show control for live events (QLab-style cue lists, audio, video, lighting) — 劇団ララライ (Gekidan Rararai)",
     "homepage": "https://github.com/semi-infiknight/lala-lai",
     "macOS": {

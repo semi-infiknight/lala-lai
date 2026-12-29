@@ -36,6 +36,11 @@ Grab the latest installer for your platform from the **[Releases page](https://g
 | **macOS** (Apple Silicon + Intel) | `LalaLai_x.y.z_universal.dmg` | self-contained — libmpv bundled |
 | **Linux** (x86-64) | `.deb` / `.AppImage` | `.deb` pulls in `libmpv` automatically; **the AppImage does not** — see below |
 
+Installers register `.lalalai` show files (plus legacy `.inkue` / `.wincue`) with the
+OS, so double-clicking a show in Explorer / Finder / Files opens it in Lala Lai.
+`.qlab4` / `.qlab5` stay associated with QLab itself — import them from
+**File → Import QLab Workspace…** inside the app.
+
 ### Linux: libmpv is a system dependency
 
 Video and image cues run on libmpv. The `.deb` declares it, but an AppImage

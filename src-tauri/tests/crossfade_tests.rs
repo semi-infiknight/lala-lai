@@ -796,9 +796,19 @@ fn combined_zero_prewait_fade_binds_companion_values_inside_a_group() {
 
 /// What the event loop does every tick for these cues: tick every running
 /// cue, then push the crossfades that had to wait.
+///
+/// The loop stops only once the wall-clock budget is spent **and** a minimum
+/// number of ticks has run: on a saturated CI runner (macOS runners run the
+/// whole suite on a handful of cores) a single `sleep` can overshoot by tens
+/// of milliseconds, which would otherwise starve short pre-waits of every
+/// tick that could expire them.  A hard wall-clock cap keeps a wedged clock
+/// from hanging the suite.
 fn run_for(list: &mut CueList, ctx: &CueContext, duration: Duration) -> Vec<Uuid> {
     let mut started = Vec::new();
     let begin = Instant::now();
+    let min_ticks = (duration.as_millis() / 2).max(8) as u64;
+    let hard_cap = duration.saturating_mul(16).max(Duration::from_millis(200));
+    let mut ticks = 0u64;
     loop {
         for cue in list.cues.iter_mut() {
             if cue.is_running() {
@@ -806,11 +816,12 @@ fn run_for(list: &mut CueList, ctx: &CueContext, duration: Duration) -> Vec<Uuid
             }
         }
         started.extend(crossfade::advance_pending(list, ctx));
-        let remaining = duration.saturating_sub(begin.elapsed());
-        if remaining.is_zero() {
+        ticks += 1;
+        let elapsed = begin.elapsed();
+        if elapsed >= hard_cap || (elapsed >= duration && ticks >= min_ticks) {
             break;
         }
-        std::thread::sleep(remaining.min(Duration::from_millis(3)));
+        std::thread::sleep(Duration::from_millis(1).min(duration.saturating_sub(elapsed)));
     }
     started
 }
