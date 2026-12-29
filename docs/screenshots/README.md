@@ -40,6 +40,7 @@ it from these captures.
 | `27-about.png` | About dialog (probe-opened) | `About/` |
 | `28-saved-revisions.png` | Saved revisions dialog (probe-opened) | `Operator/SavedRevisionsDialog.tsx` |
 | `29-cue-review-history.png` | Cue review history panel (probe-opened) | `Operator/CueReviewHistoryPanel.tsx` |
+| `30-goto-dialog.png` | "Go to cue" dialog (G key, probed) | `App.tsx` goto dialog |
 
 ## qlab.app/overview/ feature screens — all built
 
