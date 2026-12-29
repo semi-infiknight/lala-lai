@@ -331,14 +331,14 @@ swap ~0.6 ms). On Linux, `LALA_LAI_OUTPUT_BACKEND=wayland` additionally renders 
 (smaller) output FBO instead of the XWayland-scaled one, for extra headroom on weak iGPUs if
 ever needed.
 
-### Long-video A/V drift (minor, future tuning)
+### Long-video A/V drift — now tracked (was: minor, future tuning)
 
 Video frames are timed by mpv's display clock; the video's audio voice plays on
-the cpal device clock. These are independent oscillators, so over a long video
-(several minutes) audio and video can drift by a few ms. For typical event clips
-this is imperceptible. Future refinement: periodically nudge the audio voice rate
-to track mpv's `time-pos`. Looping videos re-align at each loop only to within
-this drift.
+the cpal device clock. `VideoCue::tick_av_resync` compares mpv `time-pos` with
+the audio voice's file position once a second: errors under 8 ms are ignored,
+8–120 ms get a bounded rate nudge (±5 %, corrected over ~1 s), and larger errors
+hard re-anchor the voice with a seek. Tested in
+`video_soundtrack_rate_tracks_mpv_time_pos_and_hard_seeks_on_big_drift`.
 
 ---
 

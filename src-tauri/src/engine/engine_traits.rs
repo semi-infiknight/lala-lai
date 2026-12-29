@@ -57,6 +57,12 @@ pub trait AudioEngineApi: Send + Sync {
     fn set_voice_rate(&self, _voice_id: VoiceId, _rate: f32) -> Result<()> {
         Err(anyhow::anyhow!("live voice rate unsupported by this engine"))
     }
+    /// Current playback position of a voice in file time (ms).
+    fn voice_position_ms(&self, _voice_id: VoiceId) -> Option<u64> { None }
+    /// Re-anchor a voice to a file position (ms) without changing its state.
+    fn seek_voice_ms(&self, _voice_id: VoiceId, _position_ms: u64) -> Result<()> {
+        Err(anyhow::anyhow!("seek by ms unsupported by this engine"))
+    }
     /// Current live rate of a playing voice, when it is running.
     fn voice_rate(&self, _voice_id: VoiceId) -> Option<f32> { None }
     /// Set a single crosspoint on a playing voice (live matrix editing).
@@ -166,6 +172,14 @@ impl AudioEngineApi for AudioEngine {
     fn set_voice_rate(&self, voice_id: VoiceId, rate: f32) -> Result<()> {
         AudioEngine::set_voice_rate(self, voice_id, rate)
     }
+
+    fn voice_position_ms(&self, voice_id: VoiceId) -> Option<u64> {
+        AudioEngine::voice_position_ms(self, voice_id)
+    }
+
+    fn seek_voice_ms(&self, voice_id: VoiceId, position_ms: u64) -> Result<()> {
+        AudioEngine::seek_voice_ms(self, voice_id, position_ms)
+    }
     fn voice_rate(&self, voice_id: VoiceId) -> Option<f32> {
         AudioEngine::voice_rate(self, voice_id)
     }
@@ -255,6 +269,8 @@ pub trait OutputEngineApi: Send + Sync {
     fn resync_audio_to_video(&self, voice_id: VoiceId);
     /// Source position of a video that has cleared its positioned reveal.
     fn positioned_video_location_ms(&self, _voice_id: VoiceId) -> Option<u64> { None }
+    /// Current playback position of a video voice (mpv `time-pos`), in file ms.
+    fn current_video_position_ms(&self, _voice_id: VoiceId) -> Option<u64> { None }
     /// Current animated opacity (0.0–1.0) of a voice's layer.
     fn get_voice_opacity(&self, voice_id: VoiceId) -> f32;
     /// Directly drive a voice's layer opacity (Fade Cue tick, ~30 fps).
@@ -341,6 +357,9 @@ impl OutputEngineApi for OutputEngine {
     }
     fn resync_audio_to_video(&self, voice_id: VoiceId) {
         OutputEngine::resync_audio_to_video(self, voice_id)
+    }
+    fn current_video_position_ms(&self, voice_id: VoiceId) -> Option<u64> {
+        OutputEngine::current_video_position_ms(self, voice_id)
     }
     fn positioned_video_location_ms(&self, voice_id: VoiceId) -> Option<u64> {
         OutputEngine::positioned_video_location_ms(self, voice_id)

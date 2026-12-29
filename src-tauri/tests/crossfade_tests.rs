@@ -389,6 +389,57 @@ fn a_manual_geometry_edit_preempts_the_motion_and_leaves_the_target_playing() {
 }
 
 #[test]
+fn video_soundtrack_rate_tracks_mpv_time_pos_and_hard_seeks_on_big_drift() {
+    let registry = full_registry();
+    let (ctx, _rx, log) = recording_context_with_video_audio();
+    let target = video(&registry, "move-and-shrink.mp4");
+    let target_id = target.id();
+    let mut list = list_of(vec![target]);
+    let mut transport = Transport::new(ctx.clone());
+    go(&mut transport, &mut list, target_id);
+    let voice = list.get(&target_id).unwrap().playing_voice_id().unwrap();
+    // Small drift (audio 40 ms behind the picture): rate nudge up ~4%.
+    common::set_test_av_positions(5000, 4960);
+    run_for(&mut list, &ctx, Duration::from_millis(30));
+
+    let rates = |log: &CallLog| -> Vec<f32> {
+        log.lock().unwrap().iter().filter_map(|c| match c {
+            EngineCall::AudioSetRate { rate, .. } => Some(*rate),
+            _ => None,
+        }).collect()
+    };
+    let seeks = |log: &CallLog| -> Vec<u64> {
+        log.lock().unwrap().iter().filter_map(|c| match c {
+            EngineCall::AudioSeekVoice { ms, .. } => Some(*ms),
+            _ => None,
+        }).collect()
+    };
+
+    log.lock().unwrap().clear();
+    run_for(&mut list, &ctx, Duration::from_millis(1100)); // pass the 1 s resync interval
+    let r = rates(&log);
+    assert!(r.iter().any(|&x| (x - 1.04).abs() < 0.001), "expected a 1.04 rate nudge, got {r:?}");
+    assert!(seeks(&log).is_empty());
+
+    // Big drift: hard seek to the picture position.
+    common::set_test_av_positions(5000, 4700);
+    log.lock().unwrap().clear();
+    run_for(&mut list, &ctx, Duration::from_millis(30));
+    // av_resync_at armed 1 s ahead on the first correction; force a fresh tick by
+    // waiting past the interval.
+    run_for(&mut list, &ctx, Duration::from_millis(1100));
+    assert_eq!(seeks(&log), vec![5000], "big drift must re-anchor the audio voice");
+
+    // In sync: no seeks, and no rate nudge (rate already reported as 1.0).
+    common::set_test_av_positions(6000, 5998);
+    log.lock().unwrap().clear();
+    run_for(&mut list, &ctx, Duration::from_millis(1100));
+    assert!(seeks(&log).is_empty());
+    assert!(rates(&log).is_empty(), "in-sync must not touch the rate, got {:?}", rates(&log));
+    drop(voice);
+}
+
+#[test]
 fn loop_path_keeps_the_voice_through_repeats_and_pause_until_stopped_or_replaced() {
     let registry = full_registry();
     let (ctx, _rx, log) = recording_context_with_video_audio();

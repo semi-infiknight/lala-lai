@@ -32,6 +32,39 @@ use super::{
 // ---------------------------------------------------------------------------
 
 /// A cue that plays a video file on the unified [`OutputEngine`] output window.
+/// How often the A/V resync compares mpv's position with the audio voice's.
+const AV_RESYNC_INTERVAL: Duration = Duration::from_millis(1000);
+/// Below this |error| (ms) the two clocks are considered in sync.
+const AV_RESYNC_MIN_ERR_MS: i64 = 8;
+/// At/above this |error| (ms) the audio voice is re-anchored with a seek.
+const AV_RESYNC_SEEK_MS: i64 = 120;
+/// Maximum rate nudge applied while tracking (±5 %).
+const AV_RESYNC_MAX_RATE: f32 = 0.05;
+
+/// What the periodic A/V resync should do for a measured error
+/// (video position − audio position, in ms).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum AvCorrection {
+    /// Clocks close enough — hold (or return to) unity rate.
+    None,
+    /// Nudge the audio voice's rate to absorb the error over ~1 s.
+    Rate(f32),
+    /// Error too large for a nudge — re-anchor the voice to the picture.
+    Seek,
+}
+
+fn av_correction(err_ms: i64) -> AvCorrection {
+    let abs = err_ms.unsigned_abs() as i64;
+    if abs >= AV_RESYNC_SEEK_MS {
+        AvCorrection::Seek
+    } else if abs >= AV_RESYNC_MIN_ERR_MS {
+        let rate = 1.0 + err_ms as f32 / 1000.0;
+        AvCorrection::Rate(rate.clamp(1.0 - AV_RESYNC_MAX_RATE, 1.0 + AV_RESYNC_MAX_RATE))
+    } else {
+        AvCorrection::None
+    }
+}
+
 pub struct VideoCue {
     // --- Identity ---
     id: CueId,
@@ -126,6 +159,9 @@ pub struct VideoCue {
     /// Same, for the natural-end fade-out of the paired audio voice — the two
     /// fades have their own spec, so they arm independently.
     eof_audio_fade_started: bool,
+    /// Next wall-clock instant the periodic A/V resync runs (mpv time-pos vs
+    /// the audio voice's position).  `None` = arm on the next tick.
+    av_resync_at: Option<Instant>,
     /// QLab-style crosspoint levels in dB for the video's audio track,
     /// `[input channel][patch channel]`.  Same model as
     /// [`AudioCue::level_matrix`](crate::cue::audio_cue::AudioCue::level_matrix).
@@ -204,6 +240,7 @@ impl VideoCue {
             action_elapsed_before_pause: Duration::ZERO,
             eof_fade_started: false,
             eof_audio_fade_started: false,
+            av_resync_at: None,
             level_matrix: None,
             source_channel_names: Vec::new(),
             matrix_mirror_mono: true,
@@ -251,6 +288,52 @@ impl VideoCue {
     /// off abruptly.  Picture and sound have their own spec and their own
     /// window, so they are armed independently.  Skipped for infinite loops
     /// (no natural end).
+    /// Periodic A/V resync: mpv times the picture on its own display clock
+    /// while the soundtrack voice runs on the cpal device clock.  Once a
+    /// second, compare mpv's `time-pos` with the audio voice's file position
+    /// and correct: a small error gets a bounded rate nudge (±5 %, corrected
+    /// over ~1 s), a large error gets a hard re-anchor (seek), and a tiny
+    /// error returns the rate to unity.  Skipped during pre-wait, reveal,
+    /// pause and the natural end fade.
+    fn tick_av_resync(&mut self, context: &CueContext) {
+        if self.state != CueState::Running
+            || self.in_pre_wait
+            || self.pending_soundtrack_reveal
+            || self.eof_audio_fade_started
+        {
+            return;
+        }
+        let Some(video) = self.active_voice_id else { return };
+        let now = Instant::now();
+        if self.av_resync_at.is_some_and(|t| now < t) {
+            return;
+        }
+        self.av_resync_at = Some(now + AV_RESYNC_INTERVAL);
+        let Some(audio) = context.output_engine.video_audio_voice(video) else { return };
+        let (Some(v_ms), Some(a_ms)) = (
+            context.output_engine.current_video_position_ms(video),
+            context.audio_engine.voice_position_ms(audio),
+        ) else {
+            return;
+        };
+        let err = v_ms as i64 - a_ms as i64;
+        match av_correction(err) {
+            AvCorrection::None => {
+                if context.audio_engine.voice_rate(audio).is_some_and(|r| (r - 1.0).abs() > 0.001) {
+                    let _ = context.audio_engine.set_voice_rate(audio, 1.0);
+                }
+            }
+            AvCorrection::Rate(rate) => {
+                if context.audio_engine.voice_rate(audio).is_none_or(|r| (r - rate).abs() > 0.001) {
+                    let _ = context.audio_engine.set_voice_rate(audio, rate);
+                }
+            }
+            AvCorrection::Seek => {
+                let _ = context.audio_engine.seek_voice_ms(audio, v_ms);
+            }
+        }
+    }
+
     fn tick_eof_fade(&mut self, context: &CueContext) {
         if self.in_pre_wait || self.loop_count == u32::MAX {
             return;
@@ -946,6 +1029,7 @@ impl Cue for VideoCue {
         self.auto_continue_fired = false;
         self.eof_fade_started = false;
         self.eof_audio_fade_started = false;
+        self.av_resync_at = None;
         self.preloaded = false;
         Ok(())
     }
@@ -972,6 +1056,7 @@ impl Cue for VideoCue {
             self.announce_picture_start(context);
         }
         self.tick_eof_fade(context);
+        self.tick_av_resync(context);
         Ok(())
     }
 
@@ -1323,6 +1408,19 @@ impl CueFactory for VideoCueFactory {
 mod tests {
     use super::*;
     use crate::engine::output_engine::FitMode;
+
+    #[test]
+    fn av_correction_thresholds_and_clamps() {
+        assert_eq!(av_correction(0), AvCorrection::None);
+        assert_eq!(av_correction(7), AvCorrection::None);
+        assert_eq!(av_correction(-7), AvCorrection::None);
+        assert_eq!(av_correction(8), AvCorrection::Rate(1.008));
+        assert_eq!(av_correction(-40), AvCorrection::Rate(0.96));
+        assert_eq!(av_correction(119), AvCorrection::Rate(1.05)); // clamped at +5%
+        assert_eq!(av_correction(120), AvCorrection::Seek);
+        assert_eq!(av_correction(-500), AvCorrection::Seek);
+        assert_eq!(av_correction(-9), AvCorrection::Rate(0.991));
+    }
 
     #[test]
     fn trim_db_roundtrips_with_the_soundtrack_volume() {

@@ -289,6 +289,8 @@ pub enum EngineCall {
     AudioPauseVoice,
     AudioResumeVoice,
     AudioSetGain { gain: f32 },
+    AudioSetRate { voice: VoiceId, rate: f32 },
+    AudioSeekVoice { voice: VoiceId, ms: u64 },
     AudioSetTrim { voice: VoiceId, gain: f32 },
     AudioSetOutputTrims { voice: VoiceId, device: String, gains: Vec<f32> },
     AudioSetPan { pan: f32 },
@@ -337,6 +339,17 @@ struct RecAudio(
     Mutex<std::collections::HashMap<VoiceId, lala_lai_lib::engine::device_manager::NamedOutput>>,
     Arc<Mutex<Vec<u64>>>,
 );
+
+/// Test-settable positions the recording doubles report: mpv time-pos (video)
+/// and the audio voice's file position.  0 = "unknown".
+pub static TEST_VIDEO_POS_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static TEST_AUDIO_POS_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn set_test_av_positions(video_ms: u64, audio_ms: u64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    TEST_VIDEO_POS_MS.store(video_ms, Relaxed);
+    TEST_AUDIO_POS_MS.store(audio_ms, Relaxed);
+}
 impl AudioEngineApi for RecAudio {
     fn set_voice_trim(&self, voice: VoiceId, gain: f32) {
         record(&self.0, EngineCall::AudioSetTrim { voice, gain });
@@ -441,6 +454,25 @@ impl AudioEngineApi for RecAudio {
     fn play_mic_voice(&self, _request: lala_lai_lib::engine::audio_engine::LiveVoiceRequest) -> Result<VoiceId> {
         record(&self.0, EngineCall::AudioPlayMicVoice);
         Ok(Uuid::new_v4())
+    }
+
+    fn set_voice_rate(&self, voice: VoiceId, rate: f32) -> Result<()> {
+        record(&self.0, EngineCall::AudioSetRate { voice, rate });
+        Ok(())
+    }
+
+    fn voice_rate(&self, _voice: VoiceId) -> Option<f32> { Some(1.0) }
+
+    fn voice_position_ms(&self, _voice: VoiceId) -> Option<u64> {
+        match TEST_AUDIO_POS_MS.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => None,
+            ms => Some(ms),
+        }
+    }
+
+    fn seek_voice_ms(&self, voice: VoiceId, position_ms: u64) -> Result<()> {
+        record(&self.0, EngineCall::AudioSeekVoice { voice, ms: position_ms });
+        Ok(())
     }
     fn panic_stop_all(&self) -> Result<()> {
         self.1.clear();
@@ -614,6 +646,12 @@ impl OutputEngineApi for RecOutput {
         }
     }
     fn video_audio_voice(&self, _v: VoiceId) -> Option<VoiceId> { self.video_audio }
+    fn current_video_position_ms(&self, _v: VoiceId) -> Option<u64> {
+        match TEST_VIDEO_POS_MS.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => None,
+            ms => Some(ms),
+        }
+    }
     fn resync_audio_to_video(&self, _v: VoiceId) {}
     fn get_voice_opacity(&self, _v: VoiceId) -> f32 { 1.0 }
     fn set_voice_opacity(&self, voice: VoiceId, opacity: f32) {
