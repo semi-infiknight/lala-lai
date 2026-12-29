@@ -885,18 +885,22 @@ export default function App() {
         window.dispatchEvent(new CustomEvent("lala-lai:open-lighting"));
         window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Output monitor" })), 400);
       },
-      cartwin: () => {
+      // These need the workspace loaded, so they run later than the panel openers.
+      cartwin: () => window.setTimeout(() => {
         const st = useWorkspaceStore.getState();
         const cart = st.cueLists.find((l) => l.mode === "cart") ?? st.cueLists.find((l) => l.id === st.activeCueListId);
         if (cart) void openCartWindow(cart.id).catch(console.error);
-      },
-      seqwin: () => {
+      }, 5000),
+      seqwin: () => window.setTimeout(() => {
         const st = useWorkspaceStore.getState();
         if (st.activeCueListId) void openSequentialWindow(st.activeCueListId).catch(console.error);
-      },
+      }, 5000),
     };
     const open = openers[probe];
-    if (open) window.setTimeout(open, 2500);
+    if (open) window.setTimeout(() => {
+      try { localStorage.setItem("lala-lai:probe-fired", probe); } catch { /* ignore */ }
+      open();
+    }, 2500);
   }, []);
 
   // Apply data-theme whenever display prefs change
