@@ -17,7 +17,7 @@ use anyhow::Result;
 use uuid::Uuid;
 
 use super::audio_engine::{AudioEngine, LiveVoiceRequest};
-use super::dmx_engine::{DmxChannelLevel, DmxEngine, PatchedChannel};
+use super::dmx_engine::{DmxChannelLevel, DmxEngine, EffectSpec, PatchedChannel};
 use super::output_engine::{
     ContentRequest, CrossfadePhase, CrossfadeRequest, OutputEngine, OutputId, SilentSpeedOrigin,
 };
@@ -418,6 +418,15 @@ pub trait DmxEngineApi: Send + Sync {
         }
         Ok(())
     }
+
+    /// Start an animated effect (strobe / pulse / chase / random).
+    fn start_effect(&self, _spec: EffectSpec) {}
+
+    /// Stop one running effect.
+    fn stop_effect(&self, _id: Uuid) {}
+
+    /// Stop every running effect.
+    fn stop_all_effects(&self) {}
 }
 
 impl DmxEngineApi for DmxEngine {
@@ -433,5 +442,17 @@ impl DmxEngineApi for DmxEngine {
 
     fn submit_fade_batch(&self, channels: Vec<DmxChannelLevel>, dur: Duration, curve: FadeCurve) -> Result<()> {
         DmxEngine::submit_fade_batch(self, channels, dur, curve).map_err(anyhow::Error::msg)
+    }
+
+    fn start_effect(&self, spec: EffectSpec) {
+        DmxEngine::start_effect(self, spec)
+    }
+
+    fn stop_effect(&self, id: Uuid) {
+        DmxEngine::stop_effect(self, id)
+    }
+
+    fn stop_all_effects(&self) {
+        DmxEngine::stop_all_effects(self)
     }
 }

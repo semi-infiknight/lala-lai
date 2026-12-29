@@ -28,7 +28,7 @@ use uuid::Uuid;
 use lala_lai_lib::cue::context::{CueContext, CueEvent};
 use lala_lai_lib::cue::registry::CueRegistry;
 use lala_lai_lib::cue::types::CueType;
-use lala_lai_lib::engine::dmx_engine::{DmxChannelLevel, PatchedChannel};
+use lala_lai_lib::engine::dmx_engine::{DmxChannelLevel, EffectKind, PatchedChannel};
 use lala_lai_lib::engine::engine_traits::{AudioEngineApi, DmxEngineApi, OutputEngineApi};
 use lala_lai_lib::engine::output_engine::{
     ContentRequest, CrossfadePhase, CrossfadeRequest, SilentSpeedOrigin, VideoGeometry,
@@ -319,6 +319,9 @@ pub enum EngineCall {
     OutputWholeDevamp { voice: VoiceId },
     OutputDevamp { stop_at_end: bool },
     DmxSubmitFadeBatch { channels: Vec<DmxChannelLevel>, duration: Duration, curve: FadeCurve },
+    DmxStartEffect { id: Uuid, kind: EffectKind, channels: Vec<PatchedChannel>, rate_hz: f64, duration: Option<Duration> },
+    DmxStopEffect { id: Uuid },
+    DmxStopAllEffects,
 }
 
 /// Shared, thread-safe recording of engine calls in order.
@@ -679,6 +682,20 @@ impl DmxEngineApi for RecDmx {
     fn submit_fade_batch(&self, channels: Vec<DmxChannelLevel>, duration: Duration, curve: FadeCurve) -> anyhow::Result<()> {
         record(&self.0, EngineCall::DmxSubmitFadeBatch { channels, duration, curve });
         Ok(())
+    }
+
+    fn start_effect(&self, spec: lala_lai_lib::engine::dmx_engine::EffectSpec) {
+        record(&self.0, EngineCall::DmxStartEffect {
+            id: spec.id, kind: spec.kind, channels: spec.channels, rate_hz: spec.rate_hz, duration: spec.duration,
+        });
+    }
+
+    fn stop_effect(&self, id: Uuid) {
+        record(&self.0, EngineCall::DmxStopEffect { id });
+    }
+
+    fn stop_all_effects(&self) {
+        record(&self.0, EngineCall::DmxStopAllEffects);
     }
 }
 

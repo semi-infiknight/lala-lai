@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Sender, TryRecvError};
+use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 
 use super::dmx_sink::{DmxSink, UniverseOutput, DMX_UNIVERSE_SIZE};
@@ -89,6 +90,70 @@ impl PatchedChannel {
 
 pub type DmxChannelLevel = (PatchedChannel, f64);
 
+// ---------------------------------------------------------------------------
+// Effects — animated generators that own a set of channels while they run
+// ---------------------------------------------------------------------------
+
+/// Direction a chase walks through its steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChaseDirection {
+    Forward,
+    Backward,
+    /// 0..n-1..1..0.. (ping-pong).
+    Bounce,
+}
+
+/// What an effect does each period (`rate_hz` periods per second).
+#[derive(Debug, Clone, PartialEq)]
+pub enum EffectKind {
+    /// Full / zero alternating (one period on, one off).
+    Strobe,
+    /// Triangle wave between `min` and `max` over one period.
+    Pulse { min: f64, max: f64 },
+    /// Walk through `steps` (each a full channel→level map) one step per period.
+    Chase { steps: Vec<Vec<DmxChannelLevel>>, direction: ChaseDirection },
+    /// A new pseudo-random level in `[min, max]` each period (deterministic per
+    /// step index, so tests and replays are stable).
+    Random { min: f64, max: f64 },
+}
+
+/// A request to run an effect. `channels` are owned by the effect while it
+/// runs — starting an effect retires any active fade on the same slots.
+#[derive(Debug, Clone)]
+pub struct EffectSpec {
+    pub id: Uuid,
+    pub kind: EffectKind,
+    pub channels: Vec<PatchedChannel>,
+    pub rate_hz: f64,
+    /// `None` = run until stopped.
+    pub duration: Option<Duration>,
+}
+
+/// Deterministic pseudo-random level in `[0, 1)` for effect `id` at step `idx`
+/// (xorshift64 — no RNG state, stable across runs and threads).
+fn step_hash(id: Uuid, idx: u64) -> f64 {
+    let mut x = u64::from_le_bytes(id.as_bytes()[..8].try_into().unwrap())
+        ^ idx.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+    x ^= x >> 33;
+    (x >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// Step index for a chase of `n` steps at period `idx`.
+fn chase_step(n: usize, direction: ChaseDirection, idx: u64) -> usize {
+    let n = n.max(1);
+    let k = idx as usize % (if matches!(direction, ChaseDirection::Bounce) && n > 1 { 2 * n - 2 } else { n });
+    match direction {
+        ChaseDirection::Forward => k,
+        ChaseDirection::Backward => n - 1 - k,
+        ChaseDirection::Bounce => if k < n { k } else { 2 * n - 2 - k },
+    }
+}
+
 /// Convert a normalised value `[0, 1]` to its coarse (+ optional fine) DMX byte.
 fn norm_to_bytes(norm: f64, width: ChannelWidth) -> (u8, Option<u8>) {
     let n = norm.clamp(0.0, 1.0);
@@ -99,6 +164,12 @@ fn norm_to_bytes(norm: f64, width: ChannelWidth) -> (u8, Option<u8>) {
             ((v >> 8) as u8, Some((v & 0xff) as u8))
         }
     }
+}
+
+/// A running effect and its start time.
+struct ActiveEffect {
+    spec: EffectSpec,
+    started_at: Instant,
 }
 
 /// A single in-progress fade on one channel.
@@ -116,6 +187,9 @@ pub struct DmxState {
     universes: HashMap<u16, [u8; DMX_UNIVERSE_SIZE]>,
     /// Keyed by `(universe, coarse_channel)`. Active fades use distinct slots.
     fades: HashMap<(u16, u16), ChannelFade>,
+    /// Running effects by id. An effect owns its channels: starting one
+    /// retires any fade on the same slots, and its writes win each tick.
+    effects: HashMap<Uuid, ActiveEffect>,
     /// Find a fade from a write to its fine slot, including separated pairs.
     fine_owners: HashMap<(u16, u16), u16>,
     blackout: bool,
@@ -129,7 +203,7 @@ impl Default for DmxState {
 
 impl DmxState {
     pub fn new() -> Self {
-        Self { universes: HashMap::new(), fades: HashMap::new(), fine_owners: HashMap::new(), blackout: false }
+        Self { universes: HashMap::new(), fades: HashMap::new(), fine_owners: HashMap::new(), effects: HashMap::new(), blackout: false }
     }
 
     fn buffer_mut(&mut self, universe: u16) -> &mut [u8; DMX_UNIVERSE_SIZE] {
@@ -210,6 +284,75 @@ impl DmxState {
         }
     }
 
+    /// Start an effect, retiring any fade on the slots it owns.
+    pub fn start_effect(&mut self, spec: EffectSpec, now: Instant) {
+        for address in &spec.channels {
+            for key in address.slots() {
+                let owner = self.fine_owners.get(&key).copied().unwrap_or(key.1);
+                self.remove_fade((key.0, owner));
+            }
+        }
+        self.effects.insert(spec.id, ActiveEffect { spec, started_at: now });
+    }
+
+    /// Stop an effect; the last written values stay in the buffers (tracking).
+    pub fn stop_effect(&mut self, id: Uuid) {
+        self.effects.remove(&id);
+    }
+
+    pub fn stop_all_effects(&mut self) {
+        self.effects.clear();
+    }
+
+    pub fn effect_count(&self) -> usize {
+        self.effects.len()
+    }
+
+    /// Step every running effect to `now` and write its levels.  Expired
+    /// effects are removed after their final write.
+    fn tick_effects(&mut self, now: Instant) {
+        let mut writes: Vec<DmxChannelLevel> = Vec::new();
+        let mut done: Vec<Uuid> = Vec::new();
+        for (id, fx) in self.effects.iter() {
+            let elapsed = now.saturating_duration_since(fx.started_at).as_secs_f64();
+            if let Some(dur) = fx.spec.duration {
+                if elapsed >= dur.as_secs_f64() {
+                    done.push(*id);
+                    continue;
+                }
+            }
+            let rate = fx.spec.rate_hz.max(1.0e-4);
+            let phase = elapsed * rate;
+            let idx = phase.floor() as u64;
+            let frac = (phase - idx as f64).clamp(0.0, 1.0);
+            match &fx.spec.kind {
+                EffectKind::Strobe => {
+                    let level = if idx % 2 == 0 { 1.0 } else { 0.0 };
+                    writes.extend(fx.spec.channels.iter().map(|a| (*a, level)));
+                }
+                EffectKind::Pulse { min, max } => {
+                    let t = if frac < 0.5 { frac * 2.0 } else { 2.0 - 2.0 * frac };
+                    let level = min + (max - min) * t;
+                    writes.extend(fx.spec.channels.iter().map(|a| (*a, level)));
+                }
+                EffectKind::Chase { steps, direction } => {
+                    let step = steps.get(chase_step(steps.len(), *direction, idx)).cloned().unwrap_or_default();
+                    writes.extend(step);
+                }
+                EffectKind::Random { min, max } => {
+                    let level = min + (max - min) * step_hash(*id, idx);
+                    writes.extend(fx.spec.channels.iter().map(|a| (*a, level)));
+                }
+            }
+        }
+        for (address, level) in writes {
+            self.write_patched(address, level);
+        }
+        for id in done {
+            self.effects.remove(&id);
+        }
+    }
+
     /// Advance every fade to `now`, writing interpolated values into the buffers.
     /// Completed fades are removed, leaving their final value in place (tracking).
     pub fn tick(&mut self, now: Instant) {
@@ -231,6 +374,7 @@ impl DmxState {
         for key in done {
             self.remove_fade(key);
         }
+        self.tick_effects(now);
     }
 
     /// The bytes to transmit for a universe (all-zero while blacked out).
@@ -262,6 +406,9 @@ enum DmxCommand {
         curve: FadeCurve,
     },
     SubmitFadeBatch { channels: Vec<DmxChannelLevel>, dur: Duration, curve: FadeCurve },
+    StartEffect(Box<EffectSpec>),
+    StopEffect(Uuid),
+    StopAllEffects,
     SetOutputs(Vec<UniverseOutput>),
     /// Rebuild the sinks from the current outputs (e.g. after the selected
     /// network interface changed) without touching the render state.
@@ -332,6 +479,22 @@ impl DmxEngine {
         self.cmd_tx.send(DmxCommand::SubmitFadeBatch { channels, dur, curve }).map_err(|_| "Lighting engine unavailable".into())
     }
 
+    /// Start an animated effect (strobe / pulse / chase / random) owning
+    /// `spec.channels` until stopped or its duration elapses.
+    pub fn start_effect(&self, spec: EffectSpec) {
+        let _ = self.cmd_tx.send(DmxCommand::StartEffect(Box::new(spec)));
+    }
+
+    /// Stop one effect; its last written levels stay (tracking).
+    pub fn stop_effect(&self, id: Uuid) {
+        let _ = self.cmd_tx.send(DmxCommand::StopEffect(id));
+    }
+
+    /// Stop every running effect.
+    pub fn stop_all_effects(&self) {
+        let _ = self.cmd_tx.send(DmxCommand::StopAllEffects);
+    }
+
     /// Toggle the global blackout override.
     pub fn set_blackout(&self, blackout: bool) {
         self.blackout.store(blackout, Ordering::Relaxed);
@@ -396,6 +559,15 @@ fn dmx_thread(cmd_rx: crossbeam_channel::Receiver<DmxCommand>, snapshot: Arc<Mut
                 }
                 Ok(DmxCommand::SubmitFadeBatch { channels, dur, curve }) => {
                     state.submit_fade_batch(&channels, dur, curve, Instant::now());
+                }
+                Ok(DmxCommand::StartEffect(spec)) => {
+                    state.start_effect(*spec, Instant::now());
+                }
+                Ok(DmxCommand::StopEffect(id)) => {
+                    state.stop_effect(id);
+                }
+                Ok(DmxCommand::StopAllEffects) => {
+                    state.stop_all_effects();
                 }
                 Ok(DmxCommand::SetOutputs(new_outputs)) => {
                     sinks = build_sinks(&new_outputs, cid, &source_name);
@@ -672,6 +844,134 @@ mod tests {
         assert!(engine.is_blackout());
         engine.set_blackout(false);
         expect_levels(&engine, 51, 128);
+    }
+
+    fn ch(universe: u16, channel: u16) -> PatchedChannel {
+        PatchedChannel::adjacent(universe, channel, ChannelWidth::Bit8)
+    }
+
+    fn spec(id: Uuid, kind: EffectKind, channels: Vec<PatchedChannel>, rate_hz: f64, duration: Option<Duration>) -> EffectSpec {
+        EffectSpec { id, kind, channels, rate_hz, duration }
+    }
+
+    #[test]
+    fn strobe_alternates_full_and_zero_and_retires_fades_on_its_slots() {
+        let mut s = DmxState::new();
+        let start = t0();
+        s.submit_fade(1, 0, ChannelWidth::Bit8, 0.5, Duration::from_secs(10), FadeCurve::Linear, start);
+        assert_eq!(s.fades.len(), 1);
+        let id = Uuid::new_v4();
+        s.start_effect(spec(id, EffectKind::Strobe, vec![ch(1, 0)], 2.0, None), start);
+        assert_eq!(s.fades.len(), 0, "effect owns its slots");
+        s.tick(start);
+        assert_eq!(s.rendered(1)[0], 255);
+        s.tick(start + Duration::from_millis(500)); // period 2 = 0.5 s -> idx 1
+        assert_eq!(s.rendered(1)[0], 0);
+        s.tick(start + Duration::from_millis(1000)); // idx 2
+        assert_eq!(s.rendered(1)[0], 255);
+        s.stop_effect(id);
+        s.tick(start + Duration::from_millis(1500));
+        assert_eq!(s.rendered(1)[0], 255, "stopped effect leaves the last value (tracking)");
+    }
+
+    #[test]
+    fn chase_walks_steps_forward_backward_and_bounce() {
+        let steps = vec![
+            vec![(ch(1, 0), 1.0), (ch(1, 1), 0.0)],
+            vec![(ch(1, 0), 0.0), (ch(1, 1), 1.0)],
+        ];
+        let start = t0();
+        let period = Duration::from_millis(100); // rate 10 Hz
+        for (direction, expect) in [
+            (ChaseDirection::Forward, vec![(255, 0), (0, 255), (255, 0), (0, 255)]),
+            (ChaseDirection::Backward, vec![(0, 255), (255, 0), (0, 255), (255, 0)]),
+            (ChaseDirection::Bounce, vec![(255, 0), (0, 255), (255, 0), (0, 255)]),
+        ] {
+            let mut s = DmxState::new();
+            s.start_effect(
+                spec(Uuid::new_v4(), EffectKind::Chase { steps: steps.clone(), direction }, vec![ch(1, 0), ch(1, 1)], 10.0, None),
+                start,
+            );
+            for (i, want) in expect.iter().enumerate() {
+                s.tick(start + period * i as u32);
+                let frame = s.rendered(1);
+                assert_eq!((frame[0], frame[1]), *want, "direction {direction:?} step {i}");
+            }
+        }
+        // Bounce with 3 steps: 0,1,2,1,0,1,2...
+        let steps3: Vec<Vec<DmxChannelLevel>> = (0..3)
+            .map(|i| (0..3).map(|j| (ch(1, j), if i == j { 1.0 } else { 0.0 })).collect())
+            .collect();
+        let mut s = DmxState::new();
+        s.start_effect(
+            spec(Uuid::new_v4(), EffectKind::Chase { steps: steps3, direction: ChaseDirection::Bounce }, vec![ch(1, 0), ch(1, 1), ch(1, 2)], 10.0, None),
+            start,
+        );
+        let want = [0usize, 1, 2, 1, 0, 1, 2];
+        for (i, &w) in want.iter().enumerate() {
+            s.tick(start + period * i as u32);
+            let frame = s.rendered(1);
+            let lit = (0..3).find(|&c| frame[c] == 255).unwrap();
+            assert_eq!(lit, w, "bounce step {i}");
+        }
+    }
+
+    #[test]
+    fn pulse_triangles_between_min_and_max() {
+        let mut s = DmxState::new();
+        let start = t0();
+        s.start_effect(
+            spec(Uuid::new_v4(), EffectKind::Pulse { min: 0.2, max: 0.8 }, vec![ch(1, 0)], 2.0, None),
+            start,
+        );
+        let mut at = |ms: u64| {
+            s.tick(start + Duration::from_millis(ms));
+            s.rendered(1)[0]
+        };
+        assert_eq!(at(0), 51); // 0.2
+        assert_eq!(at(250), 204); // peak 0.8 at half period (period = 500 ms)
+        assert_eq!(at(500), 51); // back to min at the period boundary
+    }
+
+    #[test]
+    fn random_is_deterministic_per_step_and_bounded() {
+        let mut s = DmxState::new();
+        let start = t0();
+        let id = Uuid::new_v4();
+        s.start_effect(spec(id, EffectKind::Random { min: 0.25, max: 0.75 }, vec![ch(1, 0)], 10.0, None), start);
+        let mut seen = Vec::new();
+        for i in 0..5u64 {
+            s.tick(start + Duration::from_millis(100 * i));
+            let v = s.rendered(1)[0];
+            assert!((64..=191).contains(&v), "bounded 0.25..0.75, got {v}");
+            seen.push(v);
+        }
+        // Same effect id + step index -> same value on a fresh state.
+        let mut s2 = DmxState::new();
+        s2.start_effect(spec(id, EffectKind::Random { min: 0.25, max: 0.75 }, vec![ch(1, 0)], 10.0, None), start);
+        for i in 0..5u64 {
+            s2.tick(start + Duration::from_millis(100 * i));
+            assert_eq!(s2.rendered(1)[0], seen[i as usize], "deterministic step {i}");
+        }
+    }
+
+    #[test]
+    fn effect_expires_after_its_duration_and_keeps_the_last_write() {
+        let mut s = DmxState::new();
+        let start = t0();
+        let id = Uuid::new_v4();
+        s.start_effect(spec(id, EffectKind::Strobe, vec![ch(1, 0)], 10.0, Some(Duration::from_millis(150))), start);
+        assert_eq!(s.effect_count(), 1);
+        s.tick(start + Duration::from_millis(50)); // idx 0 -> full
+        assert_eq!(s.rendered(1)[0], 255);
+        s.tick(start + Duration::from_millis(200)); // past duration -> expired, no write
+        assert_eq!(s.effect_count(), 0, "expired effect removed");
+        assert_eq!(s.rendered(1)[0], 255, "last write tracked");
+        // stop_all clears the rest.
+        s.start_effect(spec(Uuid::new_v4(), EffectKind::Strobe, vec![ch(1, 1)], 10.0, None), start);
+        s.start_effect(spec(Uuid::new_v4(), EffectKind::Strobe, vec![ch(1, 2)], 10.0, None), start);
+        s.stop_all_effects();
+        assert_eq!(s.effect_count(), 0);
     }
 
     // Small test helper: write a raw 8-bit channel value directly.

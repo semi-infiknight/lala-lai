@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::engine::dmx_engine::{ChaseDirection, DmxChannelLevel, EffectKind, EffectSpec};
 use crate::engine::fixture::{FixtureColorModel, ParamKind};
 use crate::engine::ring_command::FadeCurve as EngineFadeCurve;
 
@@ -57,6 +58,64 @@ pub enum ParamTarget {
     },
 }
 
+/// The animated effect a Light Cue can run instead of a plain fade
+/// (QLab's Light cue effects: strobe / pulse / chase / random).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LightEffectKind {
+    Strobe,
+    Pulse { min: f64, max: f64 },
+    /// Chase across the cue's resolved target channels, one per step.
+    Chase { direction: ChaseDirection },
+    Random { min: f64, max: f64 },
+}
+
+/// Effect parameters stored on the cue. Channels are resolved from
+/// `targets` at GO time, so the effect follows the patch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LightEffect {
+    #[serde(flatten)]
+    pub kind: LightEffectKind,
+    /// Effect periods per second.
+    pub rate_hz: f64,
+    /// `None` = the effect runs until the cue is stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+}
+
+/// Build the engine effect for a GO: the cue's resolved target channels
+/// become the effect's owned channels; a chase gets one step per channel
+/// (that channel at its target level, all others at zero).
+fn build_effect_spec(effect: &LightEffect, targets: &[DmxChannelLevel]) -> EffectSpec {
+    let channels: Vec<_> = targets.iter().map(|(address, _)| *address).collect();
+    let kind = match &effect.kind {
+        LightEffectKind::Strobe => EffectKind::Strobe,
+        LightEffectKind::Pulse { min, max } => EffectKind::Pulse { min: *min, max: *max },
+        LightEffectKind::Random { min, max } => EffectKind::Random { min: *min, max: *max },
+        LightEffectKind::Chase { direction } => {
+            let steps = targets
+                .iter()
+                .enumerate()
+                .map(|(i, (_, value))| {
+                    targets
+                        .iter()
+                        .enumerate()
+                        .map(|(j, (address, _))| (*address, if i == j { *value } else { 0.0 }))
+                        .collect()
+                })
+                .collect();
+            EffectKind::Chase { steps, direction: *direction }
+        }
+    };
+    EffectSpec {
+        id: Uuid::new_v4(),
+        kind,
+        channels,
+        rate_hz: effect.rate_hz.max(0.01),
+        duration: effect.duration_ms.map(Duration::from_millis),
+    }
+}
+
 /// A cue that fades fixtures to a target look on GO.
 pub struct LightCue {
     id: CueId,
@@ -77,6 +136,10 @@ pub struct LightCue {
     qlab_light_source: Option<Value>,
     /// Fade time + curve applied to every target.
     pub fade: FadeSpec,
+    /// Optional animated effect run instead of the plain fade on GO.
+    pub effect: Option<LightEffect>,
+    /// Engine effect id while the cue is running an effect (not serialised).
+    active_effect_id: Option<Uuid>,
 }
 
 impl LightCue {
@@ -98,6 +161,8 @@ impl LightCue {
             targets: Vec::new(),
             qlab_light_source: None,
             fade: FadeSpec::new(3000),
+            effect: None,
+            active_effect_id: None,
         }
     }
 
@@ -110,10 +175,8 @@ impl LightCue {
         }
     }
 
-    /// Submit the complete look before the DMX engine can publish a frame.
-    fn submit_targets(&self, context: &CueContext) -> Result<()> {
-        let dur = self.fade.duration();
-        let curve = Self::engine_curve(self.fade.curve);
+    /// Resolve every target to physical `(channel, level)` writes.
+    fn resolve_targets(&self, context: &CueContext) -> Result<Vec<DmxChannelLevel>> {
         let mut channels = Vec::with_capacity(self.targets.len());
         for target in &self.targets {
             match target {
@@ -162,10 +225,26 @@ impl LightCue {
                 ParamTarget::GroupColor { levels: None, .. } => {}
             }
         }
+        Ok(channels)
+    }
+
+    /// Submit the complete look before the DMX engine can publish a frame.
+    fn submit_targets(&self, context: &CueContext) -> Result<()> {
+        let dur = self.fade.duration();
+        let curve = Self::engine_curve(self.fade.curve);
+        let channels = self.resolve_targets(context)?;
         if !channels.is_empty() {
             context.dmx_engine.submit_fade_batch(channels, dur, curve)?;
         }
         Ok(())
+    }
+
+    /// Stop the engine effect this cue started, if any (leaves the last
+    /// written levels in place — tracking).
+    fn stop_active_effect(&mut self, context: &CueContext) {
+        if let Some(id) = self.active_effect_id.take() {
+            context.dmx_engine.stop_effect(id);
+        }
     }
 }
 
@@ -195,7 +274,16 @@ impl Cue for LightCue {
     fn load(&mut self, _context: &CueContext) -> Result<()> { Ok(()) }
 
     fn go(&mut self, context: &CueContext) -> Result<()> {
-        self.submit_targets(context)?;
+        if let Some(effect) = &self.effect {
+            // An effect drives the resolved channels itself; no plain fade.
+            let targets = self.resolve_targets(context)?;
+            let spec = build_effect_spec(effect, &targets);
+            let id = spec.id;
+            context.dmx_engine.start_effect(spec);
+            self.active_effect_id = Some(id);
+        } else {
+            self.submit_targets(context)?;
+        }
         self.auto_continue_fired = false;
         self.state = CueState::Running;
         self.started_at = Some(Instant::now());
@@ -204,8 +292,9 @@ impl Cue for LightCue {
     }
 
     fn stop(&mut self, context: &CueContext) -> Result<()> {
-        // Stopping a Light Cue leaves the lights where they are (tracking) —
-        // it only releases the cue back to Standby.
+        // Stopping a Light Cue stops a running effect but leaves the lights
+        // where they are (tracking) — the cue just releases to Standby.
+        self.stop_active_effect(context);
         self.auto_continue_fired = false;
         self.state = CueState::Standby;
         self.started_at = None;
@@ -223,6 +312,9 @@ impl Cue for LightCue {
     }
 
     fn reset(&mut self) -> Result<()> {
+        // Reset needs the context to stop the engine effect; the trait's
+        // reset has none, so the event loop calls stop() first when running.
+        self.active_effect_id = None;
         self.auto_continue_fired = false;
         self.state = CueState::Standby;
         self.started_at = None;
@@ -234,9 +326,17 @@ impl Cue for LightCue {
     fn post_wait(&self) -> Duration { self.post_wait }
     fn set_post_wait(&mut self, d: Duration) { self.post_wait = d; }
 
-    /// The fade duration — used by the event loop for completion detection.
+    /// The action duration — used by the event loop for completion detection.
+    /// An effect with its own duration overrides the fade time; an effect
+    /// without one runs until the cue is stopped (`None`).
     fn duration(&self) -> Option<Duration> {
-        Some(self.fade.duration())
+        match &self.effect {
+            Some(effect) => match effect.duration_ms {
+                Some(ms) => Some(Duration::from_millis(ms).max(self.fade.duration())),
+                None => None,
+            },
+            None => Some(self.fade.duration()),
+        }
     }
 
     fn elapsed(&self) -> Duration {
@@ -265,6 +365,9 @@ impl Cue for LightCue {
         let mut issues = Vec::new();
         if self.targets.iter().all(|target| matches!(target, ParamTarget::GroupColor { levels: None, .. })) {
             issues.push(CueIssue::warning("No light target"));
+            if self.effect.is_some() {
+                issues.push(CueIssue::warning("Effect has no target channels to drive"));
+            }
         }
         for target in &self.targets {
             match target {
@@ -302,6 +405,7 @@ impl Cue for LightCue {
             "targets": self.targets,
             "qlab_light_source": self.qlab_light_source,
             "fade": self.fade,
+            "effect": self.effect,
             "is_disabled": self.is_disabled,
         })
     }
@@ -374,6 +478,13 @@ impl CueFactory for LightCueFactory {
         if let Some(fade) = value.get("fade") {
             if let Ok(spec) = serde_json::from_value::<FadeSpec>(fade.clone()) {
                 cue.fade = spec;
+            }
+        }
+        if let Some(effect) = value.get("effect") {
+            if effect.is_null() {
+                cue.effect = None;
+            } else if let Ok(spec) = serde_json::from_value::<LightEffect>(effect.clone()) {
+                cue.effect = Some(spec);
             }
         }
         if let Some(b) = value.get("is_disabled").and_then(|v| v.as_bool()) {
@@ -459,6 +570,80 @@ mod tests {
         assert_eq!(targets[0]["kind"], "group");
         assert_eq!(targets[0]["param_kind"], "red");
         assert_eq!(targets[0]["value"], 0.8);
+    }
+
+    #[test]
+    fn effect_serializes_and_roundtrips() {
+        let mut cue = LightCue::new();
+        cue.effect = Some(LightEffect {
+            kind: LightEffectKind::Chase { direction: ChaseDirection::Bounce },
+            rate_hz: 4.0,
+            duration_ms: Some(8000),
+        });
+        let back = LightCueFactory.from_json(cue.serialize()).unwrap();
+        let json = back.serialize();
+        let effect = &json["effect"];
+        assert_eq!(effect["kind"], "chase");
+        assert_eq!(effect["direction"], "bounce");
+        assert_eq!(effect["rate_hz"], 4.0);
+        assert_eq!(effect["duration_ms"], 8000);
+
+        // null clears the effect
+        let mut cleared = LightCueFactory.from_json(json!({
+            "type": "light", "effect": serde_json::Value::Null,
+        })).unwrap();
+        assert!(cleared.serialize()["effect"].is_null());
+        cleared.set_name("x".into());
+    }
+
+    #[test]
+    fn effect_duration_drives_cue_completion() {
+        let mut cue = LightCue::new();
+        cue.fade = FadeSpec::new(1000);
+        assert_eq!(cue.duration(), Some(Duration::from_millis(1000)));
+        cue.effect = Some(LightEffect {
+            kind: LightEffectKind::Strobe,
+            rate_hz: 2.0,
+            duration_ms: Some(5000),
+        });
+        assert_eq!(cue.duration(), Some(Duration::from_millis(5000)));
+        cue.effect.as_mut().unwrap().duration_ms = None;
+        assert_eq!(cue.duration(), None, "run-until-stopped effect never auto-completes");
+    }
+
+    #[test]
+    fn chase_builds_one_step_per_target_channel() {
+        let targets: Vec<DmxChannelLevel> = (0..3)
+            .map(|i| {
+                (
+                    crate::engine::dmx_engine::PatchedChannel::adjacent(1, i, crate::engine::dmx_engine::ChannelWidth::Bit8),
+                    0.5 + 0.1 * i as f64,
+                )
+            })
+            .collect();
+        let effect = LightEffect {
+            kind: LightEffectKind::Chase { direction: ChaseDirection::Forward },
+            rate_hz: 2.0,
+            duration_ms: None,
+        };
+        let spec = build_effect_spec(&effect, &targets);
+        assert_eq!(spec.channels.len(), 3);
+        assert_eq!(spec.rate_hz, 2.0);
+        assert_eq!(spec.duration, None);
+        let EffectKind::Chase { steps, direction } = spec.kind else { panic!("chase") };
+        assert_eq!(direction, ChaseDirection::Forward);
+        assert_eq!(steps.len(), 3);
+        for (i, step) in steps.iter().enumerate() {
+            assert_eq!(step.len(), 3, "each step assigns every channel");
+            for (j, &(address, level)) in step.iter().enumerate() {
+                assert_eq!(address.channel, j as u16);
+                if i == j {
+                    assert!((level - targets[i].1).abs() < 1e-9, "lit step keeps the target level");
+                } else {
+                    assert_eq!(level, 0.0, "other channels dark in step {i}");
+                }
+            }
+        }
     }
 
     #[test]

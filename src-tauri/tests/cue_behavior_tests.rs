@@ -411,6 +411,42 @@ fn light_cue_go_submits_a_fade_to_the_patched_fixture() {
 }
 
 #[test]
+fn light_cue_with_effect_starts_the_engine_effect_and_stop_stops_it() {
+    let ftype = builtin_fixture_types().into_iter().next().unwrap();
+    let fixture = PatchedFixture::new("Wash", 1, 1, ftype);
+    let fixture_id = fixture.id;
+    let (ctx, _rx, log) = recording_context_with(vec![], vec![fixture], vec![]);
+
+    let mut cue = LightCue::new();
+    cue.targets.push(ParamTarget::Fixture { fixture_id: fixture_id.to_string(), param_index: 0, value: 1.0 });
+    cue.effect = Some(lala_lai_lib::cue::light_cue::LightEffect {
+        kind: lala_lai_lib::cue::light_cue::LightEffectKind::Strobe,
+        rate_hz: 5.0,
+        duration_ms: None,
+    });
+    cue.go(&ctx).unwrap();
+
+    let effect_id = {
+        let guard = log.lock().unwrap();
+        let [EngineCall::DmxStartEffect { id, kind, channels, rate_hz, duration }] = guard.as_slice() else {
+            panic!("an effect GO must start exactly one engine effect, no fade batch");
+        };
+        assert!(matches!(kind, lala_lai_lib::engine::dmx_engine::EffectKind::Strobe));
+        assert_eq!(channels.as_slice(), &[PatchedChannel::adjacent(1, 0, ChannelWidth::Bit8)]);
+        assert_eq!(*rate_hz, 5.0);
+        assert_eq!(*duration, None);
+        *id
+    };
+    cue.stop(&ctx).unwrap();
+    {
+        let guard = log.lock().unwrap();
+        assert!(matches!(guard.last(), Some(EngineCall::DmxStopEffect { id: stopped }) if *stopped == effect_id),
+            "stopping the cue stops its effect");
+    }
+    assert_eq!(cue.duration(), None, "run-until-stopped effect has no completion time");
+}
+
+#[test]
 fn an_unavailable_dmx_engine_leaves_the_light_cue_ready_to_retry() {
     use lala_lai_lib::cue::context::CueEvent;
     use lala_lai_lib::engine::{dmx_engine::DmxChannelLevel, engine_traits::DmxEngineApi, ring_command::FadeCurve};

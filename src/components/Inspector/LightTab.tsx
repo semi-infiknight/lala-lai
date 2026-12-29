@@ -7,7 +7,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { LightCommandEditor } from "../Lighting/LightCommandEditor";
 import { useEffect, useState } from "react";
-import type { ParamKind, ColorLevels, FixtureColorModel, FixtureGroup, LightCueData, ParamTarget, PatchedFixture } from "../../lib/types";
+import type { ChaseDirection, ParamKind, ColorLevels, FixtureColorModel, FixtureGroup, LightCueData, LightEffect, ParamTarget, PatchedFixture } from "../../lib/types";
 import { captureLiveTargets, listFixtureGroups, listFixtures } from "../../lib/commands";
 import { fixtureColorBindings, groupColorBindings, hexToRgb, paramIndexOfKind, rgbChannelChanges, rgbToHex } from "../../lib/fixtureColor";
 import { FixtureColorControl } from "../Lighting/FixtureColorControl";
@@ -155,6 +155,108 @@ function GroupCard({
   );
 }
 
+/** Effect picker for a Light cue: None (plain fade) or an animated effect
+ *  (strobe / pulse / chase / random) that drives the cue's target channels. */
+function EffectSection({ cue, onSave }: { cue: LightCueData; onSave: (partial: Partial<LightCueData>) => void }) {
+  const effect = cue.effect ?? null;
+  const kind = effect?.kind ?? "none";
+  const save = (patch: Partial<LightEffect>) =>
+    onSave({ effect: { kind: "strobe", rate_hz: 2, ...effect, ...patch } } as Partial<LightCueData>);
+
+  const setKind = (k: string) => {
+    if (k === "none") {
+      onSave({ effect: null } as Partial<LightCueData>);
+      return;
+    }
+    const base: LightEffect = k === "chase"
+      ? { kind: "chase", direction: "forward", rate_hz: 2 }
+      : k === "pulse" || k === "random"
+        ? { kind: k as "pulse" | "random", min: 0, max: 1, rate_hz: 1 }
+        : { kind: "strobe", rate_hz: 2 };
+    onSave({ effect: { ...base, ...(effect ?? {}), kind: k as LightEffect["kind"] } } as Partial<LightCueData>);
+  };
+
+  return (
+    <>
+      <Field label="Effect">
+        <Select style={{ ...inputStyle, cursor: "pointer" }} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="none">None (plain fade)</option>
+          <option value="strobe">Strobe</option>
+          <option value="pulse">Pulse</option>
+          <option value="chase">Chase (across targets)</option>
+          <option value="random">Random</option>
+        </Select>
+      </Field>
+      {effect && kind !== "none" && (
+        <>
+          <Field label="Rate (Hz)">
+            <DragNumber
+              key={`rate-${cue.id}-${kind}`}
+              style={inputStyle}
+              step="0.1"
+              min="0.1"
+              defaultValue={String(effect.rate_hz ?? 2)}
+              onBlur={(e) => save({ rate_hz: Math.max(0.1, parseFloat(e.target.value) || 2) })}
+            />
+          </Field>
+          {kind === "chase" && (
+            <Field label="Direction">
+              <Select
+                style={{ ...inputStyle, cursor: "pointer" }}
+                value={effect.direction ?? "forward"}
+                onChange={(e) => save({ direction: e.target.value as ChaseDirection })}
+              >
+                <option value="forward">Forward</option>
+                <option value="backward">Backward</option>
+                <option value="bounce">Bounce</option>
+              </Select>
+            </Field>
+          )}
+          {(kind === "pulse" || kind === "random") && (
+            <>
+              <Field label="Min (%)">
+                <DragNumber
+                  key={`min-${cue.id}`}
+                  style={inputStyle}
+                  step="1"
+                  min="0"
+                  max="100"
+                  defaultValue={String(Math.round((effect.min ?? 0) * 100))}
+                  onBlur={(e) => save({ min: Math.min(1, Math.max(0, (parseFloat(e.target.value) || 0) / 100)) })}
+                />
+              </Field>
+              <Field label="Max (%)">
+                <DragNumber
+                  key={`max-${cue.id}`}
+                  style={inputStyle}
+                  step="1"
+                  min="0"
+                  max="100"
+                  defaultValue={String(Math.round((effect.max ?? 1) * 100))}
+                  onBlur={(e) => save({ max: Math.min(1, Math.max(0, (parseFloat(e.target.value) || 100) / 100)) })}
+                />
+              </Field>
+            </>
+          )}
+          <Field label="Duration (s, blank = until stopped)">
+            <DragNumber
+              key={`dur-${cue.id}-${kind}`}
+              style={inputStyle}
+              step="0.5"
+              min="0"
+              defaultValue={effect.duration_ms ? (effect.duration_ms / 1000).toFixed(1) : ""}
+              onBlur={(e) => save({ duration_ms: e.target.value ? Math.round(parseFloat(e.target.value) * 1000) : null })}
+            />
+          </Field>
+          <p style={{ color: "var(--wc-text-faint)", fontSize: 11, margin: "0 0 4px" }}>
+            The effect drives the target channels above at the given rate; GO starts it, stopping the cue stops it.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
 export function LightTab({ cue, onSave }: Props) {
   const [fixtures, setFixtures] = useState<PatchedFixture[]>([]);
   const [groups, setGroups] = useState<FixtureGroup[]>([]);
@@ -289,6 +391,8 @@ export function LightTab({ cue, onSave }: Props) {
       <Field label="Curve">
         <CurveSelect value={fade.curve} onChange={(v) => onSave({ fade: { ...fade, curve: v } } as Partial<LightCueData>)} />
       </Field>
+
+      <EffectSection cue={cue} onSave={onSave} />
 
       <div style={{ display: "flex", alignItems: "center", margin: "14px 0 8px" }}>
         <div style={{ flex: 1, fontSize: 11, color: "var(--wc-text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Targets</div>

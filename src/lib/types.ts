@@ -1203,11 +1203,28 @@ export type ParamTarget =
   | { kind: "group_color"; group_id: string; model: FixtureColorModel; levels: ColorLevels | null };
 
 /** Full cue data returned by get_cue for a Light Cue. */
+export type ChaseDirection = "forward" | "backward" | "bounce";
+
+/** Animated effect a Light cue runs instead of a plain fade (matches the
+ *  backend's serde-tagged `LightEffect` — fields sit next to `kind`). */
+export interface LightEffect {
+  kind: "strobe" | "pulse" | "chase" | "random";
+  rate_hz: number;
+  /** chase only */
+  direction?: ChaseDirection;
+  /** pulse / random only, normalized 0..1 */
+  min?: number;
+  max?: number;
+  /** null/undefined = run until the cue is stopped */
+  duration_ms?: number | null;
+}
+
 export interface LightCueData extends CueSummary {
   qlab_light_source?: { commandText?: string; alwaysCollate?: boolean; [key: string]: unknown } | null;
   notes: string;
   targets: ParamTarget[];
   fade: FadeSpec;
+  effect?: LightEffect | null;
 }
 
 // ---------------------------------------------------------------------------
