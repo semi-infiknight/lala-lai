@@ -35,6 +35,11 @@ it from these captures.
 | `22-cue-monitor.png` | Workspace Status / Cue Monitor panel (Shift-Cmd-W, probed) | `Operator/CueMonitor.tsx` via `TransportBar` |
 | `23-show-mode-go.png` | Show Mode with the standby cue started (F5 + Space, probed) | `ShowMode/ShowModeView.tsx` |
 | `24-mixer-window.png` | Mixer window as its own window (Tools > Mixer..., probed) | `windows/MixerWindow.tsx` |
+| `25-logs.png` | Logs viewer modal (probe-opened, diff-verified) | `Logs/LogViewerModal.tsx` |
+| `26-check-workspace.png` | Check Workspace / preflight dialog with Run checks (probe-opened) | `Preflight/PreflightModal.tsx` |
+| `27-about.png` | About dialog (probe-opened) | `About/` |
+| `28-saved-revisions.png` | Saved revisions dialog (probe-opened) | `Operator/SavedRevisionsDialog.tsx` |
+| `29-cue-review-history.png` | Cue review history panel (probe-opened) | `Operator/CueReviewHistoryPanel.tsx` |
 
 ## qlab.app/overview/ feature screens — all built
 
@@ -126,3 +131,6 @@ shipped UI, capture it on the hardware pass.
 Preflight / Check Workspace, Logs, Health banner, Saved revisions, Cue review history,
 Import QLab Workspace report dialog, Collect and Save, Update checker, About — all in
 `Preflight/`, `Logs/`, `Health/`, `Operator/`, `Import/`, `Update/`, `About/`.
+
+
+Probe harness: setting localStorage key `lala-lai:probe` to one of preflight / logs / about / launcher / revisions / review / agent / cuemon before launch opens that panel shortly after startup (see App.tsx); the headless capture scripts use it. Captures above were taken on the v1.4.46+ build (ec7a0ea+).

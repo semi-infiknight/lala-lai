@@ -857,6 +857,29 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Docs/screenshot harness: a `lala-lai:probe` localStorage key set before
+  // launch opens the matching panel once shortly after startup, then clears
+  // itself. Used by the headless capture scripts (docs/screenshots/README.md);
+  // inert in normal use.
+  useEffect(() => {
+    const key = "lala-lai:probe";
+    const probe = localStorage.getItem(key);
+    if (!probe) return;
+    localStorage.removeItem(key);
+    const openers: Record<string, () => void> = {
+      preflight: () => setPreflightOpen(true),
+      logs: () => setLogsOpen(true),
+      about: () => setShowAbout(true),
+      launcher: () => setLauncherOpen(true),
+      revisions: () => setSavedRevisionsOpen(true),
+      review: () => setCueReviewHistoryOpen(true),
+      agent: () => window.dispatchEvent(new CustomEvent("lala-lai:open-agent")),
+      cuemon: () => window.dispatchEvent(new CustomEvent("lala-lai:open-cue-monitor")),
+    };
+    const open = openers[probe];
+    if (open) window.setTimeout(open, 2500);
+  }, []);
+
   // Apply data-theme whenever display prefs change
   useEffect(() => {
     const root = document.documentElement;
