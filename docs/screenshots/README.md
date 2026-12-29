@@ -30,6 +30,11 @@ it from these captures.
 | `14-inspector-audio-cue.png` | Inspector with an audio cue selected | `Inspector/InspectorPanel.tsx` + per-type tabs |
 | `15-desk-cue-selected.png` | Desk with a cue selected (playhead row) | `CueList/CueListView.tsx` + `PlayheadIndicator.tsx` |
 | `menu-file.png` … `menu-help.png` | Menu bar dropdowns: File, Edit, View, Action, Tools, Window, Help — all probed open on this build | `App.tsx` row 1 + `MenuBar/*` + `CueList/ActionMenu.tsx` |
+| `20-cue-context-menu.png` | Right-click menu on a cue (probed open) | `CueList/CueContextMenu.tsx` |
+| `21-column-menu.png` | Column header ... menu — visibility + order + resize (probed open) | `CueList/CueListView.tsx` + `columns.ts` |
+| `22-cue-monitor.png` | Workspace Status / Cue Monitor panel (Shift-Cmd-W, probed) | `Operator/CueMonitor.tsx` via `TransportBar` |
+| `23-show-mode-go.png` | Show Mode with the standby cue started (F5 + Space, probed) | `ShowMode/ShowModeView.tsx` |
+| `24-mixer-window.png` | Mixer window as its own window (Tools > Mixer..., probed) | `windows/MixerWindow.tsx` |
 
 ## qlab.app/overview/ feature screens — all built
 
