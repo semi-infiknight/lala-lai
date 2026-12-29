@@ -25,7 +25,7 @@ import { TransportBar } from "./components/Transport/TransportBar";
 import { useTauriEvents } from "./hooks/useTauriEvents";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useWorkspaceStore } from "./stores/workspaceStore";
-import { addCue, collectAndSave, acceptAudioSheet, takeLaunchDocument, importQlabWorkspace, openOperatorRehearsal, saveWorkspace, loadWorkspace, newWorkspace, goToCueNumber, toggleOutputWindow, getOutputWindowVisible, openPreferencesWindow, getCueLists, checkRecovery, restoreRecovery, discardRecovery } from "./lib/commands";
+import { addCue, collectAndSave, acceptAudioSheet, takeLaunchDocument, importQlabWorkspace, openOperatorRehearsal, saveWorkspace, loadWorkspace, newWorkspace, goToCueNumber, toggleOutputWindow, getOutputWindowVisible, openPreferencesWindow, getCueLists, checkRecovery, restoreRecovery, discardRecovery, openCartWindow, openSequentialWindow } from "./lib/commands";
 import { newWorkspaceFromTemplate, saveWorkspaceTemplate } from "./lib/commands";
 import { getWebRemoteConfig, openExternalUrl } from "./lib/commands";
 import { findNavigate, moveSelection } from "./lib/cueOperations";
@@ -875,6 +875,24 @@ export default function App() {
       review: () => setCueReviewHistoryOpen(true),
       agent: () => window.dispatchEvent(new CustomEvent("lala-lai:open-agent")),
       cuemon: () => window.dispatchEvent(new CustomEvent("lala-lai:open-cue-monitor")),
+      dmx: () => window.dispatchEvent(new CustomEvent("lala-lai:open-lighting")),
+      "dmx-live": () => {
+        window.dispatchEvent(new CustomEvent("lala-lai:open-lighting"));
+        window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Live controls" }));
+      },
+      "dmx-monitor": () => {
+        window.dispatchEvent(new CustomEvent("lala-lai:open-lighting"));
+        window.dispatchEvent(new CustomEvent("lala-lai:dmx-section", { detail: "Output monitor" }));
+      },
+      cartwin: () => {
+        const st = useWorkspaceStore.getState();
+        const cart = st.cueLists.find((l) => l.mode === "cart") ?? st.cueLists.find((l) => l.id === st.activeCueListId);
+        if (cart) void openCartWindow(cart.id).catch(console.error);
+      },
+      seqwin: () => {
+        const st = useWorkspaceStore.getState();
+        if (st.activeCueListId) void openSequentialWindow(st.activeCueListId).catch(console.error);
+      },
     };
     const open = openers[probe];
     if (open) window.setTimeout(open, 2500);

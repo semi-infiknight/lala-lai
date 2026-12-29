@@ -82,7 +82,12 @@ export function TransportBar({ onRefresh, showMode, onInspectCue,
   useEffect(() => {
     const open = () => setCueMonitorOpen(true);
     window.addEventListener("lala-lai:open-cue-monitor", open);
-    return () => window.removeEventListener("lala-lai:open-cue-monitor", open);
+    const openLighting = () => setLightingOpen(true);
+    window.addEventListener("lala-lai:open-lighting", openLighting);
+    return () => {
+      window.removeEventListener("lala-lai:open-cue-monitor", open);
+      window.removeEventListener("lala-lai:open-lighting", openLighting);
+    };
   }, []);
 
   const running = cues.filter(c => c.state === "running");
