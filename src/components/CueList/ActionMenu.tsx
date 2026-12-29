@@ -1,23 +1,14 @@
-// "Action" menu-bar dropdown — operations that act on the cue list as a whole
-// rather than on the current selection (those live in the Edit menu).
+// "Action" menu-bar dropdown — workspace transport actions (Go, Stop, Panic…),
+// matching QLab 5's Action menu. Selection edits live in the Edit menu and the
+// cue-list-wide tools (renumber, jump, windows) in the Tools menu.
 
-import { useState } from "react";
 import { confirm, message } from "@tauri-apps/plugin-dialog";
 
-import {
-  clearAllCueNumbers,
-  movePlayheadToSelection,
-  renumberAll,
-} from "../../lib/cueOperations";
-import { resetWorkspaceTransport } from "../../lib/commands";
+import { go, hardStopAll, panicAll, pauseAll, resetWorkspaceTransport, resumeAll, stopAll } from "../../lib/commands";
 import { useWorkspaceStore } from "../../stores/workspaceStore";
 import { MenuBarMenu, type MenuBarItem } from "../MenuBar/MenuBarMenu";
-import { RenumberDialog } from "./RenumberDialog";
 
 export function ActionMenu({ onDone }: { onDone: () => void }) {
-  const [renumberOpen, setRenumberOpen] = useState(false);
-  const selectedIds = useWorkspaceStore((s) => s.selectedCueIds);
-  const hasSelection = useWorkspaceStore((s) => s.selectedCueId !== null);
   const workspaceId = useWorkspaceStore((s) => s.workspaceInfo?.instance_id);
 
   async function resetWorkspace() {
@@ -34,28 +25,24 @@ export function ActionMenu({ onDone }: { onDone: () => void }) {
   }
 
   const items: MenuBarItem[] = [
-    { type: "item", label: "Renumber All Cues", onClick: () => void renumberAll(onDone) },
-    { type: "item", label: "Renumber Selected…", disabled: selectedIds.length === 0,
-      onClick: () => setRenumberOpen(true) },
-    { type: "item", label: "Clear All Cue Numbers", onClick: () => void clearAllCueNumbers(onDone) },
-    { type: "separator" },
-    { type: "item", label: "Set Playhead to Selected", disabled: !hasSelection,
-      onClick: () => void movePlayheadToSelection(onDone) },
+    { type: "item", label: "Go", shortcut: "Space",
+      onClick: () => { void go().then(onDone).catch(console.error); } },
+    { type: "item", label: "Stop All Cues", shortcut: "Esc",
+      onClick: () => { void stopAll().then(onDone).catch(console.error); } },
+    { type: "item", label: "Pause All Cues",
+      onClick: () => { void pauseAll().then(onDone).catch(console.error); } },
+    { type: "item", label: "Resume All Cues",
+      onClick: () => { void resumeAll().then(onDone).catch(console.error); } },
+    { type: "item", label: "Panic All Cues",
+      onClick: () => { void panicAll().then(onDone).catch(console.error); } },
+    { type: "item", label: "Hard Stop All Cues", shortcut: "Esc Esc",
+      onClick: () => { void hardStopAll().then(onDone).catch(console.error); } },
     { type: "separator" },
     { type: "item", label: "Reset Workspace…", disabled: !workspaceId,
       onClick: () => void resetWorkspace() },
   ];
 
   return (
-    <>
-      <MenuBarMenu label="Action" title="Cue-list actions" items={items} minWidth={220} />
-      {renumberOpen && (
-        <RenumberDialog
-          targetIds={selectedIds}
-          onClose={() => setRenumberOpen(false)}
-          onRefresh={onDone}
-        />
-      )}
-    </>
+    <MenuBarMenu label="Action" title="Transport actions for the workspace" items={items} minWidth={220} />
   );
 }

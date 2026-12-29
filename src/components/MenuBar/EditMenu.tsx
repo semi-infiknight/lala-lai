@@ -8,8 +8,10 @@ import { useState } from "react";
 import { canRedo, canUndo } from "../../lib/commands";
 import {
   copySelection,
+  cutSelection,
   deleteSelection,
   duplicateSelection,
+  findNavigate,
   groupSelection,
   pasteAfterSelection,
   redoAction,
@@ -23,7 +25,11 @@ import { MenuBarMenu, type MenuBarItem } from "./MenuBarMenu";
 
 import { modifierLabel as mod } from "../../lib/shortcuts";
 
-export function EditMenu({ onRefresh, onFind }: { onRefresh: () => void; onFind: () => void }) {
+export function EditMenu({ onRefresh, onFind, onPasteProperties }: {
+  onRefresh: () => void;
+  onFind: () => void;
+  onPasteProperties?: () => void;
+}) {
   const selectedCueId = useWorkspaceStore((s) => s.selectedCueId);
   const selectionCount = useWorkspaceStore((s) => s.selectedCueIds.length);
   const confirmBeforeDelete = useWorkspaceStore((s) => s.generalPrefs.confirm_before_delete);
@@ -47,10 +53,14 @@ export function EditMenu({ onRefresh, onFind }: { onRefresh: () => void; onFind:
     { type: "item", label: "Redo", shortcut: `${mod}+Y`, disabled: !redoAvailable,
       onClick: () => void redoAction(onRefresh) },
     { type: "separator" },
+    { type: "item", label: "Cut", shortcut: `${mod}+X`, disabled: !hasSelection,
+      onClick: () => void cutSelection(onRefresh, confirmBeforeDelete) },
     { type: "item", label: "Copy", shortcut: `${mod}+C`, disabled: !hasSelection,
       onClick: () => void copySelection() },
     { type: "item", label: "Paste", shortcut: `${mod}+V`,
       onClick: () => void pasteAfterSelection(onRefresh) },
+    { type: "item", label: "Paste Cue Properties…", shortcut: `${mod}+Shift+V`, disabled: !hasSelection,
+      onClick: () => onPasteProperties?.() },
     { type: "item", label: "Duplicate", shortcut: `${mod}+D`, disabled: !hasSelection,
       onClick: () => void duplicateSelection(onRefresh) },
     { type: "item", label: deleteLabel, shortcut: "Del", disabled: !hasSelection,
@@ -58,8 +68,10 @@ export function EditMenu({ onRefresh, onFind }: { onRefresh: () => void; onFind:
     { type: "separator" },
     { type: "item", label: "Select All", shortcut: `${mod}+A`, onClick: selectAllCues },
     { type: "item", label: "Find…", shortcut: `${mod}+F`, onClick: onFind },
+    { type: "item", label: "Find Next", shortcut: `${mod}+G`, onClick: () => findNavigate(1) },
+    { type: "item", label: "Find Previous", shortcut: `${mod}+Shift+G`, onClick: () => findNavigate(-1) },
     { type: "separator" },
-    { type: "item", label: "Group Selected", shortcut: `${mod}+G`, disabled: !hasSelection,
+    { type: "item", label: "Group Selected", shortcut: `${mod}+Alt+G`, disabled: !hasSelection,
       onClick: () => void groupSelection(onRefresh) },
     { type: "item", label: "Ungroup", disabled: !selectionIsGroup(),
       onClick: () => void ungroupSelection(onRefresh) },

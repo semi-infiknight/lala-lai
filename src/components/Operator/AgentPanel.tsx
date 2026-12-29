@@ -51,6 +51,13 @@ function WorkspaceAgentPanel({ workspaceId, performanceLocked }: {
     return () => { active = false; window.clearInterval(timer); };
   }, [open, performanceLocked, workspaceId]);
 
+  // Tools → Agent Access / Collaboration… opens the panel from the menu bar.
+  useEffect(() => {
+    const openPanel = () => setOpen(true);
+    window.addEventListener("lala-lai:open-agent", openPanel);
+    return () => window.removeEventListener("lala-lai:open-agent", openPanel);
+  }, []);
+
   async function act(operation: () => Promise<AgentStatus | void>) {
     if (acting.current || !ownsWorkspace(workspaceId)) return;
     acting.current = true;

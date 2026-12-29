@@ -8,9 +8,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import type { BatchEdit, BatchEditKind, CueJson } from "../../lib/batchEdit";
 import { TARGETING_PRESETS, countSupporting } from "../../lib/batchEdit";
-import { addCue, copyCue, getOutputPatches, removeCuesFromGroup, ungroup } from "../../lib/commands";
+import { addCue, copyCue, getMachineAudioConfig, getOutputPatches, previewCue, removeCue, removeCuesFromGroup, ungroup } from "../../lib/commands";
 import {
   applyBatchEdit,
+  copySelection,
   createTargetingCue,
   deleteSelection,
   duplicateSelection,
@@ -248,6 +249,35 @@ function CueMenuBody(props: BodyProps) {
 
       <CtxSeparator />
       {!multiple && <CtxItem label="Copy Cue" onClick={() => run(() => copyCue(clicked.cue.id))} />}
+      <CtxItem
+        label={multiple ? `Cut ${count} Cues` : "Cut Cue"}
+        onClick={() => run(async () => {
+          if (targetIds.includes(clicked.cue.id)) {
+            await copySelection();
+            await deleteSelection(onRefresh, props.confirmBeforeDelete);
+          } else {
+            await copyCue(clicked.cue.id);
+            const { workspaceId, listId } = props.owner;
+            if (workspaceId && listId) await removeCue(workspaceId, listId, clicked.cue.id);
+            onRefresh();
+          }
+        })}
+      />
+      {!multiple && (clicked.cue.cue_type === "audio" || clicked.cue.cue_type === "video"
+        || clicked.cue.cue_type === "group" || clicked.cue.cue_type === "fade") && (
+        <CtxItem
+          label="Preview Cue"
+          onClick={() => run(async () => {
+            const cfg = await getMachineAudioConfig().catch(() => null);
+            const device = cfg?.audition_device_id ?? "";
+            try {
+              await previewCue(clicked.cue.id, crypto.randomUUID(), device, 0);
+            } catch (error) {
+              useWorkspaceStore.setState({ historyNotice: String(error) });
+            }
+          })}
+        />
+      )}
       {(clicked.cue.cue_type === "audio" || clicked.cue.cue_type === "video") && (
         <CtxItem label="Paste Cue Properties…" onClick={props.onPasteProperties} />
       )}

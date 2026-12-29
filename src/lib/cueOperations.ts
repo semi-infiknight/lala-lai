@@ -20,6 +20,7 @@ import {
   getCue,
   duplicateCues,
   groupCues,
+  moveCues,
   pasteCue,
   redo,
   removeCue,
@@ -56,6 +57,42 @@ export async function copySelection() {
 export async function pasteAfterSelection(onRefresh: Refresh) {
   const { selectedCueId } = useWorkspaceStore.getState();
   await pasteCue(selectedCueId).catch(console.error);
+  onRefresh();
+}
+
+/**
+ * Cut = copy the selection to the internal clipboard, then delete it — the
+ * same pair QLab's Edit → Cut performs (⌘X).
+ */
+export async function cutSelection(onRefresh: Refresh, confirmFirst: boolean) {
+  const { selectedCueId } = useWorkspaceStore.getState();
+  if (!selectedCueId) return;
+  await copyCue(selectedCueId).catch(console.error);
+  await deleteSelection(onRefresh, confirmFirst);
+}
+
+/**
+ * Move the selection one row up (-1) or down (+1) in the active cue list —
+ * QLab's View → Move Selected Cues Up/Down (⌥⌘↑ / ⌥⌘↓).
+ */
+export async function moveSelection(onRefresh: Refresh, delta: -1 | 1) {
+  const state = useWorkspaceStore.getState();
+  const { cues, selectedCueId, selectedCueIds } = state;
+  const ids = selectedCueIds.length > 0 ? selectedCueIds : selectedCueId ? [selectedCueId] : [];
+  if (!ids.length) return;
+  const indices = ids
+    .map((id) => cues.findIndex((c) => c.id === id))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b);
+  if (!indices.length) return;
+  const anchor = delta < 0 ? indices[0] : indices[indices.length - 1];
+  if (delta < 0 && anchor === 0) return; // already at the top
+  if (delta > 0 && anchor >= cues.length - 1) return; // already at the bottom
+  // Down one row = insert before the row *after* the row below the selection;
+  // past the end means "to the end of the list" (beforeId = null).
+  const target = delta < 0 ? anchor - 1 : anchor + 2;
+  const beforeId = target < cues.length ? cues[target].id : null;
+  await moveCues(ids, beforeId).catch(console.error);
   onRefresh();
 }
 
@@ -140,6 +177,11 @@ export function selectionIsGroup(): boolean {
  * Point the Playhead at the selected cue. Selection and Playhead are
  * independent by design, so re-aligning them is an explicit action.
  */
+/** Dispatch a find-bar navigation (⌘G / ⇧⌘G) — CueFindBar listens for this. */
+export function findNavigate(delta: -1 | 1) {
+  window.dispatchEvent(new CustomEvent("lala-lai:find-nav", { detail: { dir: delta } }));
+}
+
 export async function movePlayheadToSelection(onRefresh: Refresh) {
   const { selectedCueId, setPlayheadCueId, cueLists, activeCueListId } = useWorkspaceStore.getState();
   const list = cueLists.find(list => list.id === activeCueListId);

@@ -62,6 +62,17 @@ export function CueFindBar({
     if (id) onSelect([id]);
   };
 
+  // ⌘G / ⇧⌘G (Edit → Find Next / Previous) navigate through the matches.
+  useEffect(() => {
+    const onNav = (event: Event) => {
+      const dir = (event as CustomEvent<{ dir?: -1 | 1 }>).detail?.dir ?? 1;
+      chooseAdjacent(dir);
+    };
+    window.addEventListener("lala-lai:find-nav", onNav);
+    return () => window.removeEventListener("lala-lai:find-nav", onNav);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids, selected, onSelect]);
+
   return <section className="cue-find" aria-label="Find in cue list"
     onKeyDown={event => {
       if (event.key.toLowerCase() === "f" && (event.ctrlKey || event.metaKey)) return;

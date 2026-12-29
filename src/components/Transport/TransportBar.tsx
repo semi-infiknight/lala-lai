@@ -78,6 +78,13 @@ export function TransportBar({ onRefresh, showMode, onInspectCue,
     return () => clearTimeout(timer);
   }, [oscActivityAt]);
 
+  // Tools → Workspace Status… (⇧⌘W) opens the cue monitor from the menu bar.
+  useEffect(() => {
+    const open = () => setCueMonitorOpen(true);
+    window.addEventListener("lala-lai:open-cue-monitor", open);
+    return () => window.removeEventListener("lala-lai:open-cue-monitor", open);
+  }, []);
+
   const running = cues.filter(c => c.state === "running");
   const paused = cues.filter(c => c.state === "paused");
   const resume = running.length === 0 && paused.length > 0;

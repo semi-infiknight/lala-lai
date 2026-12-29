@@ -5,6 +5,8 @@ Captured live from the debug build running headless (Xvfb + xdotool) with the bu
 crosspoint matrix, Bonjour discovery, `--version` smoke all included). QLab's own
 screenshots are (c) Figure 53 and are not copied; only Lala Lai captures are committed.
 
+Interaction-level inventory (every menu item, context menu, button, dialog, drag and shortcut) lives in `docs/operator-guide/qlab-interactions.md`.
+
 Honesty note on "pixel-identical": QLab's exact pixel geometry is proprietary and can
 only be measured on a Mac running QLab, so this repo ships **structural** parity — same
 windows, same panels in the same places, same tab strips and column sets — verified
@@ -27,6 +29,7 @@ it from these captures.
 | `12-agent-panel.png` | Agent access / cue-review panel open | `Operator/AgentPanel.tsx` (collaboration) |
 | `14-inspector-audio-cue.png` | Inspector with an audio cue selected | `Inspector/InspectorPanel.tsx` + per-type tabs |
 | `15-desk-cue-selected.png` | Desk with a cue selected (playhead row) | `CueList/CueListView.tsx` + `PlayheadIndicator.tsx` |
+| `menu-file.png` … `menu-help.png` | Menu bar dropdowns: File, Edit, View, Action, Tools, Window, Help — all probed open on this build | `App.tsx` row 1 + `MenuBar/*` + `CueList/ActionMenu.tsx` |
 
 ## qlab.app/overview/ feature screens — all built
 

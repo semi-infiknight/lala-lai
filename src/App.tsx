@@ -11,6 +11,9 @@ import { CueFindBar, restoreFindFocus } from "./components/CueList/CueFindBar";
 import { ActionMenu } from "./components/CueList/ActionMenu";
 import { PasteCuePropertiesDialog } from "./components/CueList/PasteCuePropertiesDialog";
 import { EditMenu } from "./components/MenuBar/EditMenu";
+import { ToolsMenu } from "./components/MenuBar/ToolsMenu";
+import { WindowMenu } from "./components/MenuBar/WindowMenu";
+import { HelpMenu } from "./components/MenuBar/HelpMenu";
 import { CartView } from "./components/CueList/CartView";
 import { ShowModeView } from "./components/ShowMode/ShowModeView";
 import { InspectorPanel } from "./components/Inspector/InspectorPanel";
@@ -24,6 +27,8 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useWorkspaceStore } from "./stores/workspaceStore";
 import { addCue, collectAndSave, acceptAudioSheet, takeLaunchDocument, importQlabWorkspace, openOperatorRehearsal, saveWorkspace, loadWorkspace, newWorkspace, goToCueNumber, toggleOutputWindow, getOutputWindowVisible, openPreferencesWindow, getCueLists, checkRecovery, restoreRecovery, discardRecovery } from "./lib/commands";
 import { newWorkspaceFromTemplate, saveWorkspaceTemplate } from "./lib/commands";
+import { getWebRemoteConfig, openExternalUrl } from "./lib/commands";
+import { findNavigate, moveSelection } from "./lib/cueOperations";
 import { AboutDialog } from "./components/About/AboutDialog";
 import { UpdateDialog } from "./components/Update/UpdateDialog";
 import { useUpdateStore } from "./stores/updateStore";
@@ -1200,8 +1205,12 @@ export default function App() {
     Boolean(launcherOpen || settingsTransfer || pastePropertiesTargets || manualChapter || audioSheetOpen || guideOpen || importReport || preflightOpen || pendingUnsavedAction || recoveryInfo || gotoOpen || showAbout || collectReport || logsOpen || loadError || saveError),
     () => void handleSaveAs(),
     () => setManualChapter(manualChapterFor(selectedCue?.cue_type)),
-    () => setPastePropertiesTargets(selectedCueIds.length ? selectedCueIds : selectedCueId ? [selectedCueId] : []),
+    handlePasteProperties,
     () => setSidebarOpen((v) => !v),
+    (dir) => handleFindNav(dir),
+    () => setLauncherOpen(true),
+    () => window.dispatchEvent(new CustomEvent("lala-lai:open-cue-monitor")),
+    () => void handleToggleFullscreen(),
   );
 
   const selectedCue = findCueRecursive(cues, selectedCueId) ?? null;
@@ -1210,6 +1219,36 @@ export default function App() {
     await toggleOutputWindow().catch(console.error);
     // outputSurfaceVisible is driven by the "output-window-visible" event from Rust
   };
+
+  const handleToggleFullscreen = async () => {
+    const win = getCurrentWindow();
+    const fs = await win.isFullscreen().catch(() => false);
+    await win.setFullscreen(!fs).catch(console.error);
+  };
+
+  const handleOpenWebRemote = async () => {
+    try {
+      const cfg = await getWebRemoteConfig();
+      const host = cfg.bind === "0.0.0.0" || cfg.bind === "::" ? "127.0.0.1" : cfg.bind;
+      await openExternalUrl(`http://${host}:${cfg.port}/`);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  // ⌘G / ⇧⌘G — QLab's Find Next / Previous. Opens the find bar first if closed.
+  const handleFindNav = (dir: -1 | 1) => {
+    if (!showSearchBar) {
+      handleOpenSearch();
+      window.setTimeout(() => findNavigate(dir), 250);
+    } else {
+      findNavigate(dir);
+    }
+  };
+
+  function handlePasteProperties() {
+    setPastePropertiesTargets(selectedCueIds.length ? selectedCueIds : selectedCueId ? [selectedCueId] : []);
+  }
 
   const handleCloseSearch = () => {
     setSearchQuery("");
@@ -1588,7 +1627,7 @@ export default function App() {
           recentFiles={recentFiles}
           onOpenRecent={(p) => guardUnsaved(() => void openWorkspacePath(p))}
         />}
-        {!showMode && <EditMenu onRefresh={handleRefresh} onFind={handleOpenSearch} />}
+        {!showMode && <EditMenu onRefresh={handleRefresh} onFind={handleOpenSearch} onPasteProperties={handlePasteProperties} />}
         <ViewMenu
           items={[
             { label: "Show Mode",      checked: showMode,             onClick: () => void toggleShowMode(),       shortcut: "F5" },
@@ -1597,10 +1636,33 @@ export default function App() {
             { label: "Inspector",      checked: inspectorOpen,         onClick: () => setInspectorOpen((v) => !v) },
             { label: "Output Surface", checked: outputSurfaceVisible,  onClick: () => void handleToggleSurface() },
             { label: "Workspace Launcher…", disabled: showMode, onClick: () => setLauncherOpen(true) },
+            { label: "Move Selected Cues Up",   disabled: !selectedCueId, shortcut: `${modifierLabel}+Alt+↑`, onClick: () => void moveSelection(handleRefresh, -1) },
+            { label: "Move Selected Cues Down", disabled: !selectedCueId, shortcut: `${modifierLabel}+Alt+↓`, onClick: () => void moveSelection(handleRefresh, 1) },
+            { label: "Full Screen", shortcut: `${modifierLabel}+Ctrl+F`, onClick: () => void handleToggleFullscreen() },
             { label: "Reset played cue colors", disabled: !workspaceInfo, onClick: () => void resetPlayedCueColors() },
           ]}
         />
         {!showMode && <ActionMenu onDone={handleRefresh} />}
+        {!showMode && (
+          <ToolsMenu
+            onDone={handleRefresh}
+            onFind={handleOpenSearch}
+            onPasteProperties={handlePasteProperties}
+            onOpenLauncher={() => setLauncherOpen(true)}
+            onOpenPreflight={() => setPreflightOpen(true)}
+            onOpenLogs={() => setLogsOpen(true)}
+            onOpenAgent={() => window.dispatchEvent(new CustomEvent("lala-lai:open-agent"))}
+            onWebRemote={() => void handleOpenWebRemote()}
+          />
+        )}
+        <WindowMenu onOpenLauncher={() => setLauncherOpen(true)} />
+        <HelpMenu
+          onOperatorGuide={() => setGuideOpen(true)}
+          onManual={() => setManualChapter(manualHome)}
+          onShortcuts={() => setManualChapter("manual/general/README.md")}
+          onWebRemoteDocs={() => setManualChapter("manual/control/README.md")}
+          onAbout={() => setShowAbout(true)}
+        />
 
         {/* Drag region: app name + workspace name */}
         <div

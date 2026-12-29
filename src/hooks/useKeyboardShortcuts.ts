@@ -19,9 +19,11 @@ import {
 // its menu entry can never behave differently.
 import {
   copySelection,
+  cutSelection,
   deleteSelection,
   duplicateSelection,
   groupSelection,
+  moveSelection,
   pasteAfterSelection,
   redoAction,
   selectAllCues,
@@ -45,6 +47,10 @@ export function useKeyboardShortcuts(
   onContextHelp?: () => void,
   onPasteProperties?: () => void,
   onToggleSidebar?: () => void,
+  onFindNav?: (dir: -1 | 1) => void,
+  onOpenLauncher?: () => void,
+  onOpenStatus?: () => void,
+  onToggleFullscreen?: () => void,
 ) {
   const lastEscapeRef = useRef<number | null>(null);
   const lastGoRef = useRef<number>(0);
@@ -91,6 +97,20 @@ export function useKeyboardShortcuts(
       if ((e.key === "f" || e.key === "F") && cmdOrCtrl(e)) {
         e.preventDefault();
         onToggleSearch?.();
+        return;
+      }
+
+      // ⇧⌘1 — Launcher window (e.key is "!" with Shift on most layouts, so key on code).
+      if (e.code === "Digit1" && cmdOrCtrl(e) && e.shiftKey) {
+        e.preventDefault();
+        onOpenLauncher?.();
+        return;
+      }
+
+      // F11 — full screen (QLab's ⌃⌘F equivalent on Linux/Windows).
+      if (e.key === "F11" && !e.altKey) {
+        e.preventDefault();
+        onToggleFullscreen?.();
         return;
       }
 
@@ -195,7 +215,11 @@ export function useKeyboardShortcuts(
           break;
         }
         case "ArrowUp": {
-          if (cmdOrCtrl(e)) {
+          if (cmdOrCtrl(e) && e.altKey) {
+            // ⌥⌘↑ — move selected cues up (QLab View menu)
+            e.preventDefault();
+            await moveSelection(onRefresh, -1);
+          } else if (cmdOrCtrl(e)) {
             e.preventDefault();
             const { cues, playheadCueId } = useWorkspaceStore.getState();
             const idx = cues.findIndex((c) => c.id === playheadCueId);
@@ -208,7 +232,11 @@ export function useKeyboardShortcuts(
           break;
         }
         case "ArrowDown": {
-          if (cmdOrCtrl(e)) {
+          if (cmdOrCtrl(e) && e.altKey) {
+            // ⌥⌘↓ — move selected cues down (QLab View menu)
+            e.preventDefault();
+            await moveSelection(onRefresh, 1);
+          } else if (cmdOrCtrl(e)) {
             e.preventDefault();
             const { cues, playheadCueId } = useWorkspaceStore.getState();
             const idx = cues.findIndex((c) => c.id === playheadCueId);
@@ -230,12 +258,38 @@ export function useKeyboardShortcuts(
         }
         case "g":
         case "G": {
-          if (cmdOrCtrl(e)) {
+          if (cmdOrCtrl(e) && e.shiftKey) {
+            // ⇧⌘G — Find Previous
+            e.preventDefault();
+            onFindNav?.(-1);
+          } else if (cmdOrCtrl(e) && e.altKey) {
+            // ⌥⌘G — Group Selected
             e.preventDefault();
             await groupSelection(onRefresh);
-          } else if (!cmdOrCtrl(e) && !e.shiftKey && !e.altKey) {
+          } else if (cmdOrCtrl(e)) {
+            // ⌘G — Find Next
+            e.preventDefault();
+            onFindNav?.(1);
+          } else if (!e.shiftKey && !e.altKey) {
             e.preventDefault();
             onGoto?.();
+          }
+          break;
+        }
+        case "w":
+        case "W": {
+          if (cmdOrCtrl(e) && e.shiftKey) {
+            // ⇧⌘W — Workspace Status window
+            e.preventDefault();
+            onOpenStatus?.();
+          }
+          break;
+        }
+        case "x":
+        case "X": {
+          if (cmdOrCtrl(e) && selectedCueId) {
+            e.preventDefault();
+            await cutSelection(onRefresh, generalPrefs.confirm_before_delete);
           }
           break;
         }
@@ -321,5 +375,5 @@ export function useKeyboardShortcuts(
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [selectedCueId, generalPrefs, onRefresh, onOpenPreferences, onSave, onOpen, onToggleInspector, onGoto, onToggleOutputWindow, onToggleShowMode, onToggleSearch, onToggleSidebar, showMode, dialogOpen, onSaveAs, onContextHelp, onPasteProperties]);
+  }, [selectedCueId, generalPrefs, onRefresh, onOpenPreferences, onSave, onOpen, onToggleInspector, onGoto, onToggleOutputWindow, onToggleShowMode, onToggleSearch, onToggleSidebar, showMode, dialogOpen, onSaveAs, onContextHelp, onPasteProperties, onFindNav, onOpenLauncher, onOpenStatus, onToggleFullscreen]);
 }
