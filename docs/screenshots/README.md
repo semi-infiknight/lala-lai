@@ -47,6 +47,10 @@ it from these captures.
 | `33-dmx-live-controls.png` | DMX lighting panel, **Live controls** section (`dmx-live` probe) | `Lighting/LightingPanel.tsx` |
 | `34-dmx-output-monitor.png` | DMX lighting panel, **Output monitor** section (`dmx-monitor` probe) | `Lighting/LightingPanel.tsx` |
 | `36-sequential-window.png` | Floating sequential (playhead) window opened from the list menu (`seqwin` probe) | `CueList` window command |
+| `37-inspector-levels.png` | Inspector **Levels** tab on the audio cue "Standby tone" (`levelstab` probe — Output Patch, Volume dB, Pan, Point panner, Level matrix; OCR/vision-verified) | `Inspector/InspectorPanel.tsx` + `LevelsTab.tsx` |
+| `38-inspector-fade.png` | Inspector **Fade** tab on the fade cue "Fade out" (`fadetab` probe — Targets with "1 — Standby tone", Audio map movement, Audio effect) | `Inspector/FadeCueTab.tsx` |
+| `39-inspector-geometry.png` | Inspector **Geometry** tab on a freshly added Video cue (`geotab` probe — row 5 "Video Cue" selected; Mode, Layer, Fit/Fill/Stretch) | `Inspector/GeometryTab.tsx` |
+| `40-inspector-audio-fx.png` | Inspector **Audio FX** tab on "Standby tone" (`fxtab` probe — cue audio-effects chain editor) | `Inspector/AudioEffectsTab.tsx` |
 
 ## qlab.app/overview/ feature screens — all built
 
@@ -140,4 +144,4 @@ Import QLab Workspace report dialog, Collect and Save, Update checker, About —
 `Preflight/`, `Logs/`, `Health/`, `Operator/`, `Import/`, `Update/`, `About/`.
 
 
-Probe harness: setting localStorage key `lala-lai:probe` to one of preflight / logs / about / launcher / revisions / review / agent / cuemon before launch opens that panel shortly after startup (see App.tsx); the headless capture scripts use it. Captures above were taken on the v1.4.46+ build (ec7a0ea+).
+Probe harness: setting localStorage key `lala-lai:probe` to one of preflight / logs / about / launcher / revisions / review / agent / cuemon / dmx / dmx-live / dmx-monitor / cartwin / seqwin / levelstab / fadetab / fxtab / geotab before launch opens that panel (or selects that cue + inspector tab via the `lala-lai:inspector-tab` event) shortly after startup (see App.tsx and `InspectorPanel.tsx`); the headless capture scripts use it. Captures above were taken on the v1.4.46+ build (ec7a0ea+; 37–40 on 34c404d+).

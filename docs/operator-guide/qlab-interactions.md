@@ -148,7 +148,10 @@ Go-to-cue (G) `30-goto-dialog.png` · Logs `25-logs.png` · Check Workspace `26-
 About `27-about.png` · Saved revisions `28-saved-revisions.png` · Cue review history
 `29-cue-review-history.png` · Cue monitor / Workspace Status `22-cue-monitor.png` ·
 Mixer window `24-mixer-window.png` · Preferences window `11-preferences-window.png` ·
-Agent panel `12-agent-panel.png`.
+Agent panel `12-agent-panel.png` · Inspector tabs: Levels `37-inspector-levels.png`,
+Fade `38-inspector-fade.png`, Geometry `39-inspector-geometry.png`, Audio FX
+`40-inspector-audio-fx.png` (probe keys `levelstab`/`fadetab`/`geotab`/`fxtab` select
+the cue and fire `lala-lai:inspector-tab`).
 
 ## Headless verification note
 

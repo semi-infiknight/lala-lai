@@ -866,6 +866,16 @@ export default function App() {
     const probe = localStorage.getItem(key);
     if (!probe) return;
     localStorage.removeItem(key);
+    // Inspector-tab probes: select a cue from the active list, then ask the
+    // inspector for the tab (workspace must be loaded, so run late).
+    const inspectorProbe = (pick: (c: CueSummary) => boolean, tab: string) => window.setTimeout(() => {
+      const st = useWorkspaceStore.getState();
+      const cue = st.cues.find(pick) ?? st.cues[0];
+      if (!cue) return;
+      st.setSelectedCueId(cue.id);
+      st.setSelectedCueIds([cue.id]);
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:inspector-tab", { detail: tab })), 800);
+    }, 5000);
     const openers: Record<string, () => void> = {
       preflight: () => setPreflightOpen(true),
       logs: () => setLogsOpen(true),
@@ -894,6 +904,18 @@ export default function App() {
       seqwin: () => window.setTimeout(() => {
         const st = useWorkspaceStore.getState();
         if (st.activeCueListId) void openSequentialWindow(st.activeCueListId).catch(console.error);
+      }, 5000),
+      levelstab: () => inspectorProbe((c) => c.cue_type === "audio", "levels"),
+      fadetab: () => inspectorProbe((c) => c.cue_type === "fade", "fade-cue"),
+      fxtab: () => inspectorProbe((c) => c.cue_type === "audio", "audio-effects"),
+      geotab: () => window.setTimeout(() => {
+        void addCue("video").then(async (id) => {
+          await useWorkspaceStore.getState().refreshCues();
+          const st = useWorkspaceStore.getState();
+          st.setSelectedCueId(id);
+          st.setSelectedCueIds([id]);
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:inspector-tab", { detail: "geometry" })), 800);
+        }).catch(console.error);
       }, 5000),
     };
     const open = openers[probe];

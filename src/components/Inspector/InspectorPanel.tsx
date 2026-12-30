@@ -128,6 +128,18 @@ export function InspectorPanel({ selectedCue, selectedCueIds, onRefresh, onOpenE
     return () => { current = false; };
   }, [id, cueType, groupMode, reloadToken, retry]);
 
+  // Docs/probe harness: a `lala-lai:inspector-tab` event picks the tab by id
+  // when the inspected cue offers it (see the `lala-lai:probe` keys in App.tsx).
+  useEffect(() => {
+    const onTab = (e: Event) => {
+      if (!cueType) return;
+      const tab = (e as CustomEvent<string>).detail as Tab;
+      if (tabsFor(cueType, groupMode).some((t) => t.id === tab)) setActiveTab(tab);
+    };
+    window.addEventListener("lala-lai:inspector-tab", onTab);
+    return () => window.removeEventListener("lala-lai:inspector-tab", onTab);
+  }, [cueType, groupMode]);
+
   if (!selectedCue || !cueData || cueData.id !== selectedCue.id) {
     return <div className="inspector-empty" role="status">
       {error ? <><p>{error}</p><button onClick={() => setRetry(n => n + 1)}>Reload inspector</button></>

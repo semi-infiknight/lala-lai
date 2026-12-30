@@ -375,7 +375,9 @@ check-linux / check-windows / check-macos / frontend all success):
   context-menu matrix vs QLab 5 — fixes the dangling reference in the screenshots
   README), DMX panel captures 32–34, cart floating window `35-cart-window.png`
   (`cartwin` probe + rehearsal arg; `xwd -id` because headless has no WM),
-  sequential window 36, v1.4.46 release notes, lighting effects guide section.
+  sequential window 36, inspector-tab captures 37–40 (new `levelstab`/`fadetab`/
+  `fxtab`/`geotab` probe keys in `App.tsx` + `lala-lai:inspector-tab` listener in
+  `InspectorPanel.tsx`), v1.4.46 release notes, lighting effects guide section.
 
 ### 1.4.2 — renamed to Lala Lai; the desk grew past the cue list (2026-12-04)
 
