@@ -23,6 +23,7 @@ To set up the desk for a dim booth or a bright rehearsal room, [choose an appear
 - [Learning source survey](learning-sources/README.md)
 - [Check licensed features for a specific show](license-comparison/README.md)
 - [Compare QLab coverage](coverage/README.md)
+- [Every menu, shortcut and context menu, mapped to QLab 5](qlab-interactions.md)
 - [Operator acceptance exercises](qualification/README.md)
 - [Linux qualification results](../operator-rehearsal/verification/README.md)
 

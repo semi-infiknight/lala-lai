@@ -42,6 +42,7 @@ it from these captures.
 | `29-cue-review-history.png` | Cue review history panel (probe-opened) | `Operator/CueReviewHistoryPanel.tsx` |
 | `30-goto-dialog.png` | "Go to cue" dialog (G key, probed) | `App.tsx` goto dialog |
 | `31-cue-cart.png` | Cue Cart view ("Sound checks" list selected in sidebar, diff-verified) | `CueList/CartView.tsx` |
+| `35-cart-window.png` | Cart in its own floating window ("Lala Lai · Sound checks", `cartwin` probe, captured with `xwd -id` — headless has no WM so the root composite hides it at +0+0; OCR-verified: tile "S1 AUDIO Check tone 0:02") | `open_cart_window` + `windows/` cart view |
 | `32-dmx-patch.png` | DMX lighting panel, **Patch** section (`dmx` probe) | `Lighting/LightingPanel.tsx` |
 | `33-dmx-live-controls.png` | DMX lighting panel, **Live controls** section (`dmx-live` probe) | `Lighting/LightingPanel.tsx` |
 | `34-dmx-output-monitor.png` | DMX lighting panel, **Output monitor** section (`dmx-monitor` probe) | `Lighting/LightingPanel.tsx` |
