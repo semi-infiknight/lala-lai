@@ -1,4 +1,4 @@
-# Lala Lai — Project state as of 2026-12-28 (v1.4.45 published; v1.4.46 tag re-cut at the fixed HEAD: version bump + Rosetta libmpv workflow fix + CI/release binary smoke tests; notes in docs/release-notes/1.4.46.md)
+# Lala Lai — Project state as of 2026-12-30 (v1.4.45 published; **v1.4.46 is a DRAFT release with all 14 assets uploaded — needs the human Publish click**; notes in docs/release-notes/1.4.46.md)
 
 Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
 for) before the first release was ever published, so no installed client or
@@ -349,6 +349,33 @@ fix, not the full investigation. **1.4.3 → 1.4.39 are recorded per version in
 `docs/release-notes/` (1.4.30–1.4.39: nested enter groups, LADSPA hosting, simulated
 MJPEG camera, full OSC broadcast catalog, simulated-rig qualification, geometry
 import migration, LAN collaboration, patch mute/solo, UI parity audit).**
+
+### Unreleased — on `main` past the v1.4.46 draft (2026-12-30)
+
+Post-draft batches, all pushed to `main`, CI green on HEAD (run 52709567538:
+check-linux / check-windows / check-macos / frontend all success):
+
+- **Lighting effects** (`dmx_engine.rs`, `light_cue.rs`, `LightTab.tsx`): Strobe,
+  Pulse, Chase (fwd/back/bounce), Random — effect owns its channels, stepped in the
+  40 Hz `tick()`; GO on a Light cue with an effect starts it, stop/hard-stop stops it;
+  flat-JSON `effect` on the cue; 9 new tests.
+- **Mic/LTC live voices → aux devices** (`audio_engine.rs`, `mic_cue.rs`,
+  `timecode_cue.rs`): aux streams share the input feeds; live voices route to their
+  output patch's device, falling back to main with a health alert. 3 new tests.
+- **A/V resync** (`video_cue.rs`): once a second while playing, compare mpv
+  `time-pos` to the soundtrack voice; ±5 % rate nudge for 8–120 ms drift, hard seek
+  ≥120 ms. Known-issue "long-video A/V drift" now tracked, not just noted.
+- **macOS CI flake fix**: `run_for` in the crossfade tests now requires a minimum
+  tick count (loaded macOS runners starved the 2 crossfade tests of ticks).
+- **Flaky OSC-over-TCP-SLIP test hardened** (10 s polls/timeouts; passes 3× pinned
+  to one core).
+- **File associations** for `.lalalai`/`.inkue`/`.wincue` in the bundle
+  (ProgID/UTI/MimeType; `.qlab4/5` deliberately stay with QLab).
+- **Docs/captures**: `docs/operator-guide/qlab-interactions.md` (full menu/shortcut/
+  context-menu matrix vs QLab 5 — fixes the dangling reference in the screenshots
+  README), DMX panel captures 32–34, cart floating window `35-cart-window.png`
+  (`cartwin` probe + rehearsal arg; `xwd -id` because headless has no WM),
+  sequential window 36, v1.4.46 release notes, lighting effects guide section.
 
 ### 1.4.2 — renamed to Lala Lai; the desk grew past the cue list (2026-12-04)
 
