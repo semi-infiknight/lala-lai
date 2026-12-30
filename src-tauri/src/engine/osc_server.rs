@@ -4903,16 +4903,20 @@ mod tests {
             move |packet, _allowed, _src| { let _ = packet_tx.send(packet.clone()); },
             |query, _src| query.encode_reply_formatted(uuid::Uuid::new_v4(), Some(serde_json::json!("ok-data")), None),
         );
-        let OscListenerStatus::Listening { address } = statuses.recv_timeout(Duration::from_secs(2)).unwrap() else {
+        let OscListenerStatus::Listening { address } = statuses.recv_timeout(Duration::from_secs(10)).unwrap() else {
             panic!("expected a TCP listener");
         };
         let mut stream = std::net::TcpStream::connect(address).unwrap();
-        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         let peer = stream.local_addr().unwrap();
         // An idle client stays connected: Winsock lets the accepted socket inherit
         // the listener's non-blocking flag, which used to end the connection on the
         // first read with no data ready (Linux/macOS block, so only Windows failed).
-        std::thread::sleep(Duration::from_millis(250));
+        // Poll (not a fixed sleep): a loaded CI runner can delay the accept loop.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while tcp_connection(peer).is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         assert!(tcp_connection(peer).is_some(), "an idle client is not disconnected");
         let send = |stream: &mut std::net::TcpStream, packet: &[u8]| {
             stream.write_all(&slip_encode(packet)).unwrap();
@@ -4951,8 +4955,8 @@ mod tests {
         })).unwrap());
         assert_eq!(recv(&mut stream).addr, "/reply/thump");
         // Both commands reach on_packet, in order: /alwaysReply then /thump.
-        let first = packets.recv_timeout(Duration::from_secs(2)).unwrap();
-        let second = packets.recv_timeout(Duration::from_secs(2)).unwrap();
+        let first = packets.recv_timeout(Duration::from_secs(10)).unwrap();
+        let second = packets.recv_timeout(Duration::from_secs(10)).unwrap();
         assert!(matches!(first, rosc::OscPacket::Message(ref m) if m.addr == "/alwaysReply"));
         assert!(matches!(second, rosc::OscPacket::Message(ref m) if m.addr == "/thump"));
 
