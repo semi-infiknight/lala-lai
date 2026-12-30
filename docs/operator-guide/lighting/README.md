@@ -23,6 +23,26 @@ Front = 70
 
 Preview and Replace update cue data only. The dashboard and test channel in **Live controls**, the patch’s **Identify** button and the **Blackout** control operate the live engine immediately. **Output monitor** shows the current universe values.
 
+## Run an effect (strobe / pulse / chase / random)
+
+A Light cue can run an animated **effect** on its target channels instead of a
+plain fade — the QLab-style equivalents:
+
+1. Program targets as usual (fixtures / groups / colours), then in the Light
+   inspector set **Effect** to **Strobe**, **Pulse**, **Chase (across targets)**, or
+   **Random**.
+2. Set **Rate (Hz)** — how many effect periods per second. For a chase, one step
+   runs per period; **Direction** (forward / backward / bounce) orders the steps.
+   Pulse and Random take **Min (%)** / **Max (%)**.
+3. **Duration** is optional: blank means the effect runs until the cue is
+   stopped; a value ends it after that long (the cue then completes).
+4. On **GO** the engine starts the effect on the cue's resolved target channels
+   (a chase lights one target per step, the rest dark). Stopping the cue stops
+   the effect and leaves the lights where they were.
+
+Effects run on the DMX engine's 40 Hz thread and show live in **Output monitor**;
+**Blackout** still overrides transmission.
+
 ## Reuse a fixture profile in another workspace
 
 Use the machine’s **Fixture library** for profiles you want available whenever you open the patch. Open a patched fixture’s **Profile** and choose **Add saved profile to library**. To keep a profile file you just opened, choose **Add imported profile to library** instead.
