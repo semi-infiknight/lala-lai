@@ -320,9 +320,12 @@ jobs:
           set -euo pipefail
           tag="${{ github.ref_name }}"
           names=$(gh release view "$tag" --json assets --jq '.assets[].name' | sort)
-          printf '%s\n' "$names" | tee /dev/stderr
+          # No `tee /dev/stderr` — that path does not exist in Windows Git-bash and
+          # pipefail turns it into a job failure. Plain printf is portable.
+          printf '%s\n' "$names"
           count=$(printf '%s\n' "$names" | wc -l)
           echo "asset count: $count"
           test "$count" -gt 0
-          # no grep -q: under pipefail its early exit would SIGPIPE the writer
-          printf '%s\n' "$names" | grep -x 'latest.json' > /dev/null
+          # here-string, not a pipe: under pipefail a grep that exits early would
+          # SIGPIPE the writer and fail the step
+          grep -x 'latest.json' <<< "$names" > /dev/null
