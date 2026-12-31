@@ -75,3 +75,64 @@ describe("cutSelection", () => {
     expect(invokeMock.mock.calls[1][1]).toEqual({ workspaceId: "ws-1", listId: "list-1", cueId: "b" });
   });
 });
+
+import { togglePauseSelected, previewSelected } from "../cueOperations";
+
+function seedCueState(id: string, state: string) {
+  useWorkspaceStore.setState({
+    cues: [{ id, cue_type: "audio", number: "1", name: id, state } as never],
+    selectedCueId: id,
+    selectedCueIds: [id],
+    activeCueListId: "list-1",
+    workspaceInfo: { instance_id: "ws-1" } as never,
+    generalPrefs: { confirm_before_delete: false } as never,
+  });
+}
+
+describe("togglePauseSelected (QLab 5 P)", () => {
+  it("pauses a running selected cue", async () => {
+    seedCueState("a", "running");
+    await togglePauseSelected(() => {});
+    expect(invokeMock).toHaveBeenCalledWith("pause_cue", { cueId: "a" });
+  });
+
+  it("resumes a paused selected cue", async () => {
+    seedCueState("a", "paused");
+    await togglePauseSelected(() => {});
+    expect(invokeMock).toHaveBeenCalledWith("resume_cue", { cueId: "a" });
+  });
+
+  it("does nothing for a standby cue", async () => {
+    seedCueState("a", "standby");
+    await togglePauseSelected(() => {});
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("previewSelected (QLab 5 V)", () => {
+  it("starts an audition preview on the audition device", async () => {
+    seedCueState("a", "standby");
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "get_machine_audio_config") return Promise.resolve({ audition_device_id: "dev-1" });
+      if (cmd === "preview_cue") return Promise.resolve("voice-1");
+      return Promise.resolve(undefined);
+    });
+    await previewSelected(() => {});
+    expect(invokeMock).toHaveBeenCalledWith("preview_cue", expect.objectContaining({
+      cueId: "a", deviceId: "dev-1", monitorDb: 0,
+    }));
+  });
+
+  it("stops the running preview when pressed again", async () => {
+    seedCueState("a", "standby");
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "get_machine_audio_config") return Promise.resolve({ audition_device_id: "dev-1" });
+      if (cmd === "preview_cue") return Promise.resolve("voice-1");
+      if (cmd === "audition_running") return Promise.resolve(true);
+      return Promise.resolve(undefined);
+    });
+    await previewSelected(() => {});
+    await previewSelected(() => {});
+    expect(invokeMock).toHaveBeenCalledWith("stop_preview", { voiceId: "voice-1" });
+  });
+});

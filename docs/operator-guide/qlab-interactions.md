@@ -65,8 +65,9 @@ Captured open, one dropdown each: `menu-file.png` … `menu-help.png`.
 | Reset played cue colors | — |
 
 ### Action (transport first, QLab order)
-Go (Space) · Stop All Cues (Esc) · Pause All Cues · Resume All Cues · Panic All Cues ·
-Hard Stop All Cues (Esc Esc) · Reset Workspace…
+Go (Space) · Stop All Cues (Esc) · Pause All Cues ([) · Resume All Cues (]) ·
+Panic All Cues · Hard Stop All Cues (Esc Esc) · Pause/Resume Selected Cue (P) ·
+Preview Selected Cue (V) · Reset Workspace…
 
 ### Tools
 Find… / Find Next / Find Previous · Paste Cue Properties… (⇧⌘V) · Launcher Window…
@@ -92,10 +93,12 @@ while typing in an input/textarea/select (except ⌘F, which focuses the find ba
 |---|---|---|
 | Space | GO (double-GO protection window from preferences) | Space = GO |
 | Esc | Stop All; Esc again within 500 ms = Hard Stop All | Esc / Esc-Esc |
-| S | stop selected cue | S |
+| S | stop selected cue | S (double-tap = hard stop selected — see deviations) |
 | O | focus standby cue's notes (masthead) | O |
-| P / [ | pause selected cue | P |
-| ] | resume selected cue | ] |
+| P | pause/resume selected cue (toggles on cue state) | P |
+| [ | pause **all** cues | [ |
+| ] | resume **all** cues | ] |
+| V | preview selected cue on the audition device (toggle: stops a running preview) | V |
 | G | "Go to cue" dialog | G |
 | F5 | toggle Show Mode | F5 |
 | F9 | toggle Output Surface window | F9 |
@@ -122,6 +125,22 @@ active cue list of the focused workspace.
 
 **In Show Mode** only a reduced set passes through (`isShowShortcut`):
 Space, Esc, F5, F9, S, P, [, ], G, plus ⌘↑/⌘↓ — everything else is left to the run sheet.
+
+### Verified against the QLab 5.6.5 manual — and remaining deviations
+
+Bindings above were cross-checked against qlab.app's QLab 5 keyboard-shortcuts page
+(via search snippets; qlab.app blocks direct automated reads). Deliberate
+deviations and remaining gaps, so nobody re-litigates them later:
+
+- **Inline column-edit letters** (N cue number, Q name, T target, E pre-wait,
+  D duration, C continue mode) stay on double-click cell editing: as bare letters
+  they would clash with assignable cue hotkeys (N/Q/T/E/D/C are all hotkey letters).
+- **L "Load Last Selected", double-tap S "hard stop selected", ⌥Space "Audition GO"
+  / ⇧V "Audition Preview Selected"** need backend commands that don't exist yet as
+  desk commands (only the OSC `/auditionGo` path does) — remaining parity gaps.
+- **⌘K toolbox** → the sidebar (⌘L); **⇧⌘[ / ⇧⌘] edit/show mode** → F5 for show mode
+  (there is no separate edit mode).
+- Esc double-tap = hard stop all matches QLab's "Panic All" (unchangeable there too).
 
 ## Cue-list interactions
 

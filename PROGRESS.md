@@ -378,6 +378,16 @@ check-linux / check-windows / check-macos / frontend all success):
   sequential window 36, inspector-tab captures 37–40 (new `levelstab`/`fadetab`/
   `fxtab`/`geotab` probe keys in `App.tsx` + `lala-lai:inspector-tab` listener in
   `InspectorPanel.tsx`), v1.4.46 release notes, lighting effects guide section.
+- **QLab 5 transport-key parity** (bindings verified against the qlab.app 5.6.5
+  shortcuts page): P = Pause/Resume **Selected** (toggle on cue state),
+  [ = Pause **All**, ] = Resume **All** (were: all three acted on the selection),
+  V = Preview Selected (audition-device preview, toggle stop) — new shared ops
+  `togglePauseSelected`/`previewSelected` in `cueOperations.ts` so the Action menu
+  and the keyboard can't drift; Action menu gained "Pause/Resume Selected Cue (P)"
+  and "Preview Selected Cue (V)". 5 new vitest cases (229 total). Remaining gaps
+  documented in `docs/operator-guide/qlab-interactions.md` (L load-selected, double-tap
+  S hard-stop-selected, ⌥Space audition-GO need backend commands; inline-edit
+  letters N/Q/T/E/D/C deliberately left to double-click to avoid hotkey clashes).
 
 ### 1.4.2 — renamed to Lala Lai; the desk grew past the cue list (2026-12-04)
 

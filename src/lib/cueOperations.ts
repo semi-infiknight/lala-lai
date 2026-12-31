@@ -14,19 +14,25 @@ import type { BatchEdit, CueJson, TargetingPreset } from "./batchEdit";
 import { planBatch } from "./batchEdit";
 import {
   addTargetingCue,
+  auditionRunning,
   clearCueNumbers,
   copyCue,
   duplicateCue,
   getCue,
+  getMachineAudioConfig,
   duplicateCues,
   groupCues,
   moveCues,
   pasteCue,
+  pauseCue,
+  previewCue,
   redo,
   removeCue,
   removeCues,
   renumberCues,
+  resumeCue,
   setPlayhead,
+  stopPreview,
   undo,
   ungroup,
   updateCues,
@@ -180,6 +186,50 @@ export function selectionIsGroup(): boolean {
 /** Dispatch a find-bar navigation (⌘G / ⇧⌘G) — CueFindBar listens for this. */
 export function findNavigate(delta: -1 | 1) {
   window.dispatchEvent(new CustomEvent("lala-lai:find-nav", { detail: { dir: delta } }));
+}
+
+/** QLab 5 "Pause/Resume Selected" (P): toggles the single selected cue. */
+export async function togglePauseSelected(onRefresh: Refresh) {
+  const { selectedCueId, cues } = useWorkspaceStore.getState();
+  if (!selectedCueId) return;
+  const cue = cues.find((c) => c.id === selectedCueId);
+  if (!cue) return;
+  if (cue.state === "running") await pauseCue(selectedCueId);
+  else if (cue.state === "paused") await resumeCue(selectedCueId);
+  else return;
+  onRefresh();
+}
+
+// Audition (preview) voices in flight, per cue, so V can toggle stop.
+const previewVoices = new Map<string, string>();
+
+/** QLab 5 "Preview Selected" (V): audition the selected cue on the audition
+ * device; pressing V again while that preview is running stops it. */
+export async function previewSelected(onRefresh: Refresh) {
+  const { selectedCueId, cues } = useWorkspaceStore.getState();
+  if (!selectedCueId) return;
+  const cue = cues.find((c) => c.id === selectedCueId);
+  if (!cue) return;
+  const existing = previewVoices.get(selectedCueId);
+  if (existing) {
+    let running = false;
+    try { running = await auditionRunning(existing); } catch { running = false; }
+    previewVoices.delete(selectedCueId);
+    if (running) {
+      await stopPreview(existing);
+      onRefresh();
+      return;
+    }
+  }
+  const cfg = await getMachineAudioConfig().catch(() => null);
+  const device = cfg?.audition_device_id ?? "";
+  try {
+    const voiceId = await previewCue(selectedCueId, crypto.randomUUID(), device, 0);
+    previewVoices.set(selectedCueId, voiceId);
+  } catch (error) {
+    useWorkspaceStore.setState({ historyNotice: String(error) });
+  }
+  onRefresh();
 }
 
 export async function movePlayheadToSelection(onRefresh: Refresh) {

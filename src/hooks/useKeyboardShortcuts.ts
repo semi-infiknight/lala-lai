@@ -10,8 +10,8 @@ import {
   fireCueHotkey,
   stopAll,
   stopCue,
-  pauseCue,
-  resumeCue,
+  pauseAll,
+  resumeAll,
   addCue,
   setPlayhead,
 } from "../lib/commands";
@@ -25,8 +25,10 @@ import {
   groupSelection,
   moveSelection,
   pasteAfterSelection,
+  previewSelected,
   redoAction,
   selectAllCues,
+  togglePauseSelected,
   undoAction,
 } from "../lib/cueOperations";
 import { useWorkspaceStore } from "../stores/workspaceStore";
@@ -192,17 +194,28 @@ export function useKeyboardShortcuts(
           break;
         }
         case "p":
-        case "P":
-        case "[": {
+        case "P": {
+          // QLab 5 "Pause/Resume Selected" — toggles the selected cue.
           if (!cmdOrCtrl(e) && selectedCueId) {
-            await pauseCue(selectedCueId).catch(console.error);
+            e.preventDefault();
+            await togglePauseSelected(onRefresh);
+          }
+          break;
+        }
+        case "[": {
+          // QLab 5 "Pause All".
+          if (!cmdOrCtrl(e)) {
+            e.preventDefault();
+            await pauseAll().catch(console.error);
             onRefresh();
           }
           break;
         }
         case "]": {
-          if (selectedCueId) {
-            await resumeCue(selectedCueId).catch(console.error);
+          // QLab 5 "Resume All".
+          if (!cmdOrCtrl(e)) {
+            e.preventDefault();
+            await resumeAll().catch(console.error);
             onRefresh();
           }
           break;
@@ -348,6 +361,10 @@ export function useKeyboardShortcuts(
             } else {
               await pasteAfterSelection(onRefresh);
             }
+          } else if (selectedCueId) {
+            // QLab 5 "Preview Selected" — audition the cue (toggle).
+            e.preventDefault();
+            await previewSelected(onRefresh);
           }
           break;
         }
