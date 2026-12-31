@@ -1,4 +1,4 @@
-# Lala Lai — Project state as of 2026-12-30 (v1.4.45 published; **v1.4.46 is a DRAFT release with all 14 assets uploaded — needs the human Publish click**; notes in docs/release-notes/1.4.46.md)
+# Lala Lai — Project state as of 2026-12-31 (v1.4.45 published; **shipping v1.4.46 from main HEAD** — the 2026-12-28 draft's tag is re-cut to current main so the binaries match the 1.4.46 release notes; after the release workflow finishes, the draft is published; notes in docs/release-notes/1.4.46.md)
 
 Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
 for) before the first release was ever published, so no installed client or
