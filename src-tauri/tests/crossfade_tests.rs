@@ -1138,12 +1138,16 @@ fn crossfading_into_a_cue_that_is_not_visual_falls_back_to_a_plain_fade() {
 fn an_abandoned_crossfade_no_longer_stops_its_targets() {
     // The incoming cue left mid-way (stopped, failed): the outgoing picture is
     // back on screen, so the Fade must not cut it at its end.
-    let mut s = scene(60, false, false);
+    //
+    // The fade runs 600 ms so a starved CI runner cannot complete it inside the
+    // first 15 ms window (`run_for`'s hard cap is 240 ms there): completing
+    // before `vanish_all()` would queue the stops this test asserts are absent.
+    let mut s = scene(600, false, false);
     s.go_fade();
     let ctx = s.ctx.clone();
     run_for(&mut s.list, &ctx, Duration::from_millis(15));
     s.sim.vanish_all();
-    run_for(&mut s.list, &ctx, Duration::from_millis(100));
+    run_for(&mut s.list, &ctx, Duration::from_millis(700));
     assert!(fade_stops(&mut s.list, s.fade).is_empty());
 }
 
