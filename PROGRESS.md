@@ -388,6 +388,19 @@ check-linux / check-windows / check-macos / frontend all success):
   documented in `docs/operator-guide/qlab-interactions.md` (L load-selected, double-tap
   S hard-stop-selected, ⌥Space audition-GO need backend commands; inline-edit
   letters N/Q/T/E/D/C deliberately left to double-click to avoid hotkey clashes).
+- **Remaining QLab desk gaps closed** (c706d34): **L** = load selected (new
+  `load_cue` command: playhead + preload), **double-tap S** = hard stop selected
+  (new `hard_stop_cue` command), **⌥Space** = audition GO (new `audition_go`
+  command over the existing OSC audition path); qlab-interactions.md updated —
+  only ⇧V and the inline-edit letters remain as documented deviations.
+- **CI cosmetic fix** (c706d34): check-macos moved to its own workflow
+  `ci-macos.yml` with a per-ref concurrency group, so a runner-preempted macOS
+  job no longer paints the whole CI run red (main CI = frontend/linux/windows;
+  macOS clippy+tests+x86_64-slice+smokes still run on every push).
+- **Capture 41**: `docs/screenshots/41-inspector-light-effect.png` — Light
+  inspector tab with the effect section (Chase across targets, 2 Hz) via a new
+  `lighttab` probe in the App.tsx harness (vision-verified); cart/sequential
+  floating windows already covered by captures 35/36.
 
 ### 1.4.2 — renamed to Lala Lai; the desk grew past the cue list (2026-12-04)
 

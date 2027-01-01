@@ -25,7 +25,7 @@ import { TransportBar } from "./components/Transport/TransportBar";
 import { useTauriEvents } from "./hooks/useTauriEvents";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useWorkspaceStore } from "./stores/workspaceStore";
-import { addCue, collectAndSave, acceptAudioSheet, takeLaunchDocument, importQlabWorkspace, openOperatorRehearsal, saveWorkspace, loadWorkspace, newWorkspace, goToCueNumber, toggleOutputWindow, getOutputWindowVisible, openPreferencesWindow, getCueLists, checkRecovery, restoreRecovery, discardRecovery, openCartWindow, openSequentialWindow } from "./lib/commands";
+import { addCue, updateCue, collectAndSave, acceptAudioSheet, takeLaunchDocument, importQlabWorkspace, openOperatorRehearsal, saveWorkspace, loadWorkspace, newWorkspace, goToCueNumber, toggleOutputWindow, getOutputWindowVisible, openPreferencesWindow, getCueLists, checkRecovery, restoreRecovery, discardRecovery, openCartWindow, openSequentialWindow } from "./lib/commands";
 import { newWorkspaceFromTemplate, saveWorkspaceTemplate } from "./lib/commands";
 import { getWebRemoteConfig, openExternalUrl } from "./lib/commands";
 import { findNavigate, moveSelection } from "./lib/cueOperations";
@@ -915,6 +915,17 @@ export default function App() {
           st.setSelectedCueId(id);
           st.setSelectedCueIds([id]);
           window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:inspector-tab", { detail: "geometry" })), 800);
+        }).catch(console.error);
+      }, 5000),
+      // Light inspector tab with the effect section showing a chase.
+      lighttab: () => window.setTimeout(() => {
+        void addCue("light").then(async (id) => {
+          await updateCue(id, { effect: { kind: "chase", direction: "forward", rate_hz: 2, duration_ms: null } }).catch(() => {});
+          await useWorkspaceStore.getState().refreshCues();
+          const st = useWorkspaceStore.getState();
+          st.setSelectedCueId(id);
+          st.setSelectedCueIds([id]);
+          window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:inspector-tab", { detail: "light" })), 800);
         }).catch(console.error);
       }, 5000),
     };

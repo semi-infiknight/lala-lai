@@ -51,6 +51,7 @@ it from these captures.
 | `38-inspector-fade.png` | Inspector **Fade** tab on the fade cue "Fade out" (`fadetab` probe — Targets with "1 — Standby tone", Audio map movement, Audio effect) | `Inspector/FadeCueTab.tsx` |
 | `39-inspector-geometry.png` | Inspector **Geometry** tab on a freshly added Video cue (`geotab` probe — row 5 "Video Cue" selected; Mode, Layer, Fit/Fill/Stretch) | `Inspector/GeometryTab.tsx` |
 | `40-inspector-audio-fx.png` | Inspector **Audio FX** tab on "Standby tone" (`fxtab` probe — cue audio-effects chain editor) | `Inspector/AudioEffectsTab.tsx` |
+| `41-inspector-light-effect.png` | Inspector **Light** tab on cue "5 Light" with the **Effect** section showing **Chase (across targets)**, Rate 2 Hz (`lighttab` probe — adds a Light cue, sets a chase effect, selects it; vision-verified) | `Inspector/LightTab.tsx` (`EffectSection`) |
 
 ## qlab.app/overview/ feature screens — all built
 
