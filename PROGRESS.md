@@ -2423,3 +2423,11 @@ See `WHATSNEXT.md` for the full roadmap; cross-platform detail is in `PORTAGE.md
    UI). ~~Mic/live voices on the main device only~~ — **done in v1.4.46**: aux streams
    share the input feeds and Mic/LTC voices route to their patch's device (fallback
    to main + health alert).
+
+---
+
+**Post-1.4.46 roundup (2026-12-31/2027-01-01), HEAD `71e6035`:**
+- QLab desk gaps closed (`c706d34`): L load-selected, double-tap S hard-stop, ⌥Space audition-GO (new `load_cue` / `hard_stop_cue` / `audition_go` commands; docs updated — only ⇧V + inline-edit letters remain as deviations).
+- CI cosmetic fix verified: `CI` run for `c706d34` (53175214297) = **success** even though the macOS job was preempted — macOS now lives in `ci-macos.yml` (own concurrency group; stale runs cancel as gray "cancelled", runner-preempted ones show red on that workflow only, next push re-runs it).
+- Capture 41 (`71e6035`): Light inspector effect section, vision-verified.
+- v1.4.46 remains the published Latest release; these commits are post-release (next version TBD).
