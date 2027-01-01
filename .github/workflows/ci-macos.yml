@@ -1,0 +1,51 @@
+name: CI (macOS)
+
+# Split out of ci.yml on purpose: GitHub-hosted macOS runners are sometimes
+# preempted while queued (runner-pool contention — e.g. while a release build
+# holds the pool), which cancelled the check-macos job and painted the whole
+# CI run red even though linux/windows/frontend were all green.  With its own
+# workflow and concurrency group, the main CI badge reflects the jobs that
+# actually ran; this workflow carries the macOS signal (clippy + tests + the
+# x86_64 slice check + smokes) and cancels stale runs when a new push lands.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Create stub libmpv dylib for tauri-build resource validation
+        run: |
+          mkdir -p vendor/mpv/macos
+          touch vendor/mpv/macos/libmpv.2.dylib
+      - name: Create empty frontend dist for tauri::generate_context!
+        run: mkdir -p ../dist
+      - run: cargo clippy --all-targets
+      - run: cargo test
+      # The universal release build compiles both slices; check the Intel one
+      # here too so an x86_64-only break is caught on every push.
+      - name: Check the Intel macOS slice (universal builds compile both)
+        run: cargo check --target x86_64-apple-darwin
+      - name: Smoke — binary --version
+        run: cargo run -- --version
+      - name: Smoke — inspect CLI parses the rehearsal show
+        run: cargo run --manifest-path ../tools/lala-lai-inspect/Cargo.toml -- "resources/rehearsal/Operator rehearsal.lalalai" summary

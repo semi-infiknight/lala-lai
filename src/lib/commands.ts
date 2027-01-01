@@ -115,6 +115,9 @@ export const panicAll = () => invoke<void>("panic_all");
 export const resetWorkspaceTransport = (workspaceId: string) =>
   invoke<void>("reset_workspace_transport", { workspaceId });
 export const stopCue = (cueId: CueId) => invoke<void>("stop_cue", { cueId });
+export const hardStopCue = (cueId: CueId) => invoke<void>("hard_stop_cue", { cueId });
+export const loadCue = (cueId: CueId) => invoke<void>("load_cue", { cueId });
+export const auditionGo = () => invoke<void>("audition_go");
 export const pauseCue = (cueId: CueId) => invoke<void>("pause_cue", { cueId });
 export const seekCue = (cueId: CueId, positionMs: number) =>
   invoke<void>("seek_cue", { cueId, positionMs });

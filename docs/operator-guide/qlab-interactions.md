@@ -93,7 +93,9 @@ while typing in an input/textarea/select (except ⌘F, which focuses the find ba
 |---|---|---|
 | Space | GO (double-GO protection window from preferences) | Space = GO |
 | Esc | Stop All; Esc again within 500 ms = Hard Stop All | Esc / Esc-Esc |
-| S | stop selected cue | S (double-tap = hard stop selected — see deviations) |
+| S | stop selected cue; **double-tap** = hard stop selected ("Panic Selected") | S |
+| L | load last selected: park playhead on it + preload (no start) | L |
+| ⌥Space | audition GO: preview the playhead cue on the audition device | ⌥Space |
 | O | focus standby cue's notes (masthead) | O |
 | P | pause/resume selected cue (toggles on cue state) | P |
 | [ | pause **all** cues | [ |
@@ -135,9 +137,11 @@ deviations and remaining gaps, so nobody re-litigates them later:
 - **Inline column-edit letters** (N cue number, Q name, T target, E pre-wait,
   D duration, C continue mode) stay on double-click cell editing: as bare letters
   they would clash with assignable cue hotkeys (N/Q/T/E/D/C are all hotkey letters).
-- **L "Load Last Selected", double-tap S "hard stop selected", ⌥Space "Audition GO"
-  / ⇧V "Audition Preview Selected"** need backend commands that don't exist yet as
-  desk commands (only the OSC `/auditionGo` path does) — remaining parity gaps.
+- **⇧V "Audition Preview Selected"** (only meaningful in an always-audition
+  workspace; plain V already previews on the audition device) — not bound.
+- L / double-tap S / ⌥Space are co-opted by cue hotkeys when the cue list has
+  focus and a cue in the active list owns that key (same rule as QLab's
+  co-opted shortcuts).
 - **⌘K toolbox** → the sidebar (⌘L); **⇧⌘[ / ⇧⌘] edit/show mode** → F5 for show mode
   (there is no separate edit mode).
 - Esc double-tap = hard stop all matches QLab's "Panic All" (unchangeable there too).

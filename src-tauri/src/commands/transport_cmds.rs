@@ -1709,6 +1709,61 @@ pub fn stop_cue(
     stop_cue_in_list(&mut transport, cue_list, id, &app_handle)
 }
 
+/// QLab "Panic Selected" (double-tap S): hard-stop one cue immediately,
+/// no fade-out.
+#[tauri::command]
+pub fn hard_stop_cue(
+    cue_id: String,
+    app_handle: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let id: uuid::Uuid = cue_id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    let context = workspace_context(&state, &ws);
+    let mut transport = Transport::new(context);
+    let cue_list = ws.active_cue_list_mut().ok_or("No active cue list")?;
+    clear_panicking(&id);
+    if let Some(cue) = cue_list.get_recursive(&id) {
+        broadcast_current_cue_event("cue/hardStop", cue);
+    }
+    let result = transport.hard_stop_cue(cue_list, &id).map_err(|e| e.to_string());
+    let _ = app_handle.emit("cue-list-refresh", ());
+    result
+}
+
+/// QLab "Load Last Selected" (L): park the playhead on the cue and preload it
+/// (media prepared, held at its start) without starting it.
+#[tauri::command]
+pub fn load_cue(
+    cue_id: String,
+    app_handle: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let id: uuid::Uuid = cue_id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let mut ws = state.workspace.lock().map_err(|e| e.to_string())?;
+    let context = workspace_context(&state, &ws);
+    let cue_list = ws.active_cue_list_mut().ok_or("No active cue list")?;
+    super::cue_cmds::set_playhead_in_list(cue_list, Some(id), &app_handle)?;
+    if let Some(cue) = cue_list.get_mut_recursive(&id) {
+        if let Err(err) = cue.preload(&context) {
+            crate::health::set(crate::health::HealthAlert::new(
+                &format!("load-{}", cue.id()),
+                crate::health::HealthLevel::Warning,
+                format!("Could not load cue: {err}"),
+            ));
+        }
+    }
+    let _ = app_handle.emit("cue-list-refresh", ());
+    Ok(())
+}
+
+/// QLab "Audition GO" (⌥Space): preview the playhead cue on the audition
+/// output without starting it in the show or moving the playhead.
+#[tauri::command]
+pub fn audition_go(app_handle: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    control_network_workspace(&state, &app_handle, NetworkWorkspaceAction::AuditionGo, |_| true)
+}
+
 /// Cue IDs currently fading out from a QLab `/cue/{n}/panic`: a second panic
 /// while the fade runs hard-stops immediately (QLab behavior).
 static PANICKING: Mutex<Option<HashSet<CueId>>> = Mutex::new(None);

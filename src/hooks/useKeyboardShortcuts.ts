@@ -7,6 +7,9 @@ import { commandModifier as cmdOrCtrl, cueHotkey, isShowShortcut } from "../lib/
 import {
   go,
   hardStopAll,
+  hardStopCue,
+  loadCue,
+  auditionGo,
   fireCueHotkey,
   stopAll,
   stopCue,
@@ -56,6 +59,7 @@ export function useKeyboardShortcuts(
 ) {
   const lastEscapeRef = useRef<number | null>(null);
   const lastGoRef = useRef<number>(0);
+  const lastStopTapRef = useRef<number>(0);
   const { selectedCueId, generalPrefs } = useWorkspaceStore();
 
   useEffect(() => {
@@ -127,10 +131,15 @@ export function useKeyboardShortcuts(
 
       switch (e.key) {
         case " ": {
-          // Space → GO (with double-GO protection)
+          // Space → GO (with double-GO protection); ⌥Space → QLab "Audition GO"
           e.preventDefault();
-          const now = Date.now();
           if (e.repeat) break;
+          if (e.altKey && !cmdOrCtrl(e)) {
+            await auditionGo().catch(console.error);
+            onRefresh();
+            break;
+          }
+          const now = Date.now();
           const protection = generalPrefs.double_go_protection_ms;
           if (protection > 0 && now - lastGoRef.current < protection) break;
           lastGoRef.current = now;
@@ -160,7 +169,16 @@ export function useKeyboardShortcuts(
             if (e.shiftKey) onSaveAs?.();
             else onSave?.();
           } else if (selectedCueId) {
-            await stopCue(selectedCueId).catch(console.error);
+            e.preventDefault();
+            // QLab "Panic Selected": a double-tap of S hard-stops immediately.
+            const now = Date.now();
+            const doubleTap = now - lastStopTapRef.current < 500;
+            lastStopTapRef.current = doubleTap ? 0 : now;
+            if (doubleTap) {
+              await hardStopCue(selectedCueId).catch(console.error);
+            } else {
+              await stopCue(selectedCueId).catch(console.error);
+            }
             onRefresh();
           }
           break;
@@ -190,6 +208,11 @@ export function useKeyboardShortcuts(
           if (cmdOrCtrl(e)) {
             e.preventDefault();
             onToggleSidebar?.();
+          } else if (selectedCueId) {
+            // QLab 5 "Load Last Selected" — park the playhead and preload.
+            e.preventDefault();
+            await loadCue(selectedCueId).catch(console.error);
+            onRefresh();
           }
           break;
         }
