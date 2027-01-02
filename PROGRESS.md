@@ -1,4 +1,4 @@
-# Lala Lai — Project state as of 2027-01-01 (**v1.4.46 published 2026-12-31T18:15Z, Latest; v1.4.47 in the release pipeline** — post-1.4.46 work: L / double-tap S / ⌥Space QLab keys, CI macOS split, capture 41; notes in docs/release-notes/1.4.47.md)
+# Lala Lai — Project state as of 2027-01-02 (**v1.4.47 PUBLISHED 2027-01-02T01:21Z, Latest** — tag at 741cc88, all 14 assets built green in release run 53224257500 incl. the portable Windows verify; v1.4.46 was 2026-12-31; notes: docs/release-notes/1.4.47.md)
 
 Formerly **Lala Lai** — renamed to Lala Lai (the theatrical company it is built
 for) before the first release was ever published, so no installed client or
