@@ -917,6 +917,11 @@ export default function App() {
           window.setTimeout(() => window.dispatchEvent(new CustomEvent("lala-lai:inspector-tab", { detail: "geometry" })), 800);
         }).catch(console.error);
       }, 5000),
+      // Headless e2e: GO the playhead cue after load (OSC-independent).
+      goprobe: () => window.setTimeout(async () => {
+        const { go } = await import("./lib/commands");
+        await go().catch(console.error);
+      }, 6000),
       // Light inspector tab with the effect section showing a chase.
       lighttab: () => window.setTimeout(() => {
         void addCue("light").then(async (id) => {

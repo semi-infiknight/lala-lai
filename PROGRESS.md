@@ -2431,3 +2431,18 @@ See `WHATSNEXT.md` for the full roadmap; cross-platform detail is in `PORTAGE.md
 - CI cosmetic fix verified: `CI` run for `c706d34` (53175214297) = **success** even though the macOS job was preempted — macOS now lives in `ci-macos.yml` (own concurrency group; stale runs cancel as gray "cancelled", runner-preempted ones show red on that workflow only, next push re-runs it).
 - Capture 41 (`71e6035`): Light inspector effect section, vision-verified.
 - v1.4.46 remains the published Latest release; these commits are post-release (next version TBD).
+
+---
+
+**End-to-end rehearsal attempt (2027-01-02), sandbox boundary documented:**
+- Published v1.4.47 deb binary verified running (`lala-lai 1.4.47 --version`), loads the
+  rehearsal workspace headless, opens its cpal output stream onto the PipeWire system
+  default device (sink-input `node.name="lala-lai"` observed via pactl), and the
+  probe-driven GO reaches the engine (held-start health alert fires correctly when
+  no device callbacks flow).
+- BUT this sandbox has no audio hardware and no clocking driver, so the PipeWire
+  graph never runs (pw-dump: 0 running/driver nodes; null sink stays SUSPENDED) and no
+  audio could be captured from the monitor. **The real-interface gate is still yours:**
+  install v1.4.47 on the Linux box and run the rehearsal there.
+- New `goprobe` probe in the App.tsx screenshot/e2e harness (GO the playhead cue after
+  load, OSC-independent).
