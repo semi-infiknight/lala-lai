@@ -84,6 +84,16 @@
       }
 
       /* ── Base reset ───────────────────────────────────────────────────────── */
+      /* Shared spacing / radius / type scale (theme-independent):
+         4px base grid 4/8/12/16/24, radii 4 (default) / 6 / 10,
+         dense-desk type ramp 11/12/13/14px, mono stack for numbers/code. */
+      :root {
+        --wc-space-1: 4px;  --wc-space-2: 8px;  --wc-space-3: 12px;  --wc-space-4: 16px;  --wc-space-5: 24px;
+        --wc-radius-sm: 4px;  --wc-radius-md: 6px;  --wc-radius-lg: 10px;
+        --wc-text-xs: 11px;  --wc-text-sm: 12px;  --wc-text-base: 13px;  --wc-text-lg: 14px;
+        --wc-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+      }
+
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
       html, body, #root { width: 100%; height: 100%; overflow: hidden; }
       body {

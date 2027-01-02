@@ -6,7 +6,7 @@
   border: 1px solid var(--wc-border-strong); border-radius: 4px; background: var(--wc-bg-surface); color: var(--wc-text); padding: 4px 7px; font: inherit;
 }
 .light-commands button { cursor: pointer; }
-.light-commands textarea, .light-commands pre { font-family: ui-monospace, monospace; }
+.light-commands textarea, .light-commands pre { font-family: var(--wc-mono); }
 .light-commands textarea { resize: vertical; }
 .light-commands pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 15em; overflow: auto; }
 .light-commands p { line-height: 1.4; color: var(--wc-text-secondary); margin: 7px 0; }

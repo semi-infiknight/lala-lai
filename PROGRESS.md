@@ -2446,3 +2446,14 @@ See `WHATSNEXT.md` for the full roadmap; cross-platform detail is in `PORTAGE.md
   install v1.4.47 on the Linux box and run the rehearsal there.
 - New `goprobe` probe in the App.tsx screenshot/e2e harness (GO the playhead cue after
   load, OSC-independent).
+
+**UI styling audit + token pass (2027-01-02):**
+- Audit result: colors/themes already tokenized (`--wc-*` vars, 3 themes: dark/navy/light),
+  fonts modern (Space Grotesk UI + Limelight display + tabular mono for numbers/times),
+  spacing predominantly on a 4px grid. Outliers found & fixed: stray 1/2/3px radii →
+  4px default, one 9px caption → 10px, undefined `--desk-mono` fallback in cueMonitor →
+  shared `--wc-mono`.
+- New shared scale in index.html `:root`: `--wc-space-1..5` (4/8/12/16/24), `--wc-radius-sm/md/lg`
+  (4/6/10), `--wc-text-xs/sm/base/lg` (11/12/13/14), `--wc-mono`.
+- New `theme-<dark|navy|light>` probes in the harness (verified by headless captures:
+  navy = dark blue + amber accent, light = white + teal accent).

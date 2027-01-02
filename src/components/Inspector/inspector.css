@@ -35,7 +35,7 @@
   padding: 5px 7px;
   border-inline-start: 3px solid;
   background: var(--wc-bg-surface);
-  border-radius: 2px;
+  border-radius: var(--wc-radius-sm);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -45,7 +45,7 @@
   padding: 2px 8px;
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 3px;
+  border-radius: var(--wc-radius-sm);
   color: var(--wc-text-secondary);
   cursor: pointer;
   font: inherit;
@@ -72,7 +72,7 @@
   color: var(--wc-text);
   background: var(--wc-bg-surface);
   border: 1px solid var(--wc-border-strong);
-  border-radius: 3px;
+  border-radius: var(--wc-radius-sm);
   padding: 3px 6px;
   font: inherit;
   font-size: 12px;
@@ -95,7 +95,7 @@
 }
 .route-scroll th { font-weight: 550; color: var(--wc-text-secondary); }
 .route-scroll th[scope="row"] { text-align: start; padding-inline-end: 3px; }
-.route-scroll th small { color: var(--wc-text-secondary); font-size: 9px; font-weight: 400; }
+.route-scroll th small { color: var(--wc-text-secondary); font-size: 10px; font-weight: 400; }
 .route-scroll th[scope="row"] small { margin-inline-start: 3px; }
 .route-scroll th[scope="col"] small { display: block; }
 .route-cell {
@@ -104,7 +104,7 @@
   min-width: 38px;
   padding: 3px 2px;
   border: 1px solid var(--wc-border);
-  border-radius: 3px;
+  border-radius: var(--wc-radius-sm);
   background: var(--wc-bg-deepest);
   color: var(--wc-text-secondary);
 }

@@ -76,7 +76,7 @@
   font: inherit;
 }
 
-.cue-find-accent { height: 1em; border-radius: 2px; }
+.cue-find-accent { height: 1em; border-radius: var(--wc-radius-sm); }
 .cue-find-number { font-variant-numeric: tabular-nums; }
 .cue-find-kind { color: var(--wc-text-muted); }
 .cue-find-name, .cue-find-number { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

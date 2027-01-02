@@ -200,7 +200,7 @@
 .group-timeline-entrance::after {
   position: absolute;
   inset: 3px 8px;
-  border-radius: 2px;
+  border-radius: var(--wc-radius-sm);
   background: var(--group-lane-color);
   content: "";
 }

@@ -2,7 +2,7 @@
   --desk-subtle: color-mix(in srgb, var(--wc-text) 68%, var(--wc-bg-surface));
   --desk-ready: color-mix(in srgb, var(--wc-accent) 83%, var(--wc-text-bright));
   --desk-alert: #f09085;
-  --desk-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --desk-mono: var(--wc-mono, ui-monospace, "SFMono-Regular", Consolas, monospace);
   font-variant-numeric: tabular-nums;
 }
 :root[data-theme="light"] :is(.desk-show,.desk-transport) { --desk-alert: #a33126; }
@@ -11,7 +11,7 @@
 .desk-show button, .desk-show select, .desk-transport button, .desk-mode-button { font: inherit; cursor: pointer; }
 .desk-show button:disabled, .desk-show select:disabled, .desk-transport button:disabled { cursor: default; opacity: .55; }
 .desk-show kbd, .desk-transport kbd, .desk-mode-button kbd {
-  padding: 1px 4px; border: 1px solid currentColor; border-radius: 3px;
+  padding: 1px 4px; border: 1px solid currentColor; border-radius: var(--wc-radius-sm);
   font: 10px/1.3 var(--desk-mono); opacity: .8;
 }
 .desk-mode-button, .desk-list-heading button, .desk-tool-buttons button,
@@ -121,7 +121,7 @@
 .desk-meter-ticks { position: relative; height: 12px; margin-left: 10px; margin-right: 4px; color: var(--desk-subtle); }
 .desk-meter-ticks span { position: absolute; transform: translateX(-60%); font: 8px var(--desk-mono); }
 .desk-meter-row small { color: var(--desk-subtle); width: 7px; font: 9px var(--desk-mono); }
-.desk-meter-track { flex: 1; position: relative; height: 6px; background: var(--wc-bg-hover); overflow: hidden; border-radius: 1px; }
+.desk-meter-track { flex: 1; position: relative; height: 6px; background: var(--wc-bg-hover); overflow: hidden; border-radius: var(--wc-radius-sm); }
 .desk-meter-track i { position: absolute; inset: 0; background: linear-gradient(to right, #2baf67, #83ba41 65%, #d69f3a 80%, #e16451 96%); }
 .desk-meter-track b { position: absolute; height: 100%; width: 1px; background: var(--wc-text); transform: translateX(-1px); }
 .desk-output input[type=range] { display: block; width: calc(100% - 10px); margin-left: 10px; height: 13px; cursor: pointer; }

@@ -939,6 +939,21 @@ export default function App() {
       try { localStorage.setItem("lala-lai:probe-fired", probe); } catch { /* ignore */ }
       open();
     }, 2500);
+    // theme probes: "theme-light" / "theme-navy" / "theme-dark" switch data-theme.
+    // Runs late (6 s) so the backend display-prefs load has already landed and
+    // cannot overwrite the probe's theme afterwards.
+    if (probe.startsWith("theme-")) {
+      const theme = probe.slice("theme-".length);
+      if (theme === "dark" || theme === "navy" || theme === "light") {
+        window.setTimeout(() => {
+          const st = useWorkspaceStore.getState();
+          st.setDisplayPrefs({ ...st.displayPrefs, theme: theme as never });
+          document.documentElement.setAttribute("data-theme", theme);
+          try { localStorage.setItem("wc_theme", theme); } catch { /* ignore */ }
+          try { localStorage.setItem("lala-lai:probe-fired", probe); } catch { /* ignore */ }
+        }, 6000);
+      }
+    }
   }, []);
 
   // Apply data-theme whenever display prefs change

@@ -101,7 +101,7 @@
 .cue-monitor-inspect:is(:hover, :focus-visible) { color: var(--wc-accent); }
 .cue-monitor-inspect:focus-visible { outline: 1px solid var(--wc-accent); outline-offset: 3px; }
 .cue-monitor-cue-name b,
-.cue-monitor-time { font-family: var(--desk-mono); font-variant-numeric: tabular-nums; }
+.cue-monitor-time { font-family: var(--desk-mono, var(--wc-mono)); font-variant-numeric: tabular-nums; }
 .cue-monitor-standby .cue-monitor-disarmed,
 .cue-monitor [data-state="paused"] .cue-monitor-run-state,
 .cue-monitor-health [data-level="error"] { color: var(--desk-alert); }
